@@ -65,3 +65,13 @@
 	.gf-v2-modal { width: 100%; max-height: 92vh; border-radius: 20px 20px 0 0; padding: 20px; }
 }
 @media (prefers-reduced-motion: reduce) { .gf-v2-btn, .gf-v2-chip { transition: none; } }
+
+/* Stripe card field: sits where the other inputs sit. */
+.giftflow-form-v2 .gf-v2-stripe-card {
+	min-height: 44px;
+	padding: 12px 14px;
+	border: 1px solid #e0d6c8;
+	border-radius: 6px;
+	background: #fff;
+	box-sizing: border-box;
+}

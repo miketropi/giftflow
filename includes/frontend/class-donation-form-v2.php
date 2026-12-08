@@ -34,6 +34,9 @@ class Donation_Form_V2 extends Base {
 	const SHORTCODE        = 'giftflow_donation_form_2';
 	const AJAX_GET_FORM    = 'giftflow_get_campaign_donation_form_v2';
 	const AJAX_SUBMIT      = 'giftflow_donation_form_v2';
+	const AJAX_CONFIRM     = 'giftflow_donation_form_v2_confirm';
+	const AJAX_PAYPAL_CREATE  = 'giftflow_donation_form_v2_paypal_create';
+	const AJAX_PAYPAL_CAPTURE = 'giftflow_donation_form_v2_paypal_capture';
 	const NONCE_GET_FORM   = 'giftflow_common_nonce';
 	const NONCE_SUBMIT     = 'giftflow_donation_form_v2';
 	const SUBMIT_HEADER    = 'HTTP_X_GIFTFLOW_NONCE';
@@ -60,6 +63,15 @@ class Donation_Form_V2 extends Base {
 
 		add_action( 'wp_ajax_' . self::AJAX_SUBMIT, array( $this, 'ajax_submit' ) );
 		add_action( 'wp_ajax_nopriv_' . self::AJAX_SUBMIT, array( $this, 'ajax_submit' ) );
+
+		add_action( 'wp_ajax_' . self::AJAX_CONFIRM, array( $this, 'ajax_confirm' ) );
+		add_action( 'wp_ajax_nopriv_' . self::AJAX_CONFIRM, array( $this, 'ajax_confirm' ) );
+
+		add_action( 'wp_ajax_' . self::AJAX_PAYPAL_CREATE, array( $this, 'ajax_paypal_create' ) );
+		add_action( 'wp_ajax_nopriv_' . self::AJAX_PAYPAL_CREATE, array( $this, 'ajax_paypal_create' ) );
+
+		add_action( 'wp_ajax_' . self::AJAX_PAYPAL_CAPTURE, array( $this, 'ajax_paypal_capture' ) );
+		add_action( 'wp_ajax_nopriv_' . self::AJAX_PAYPAL_CAPTURE, array( $this, 'ajax_paypal_capture' ) );
 
 		add_action( 'wp_enqueue_scripts', array( $this, 'register_assets' ) );
 	}
@@ -136,6 +148,7 @@ class Donation_Form_V2 extends Base {
 		wp_enqueue_script( self::SCRIPT_HANDLE );
 		wp_enqueue_style( self::STYLE_HANDLE );
 		self::enqueue_recaptcha();
+		self::enqueue_stripe();
 
 		if ( 'modal' === $display ) {
 			wp_localize_script(
@@ -249,6 +262,237 @@ class Donation_Form_V2 extends Base {
 	}
 
 	/**
+	 * Check the submit nonce for the PayPal endpoints. Sends a 403 and stops when it fails.
+	 *
+	 * @return void
+	 */
+	private static function paypal_check_nonce() {
+		$nonce = isset( $_SERVER[ self::SUBMIT_HEADER ] ) ? sanitize_text_field( wp_unslash( $_SERVER[ self::SUBMIT_HEADER ] ) ) : '';
+
+		if ( ! $nonce || ! wp_verify_nonce( $nonce, self::NONCE_SUBMIT ) ) {
+			wp_send_json_error(
+				array(
+					'code' => 'invalid_nonce',
+					'message' => __( 'Your session has expired. Please reload the page.', 'giftflow' ),
+				),
+				403
+			);
+		}
+	}
+
+	/**
+	 * AJAX: create a PayPal order for the v2 form. Validates the donation first, so no
+	 * order is created for an invalid donation. Body: the same JSON as submit.
+	 */
+	public function ajax_paypal_create() {
+		self::paypal_check_nonce();
+
+		$raw = file_get_contents( 'php://input', false, null, 0, 65537 ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		if ( false === $raw || strlen( $raw ) > 65536 ) {
+			wp_send_json_error(
+				array(
+					'code' => 'invalid_body',
+					'message' => __( 'Invalid donation data.', 'giftflow' ),
+				),
+				400
+			);
+		}
+		$in = json_decode( (string) $raw, true );
+		if ( ! is_array( $in ) ) {
+			wp_send_json_error(
+				array(
+					'code' => 'invalid_body',
+					'message' => __( 'Invalid donation data.', 'giftflow' ),
+				),
+				400
+			);
+		}
+
+		$fields                   = self::sanitize_submission( $in );
+		$fields['payment_method'] = 'paypal';
+		$campaign_id              = (int) $fields['campaign_id'];
+		$context                  = self::resolve_validation_context( $campaign_id );
+		$result                   = Donation_Form_V2_Validator::validate( $fields, $context );
+
+		if ( ! $result['valid'] ) {
+			wp_send_json_error(
+				array(
+					'code' => 'validation_failed',
+					'message' => __( 'Please check the highlighted fields.', 'giftflow' ),
+					'errors' => $result['errors'],
+				),
+				422
+			);
+		}
+
+		if ( 'recurring' === $fields['donation_type'] ) {
+			wp_send_json_error(
+				array(
+					'code' => 'validation_failed',
+					'message' => __( 'Please check the highlighted fields.', 'giftflow' ),
+					'errors' => array( 'payment_method' => 'gateway_no_recurring' ),
+				),
+				422
+			);
+		}
+
+		if ( function_exists( 'giftflow_donation_form_validate_recaptcha' ) ) {
+			giftflow_donation_form_validate_recaptcha( $fields ); // Exits with a JSON error on failure.
+		}
+
+		$fields = self::server_owned_fields( $fields, $campaign_id );
+
+		// Fail closed: reward or P2P checkouts need the v2 checkout extension, which PayPal does not support yet.
+		$extension = CheckoutExtension::prepare( $fields, self::build_checkout_context( $fields ) );
+		if ( is_wp_error( $extension ) || ! empty( $extension ) ) {
+			wp_send_json_error(
+				array(
+					'code' => 'paypal_unsupported',
+					'message' => __( 'PayPal is not available for this donation. Please choose another payment method.', 'giftflow' ),
+				),
+				422
+			);
+		}
+
+		$gateway = Gateway_Base::get_gateway( 'paypal' );
+		if ( ! $gateway || ! method_exists( $gateway, 'create_order_for_v2' ) ) {
+			wp_send_json_error(
+				array(
+					'code' => 'gateway_disabled',
+					'message' => __( 'This payment method is not available.', 'giftflow' ),
+				),
+				422
+			);
+		}
+
+		$order_id = $gateway->create_order_for_v2( $fields );
+		if ( is_wp_error( $order_id ) ) {
+			wp_send_json_error(
+				array(
+					'code' => $order_id->get_error_code(),
+					'message' => $order_id->get_error_message(),
+				),
+				402
+			);
+		}
+
+		wp_send_json_success( array( 'orderID' => (string) $order_id ) );
+	}
+
+	/**
+	 * AJAX: capture an approved PayPal order. Creates the donation (as v1 does).
+	 * Body: orderID.
+	 */
+	public function ajax_paypal_capture() {
+		self::paypal_check_nonce();
+
+		$raw = file_get_contents( 'php://input', false, null, 0, 1025 ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$in  = json_decode( (string) $raw, true );
+		if ( ! is_array( $in ) || empty( $in['orderID'] ) || ! is_string( $in['orderID'] ) ) {
+			wp_send_json_error(
+				array(
+					'code' => 'invalid_body',
+					'message' => __( 'Order ID is required', 'giftflow' ),
+				),
+				400
+			);
+		}
+
+		$gateway = Gateway_Base::get_gateway( 'paypal' );
+		if ( ! $gateway || ! method_exists( $gateway, 'capture_order_for_v2' ) ) {
+			wp_send_json_error(
+				array(
+					'code' => 'gateway_disabled',
+					'message' => __( 'This payment method is not available.', 'giftflow' ),
+				),
+				422
+			);
+		}
+
+		$result = $gateway->capture_order_for_v2( sanitize_text_field( $in['orderID'] ) );
+		if ( is_wp_error( $result ) ) {
+			wp_send_json_error(
+				array(
+					'code' => $result->get_error_code(),
+					'message' => $result->get_error_message(),
+				),
+				402
+			);
+		}
+
+		wp_send_json_success(
+			array(
+				'message'     => __( 'Donation processed successfully.', 'giftflow' ),
+				'donation_id' => (int) $result['donation_id'],
+				'status'      => 'completed',
+			)
+		);
+	}
+
+	/**
+	 * AJAX: finish a Stripe 3D Secure donation after the browser confirmed the challenge.
+	 *
+	 * Body: donation_id, payment_intent_id. Same nonce header as submit. The gateway
+	 * accepts only the intent bound to that donation.
+	 */
+	public function ajax_confirm() {
+		$nonce = isset( $_SERVER[ self::SUBMIT_HEADER ] ) ? sanitize_text_field( wp_unslash( $_SERVER[ self::SUBMIT_HEADER ] ) ) : '';
+
+		if ( ! $nonce || ! wp_verify_nonce( $nonce, self::NONCE_SUBMIT ) ) {
+			wp_send_json_error(
+				array(
+					'code' => 'invalid_nonce',
+					'message' => __( 'Your session has expired. Please reload the page.', 'giftflow' ),
+				),
+				403
+			);
+		}
+
+		$raw = file_get_contents( 'php://input', false, null, 0, 4097 ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$in  = json_decode( (string) $raw, true );
+
+		if ( ! is_array( $in ) || empty( $in['donation_id'] ) || empty( $in['payment_intent_id'] ) ) {
+			wp_send_json_error(
+				array(
+					'code' => 'invalid_body',
+					'message' => __( 'Invalid donation data.', 'giftflow' ),
+				),
+				400
+			);
+		}
+
+		$gateway = Gateway_Base::get_gateway( 'stripe' );
+		if ( ! $gateway || ! method_exists( $gateway, 'confirm_donation_intent' ) ) {
+			wp_send_json_error(
+				array(
+					'code' => 'gateway_disabled',
+					'message' => __( 'This payment method is not available.', 'giftflow' ),
+				),
+				422
+			);
+		}
+
+		$status = $gateway->confirm_donation_intent( absint( $in['donation_id'] ), sanitize_text_field( (string) $in['payment_intent_id'] ) );
+
+		if ( 'error' === $status ) {
+			wp_send_json_error(
+				array(
+					'code' => 'confirm_failed',
+					'message' => __( 'We could not confirm your payment. Please contact us if you were charged.', 'giftflow' ),
+				),
+				402
+			);
+		}
+
+		wp_send_json_success(
+			array(
+				'status'      => $status,
+				'donation_id' => absint( $in['donation_id'] ),
+			)
+		);
+	}
+
+	/**
 	 * AJAX: submit a donation. JSON body, nonce in the X-Giftflow-Nonce header.
 	 *
 	 * The nonce is checked before anything else. The request body is never
@@ -302,6 +546,18 @@ class Donation_Form_V2 extends Base {
 					'code'    => 'validation_failed',
 					'message' => __( 'Please check the highlighted fields.', 'giftflow' ),
 					'errors'  => $result['errors'],
+				),
+				422
+			);
+		}
+
+		// PayPal pays through its own button flow (create order, then capture), never through submit.
+		if ( 'paypal' === $fields['payment_method'] ) {
+			wp_send_json_error(
+				array(
+					'code'    => 'validation_failed',
+					'message' => __( 'Please check the highlighted fields.', 'giftflow' ),
+					'errors'  => array( 'payment_method' => 'paypal_use_button' ),
 				),
 				422
 			);
@@ -401,7 +657,11 @@ class Donation_Form_V2 extends Base {
 			}
 		}
 
+		// After a 3D Secure challenge Stripe returns the browser to this page, so the form can confirm.
+		$return_filter = self::stripe_return_filter( isset( $in['return_url'] ) ? (string) $in['return_url'] : '' );
+		add_filter( 'giftflow_stripe_return_url', $return_filter, 10, 3 );
 		$payment_result = self::process_payment( $fields, $donation_id );
+		remove_filter( 'giftflow_stripe_return_url', $return_filter, 10 );
 
 		if ( is_wp_error( $payment_result ) ) {
 			CheckoutExtension::failed( $checkout_extension, $payment_result->get_error_code(), false );
@@ -487,6 +747,9 @@ class Donation_Form_V2 extends Base {
 			'display'         => isset( $args['display'] ) ? (string) $args['display'] : 'inline',
 			'endpoints'       => array(
 				'submit'     => add_query_arg( 'action', self::AJAX_SUBMIT, admin_url( 'admin-ajax.php' ) ),
+				'confirm'    => add_query_arg( 'action', self::AJAX_CONFIRM, admin_url( 'admin-ajax.php' ) ),
+				'paypalCreate'  => add_query_arg( 'action', self::AJAX_PAYPAL_CREATE, admin_url( 'admin-ajax.php' ) ),
+				'paypalCapture' => add_query_arg( 'action', self::AJAX_PAYPAL_CAPTURE, admin_url( 'admin-ajax.php' ) ),
 				'form'       => add_query_arg( 'action', self::AJAX_GET_FORM, admin_url( 'admin-ajax.php' ) ),
 			),
 			'bridgeHtml'      => self::bridge_markup_html( $args ),
@@ -820,7 +1083,7 @@ class Donation_Form_V2 extends Base {
 	 */
 	private static function enabled_gateway_map() {
 		// Only gateways whose v2 flow is built. Stripe and PayPal join in phase 2 (they need their own v2 bridge).
-		$supported = (array) apply_filters( 'giftflow_donation_form_v2_supported_gateways', array( 'direct_bank_transfer' ) );
+		$supported = (array) apply_filters( 'giftflow_donation_form_v2_supported_gateways', array( 'direct_bank_transfer', 'stripe', 'paypal' ) );
 		$map       = array();
 
 		foreach ( Gateway_Base::get_registered_gateways() as $gateway ) {
@@ -844,6 +1107,19 @@ class Donation_Form_V2 extends Base {
 	}
 
 	/**
+	 * Load Stripe.js when the Stripe gateway is enabled for v2.
+	 *
+	 * @return void
+	 */
+	private static function enqueue_stripe() {
+		if ( ! isset( self::enabled_gateway_map()['stripe'] ) ) {
+			return;
+		}
+
+		wp_enqueue_script( 'giftflow-stripe-js', 'https://js.stripe.com/v3/', array(), null, true ); // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion
+	}
+
+	/**
 	 * Load Google reCAPTCHA v3 when the site has it configured. Same script as v1.
 	 *
 	 * @return void
@@ -859,6 +1135,34 @@ class Donation_Form_V2 extends Base {
 	}
 
 	/**
+	 * Return URL filter for one Stripe payment: the page the donor is on, same site only.
+	 *
+	 * @param string $page_url Page URL sent by the browser.
+	 * @return callable
+	 */
+	private static function stripe_return_filter( $page_url ) {
+		$page_url = esc_url_raw( $page_url );
+
+		if ( '' === $page_url || 0 !== strpos( $page_url, home_url() ) ) {
+			return static function ( $url ) {
+				return $url;
+			};
+		}
+
+		return static function ( $url, $data, $donation_id ) use ( $page_url ) {
+			unset( $url, $data );
+
+			return add_query_arg(
+				array(
+					'giftflow_v2_return' => '1',
+					'donation_id'        => (int) $donation_id,
+				),
+				remove_query_arg( array( 'giftflow_v2_return', 'donation_id', 'payment_intent', 'payment_intent_client_secret', 'redirect_status' ), $page_url )
+			);
+		};
+	}
+
+	/**
 	 * Enabled gateways that can take recurring donations.
 	 *
 	 * A gateway qualifies when it declares the `recurring` support and its
@@ -870,6 +1174,10 @@ class Donation_Form_V2 extends Base {
 		$ids = array();
 
 		foreach ( self::enabled_gateway_map() as $id => $gateway ) {
+			// PayPal subscriptions are not built for v2 yet. They stay on v1.
+			if ( 'paypal' === $id ) {
+				continue;
+			}
 			if ( in_array( 'recurring', (array) $gateway->get_supports(), true ) && '1' === (string) $gateway->get_setting( $id . '_recurring_enabled', '' ) ) {
 				$ids[] = (string) $id;
 			}
@@ -887,12 +1195,19 @@ class Donation_Form_V2 extends Base {
 		$list = array();
 
 		foreach ( self::enabled_gateway_map() as $id => $gateway ) {
-			$list[] = array(
+			$item = array(
 				'id'          => (string) $id,
 				'title'       => (string) $gateway->get_title(),
 				'description' => (string) $gateway->get_description(),
 				'supports'    => (array) $gateway->get_supports(),
 			);
+
+			// Publishable key is public by design (Stripe.js needs it in the browser). Never the secret key.
+			if ( 'stripe' === $id && method_exists( $gateway, 'get_publishable_key' ) ) {
+				$item['publishableKey'] = (string) $gateway->get_publishable_key();
+			}
+
+			$list[] = $item;
 		}
 
 		return $list;

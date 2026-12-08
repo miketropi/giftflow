@@ -530,7 +530,7 @@ class Stripe_Gateway extends Gateway_Base {
 			'payment_method' => $data['payment_method_id'], // Payment Method ID from frontend.
 			'confirmation_method' => 'manual',
 			'confirm' => true,
-			'return_url' => $this->get_return_url( $donation_id ),
+			'return_url' => apply_filters( 'giftflow_stripe_return_url', $this->get_return_url( $donation_id ), $data, $donation_id ),
 			// translators: 1: donor name, 2: campaign id or name.
 			'description' => sprintf( __( 'Donation from %1$s for campaign %2$s', 'giftflow' ), sanitize_text_field( $data['donor_name'] ), $data['campaign_id'] ),
 			'metadata' => $metadata,
@@ -1158,6 +1158,11 @@ class Stripe_Gateway extends Gateway_Base {
 
 				$payment_intent = $client->paymentIntents->retrieve( $payment_intent_id );
 
+				// Manual-confirmation intents land here after 3D Secure: confirm them server-side first.
+				if ( 'requires_confirmation' === $payment_intent->status ) {
+					$payment_intent = $client->paymentIntents->confirm( $payment_intent_id, array( 'return_url' => $this->get_return_url( $donation_id ) ) );
+				}
+
 				if ( 'succeeded' === $payment_intent->status ) {
 					$this->handle_successful_payment_intent( $payment_intent, $donation_id, $environment );
 					wp_safe_redirect( esc_url( add_query_arg( 'payment_status', 'success', home_url() ) ) );
@@ -1175,6 +1180,63 @@ class Stripe_Gateway extends Gateway_Base {
 			}
 
 			exit;
+		}
+	}
+
+	/**
+	 * Finish a one-time donation after the browser completed a 3D Secure challenge.
+	 *
+	 * Only intents bound to this donation are accepted, and a donation that is already
+	 * completed is not processed again (no second confirmation mail). Used by the v2 form.
+	 *
+	 * @param int    $donation_id       Donation ID.
+	 * @param string $payment_intent_id Payment intent ID from the browser.
+	 * @return string One of: succeeded, processing, failed, error.
+	 */
+	public function confirm_donation_intent( $donation_id, $payment_intent_id ) {
+		$donation_id       = (int) $donation_id;
+		$payment_intent_id = (string) $payment_intent_id;
+		$bound             = $donation_id ? (string) get_post_meta( $donation_id, '_stripe_payment_intent_id', true ) : '';
+
+		if ( '' === $payment_intent_id || '' === $bound || ! hash_equals( $bound, $payment_intent_id ) ) {
+			return 'error';
+		}
+
+		if ( 'completed' === get_post_meta( $donation_id, '_status', true ) ) {
+			return 'succeeded';
+		}
+
+		$environment = $this->resolve_donation_environment( $donation_id );
+		$client      = $this->client_for_environment( $environment );
+
+		if ( ! $client ) {
+			return 'error';
+		}
+
+		try {
+			$payment_intent = $client->paymentIntents->retrieve( $payment_intent_id );
+
+			// Intents are created with confirmation_method=manual. After the browser completes
+			// 3D Secure with handleCardAction, the server must confirm the intent with the secret key.
+			if ( 'requires_confirmation' === $payment_intent->status ) {
+				$payment_intent = $client->paymentIntents->confirm( $payment_intent_id, array( 'return_url' => $this->get_return_url( $donation_id ) ) );
+			}
+
+			if ( 'succeeded' === $payment_intent->status ) {
+				$this->handle_successful_payment_intent( $payment_intent, $donation_id, $environment );
+				return 'succeeded';
+			}
+
+			if ( in_array( $payment_intent->status, array( 'processing', 'requires_capture' ), true ) ) {
+				update_post_meta( $donation_id, '_payment_status', 'processing' );
+				return 'processing';
+			}
+
+			$this->handle_failed_payment_intent( $payment_intent, $donation_id, '', $environment );
+			return 'failed';
+		} catch ( \Exception $e ) {
+			$this->log_error( 'confirm_exception', $e->getMessage(), $donation_id );
+			return 'error';
 		}
 	}
 

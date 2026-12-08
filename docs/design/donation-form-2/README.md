@@ -453,5 +453,23 @@ Known behaviour: v2 does not fire v1 hooks (`giftflow_donation_form_before_proce
 
 Known gaps (follow-ups): a logged-in donor's name and email are read-only in the UI, but the server accepts whatever the body sends (m6). A reCAPTCHA failure returns HTTP 200 with `success: false` (m7). The bridge HTML is inserted as HTML; it comes from core, but a filter could add markup (m9). reCAPTCHA follows v1 on transport errors: the check does not reject when Google cannot be reached.
 
-Not yet done: Stripe and PayPal in v2 (decision #29), PHP integration tests against a real WordPress test database, a live reCAPTCHA round trip (needs real keys on a test site), visual parity with the H-states on the canvas (current CSS is a placeholder).
+Stripe (sandbox, beplus-adons-dev.local, Stripe test keys):
+
+- Card flow: the browser creates a PaymentMethod with Stripe Elements. The server creates the PaymentIntent with `confirmation_method=manual` and `confirm=true`. The return URL is the v2 page (the browser sends `return_url`; the server only accepts a same-site URL and adds `giftflow_v2_return=1` and `donation_id`).
+- Plain card (4242) completes and the donation is `completed`. Declined card (4000 0000 0000 9995) shows the Stripe message in the form.
+- 3D Secure (4000 0025 0000 3155): the form calls `handleCardAction(client_secret)`. After the challenge, Stripe returns to the v2 page. The form calls `POST giftflow_donation_form_v2_confirm`, which confirms the intent on the server with the same `return_url`, then shows the success panel. Donation `completed`.
+- Server confirm is required because the intent is manual. `Stripe_Gateway::confirm_donation_intent()` checks the donation meta with `hash_equals` before it confirms.
+- Known issue in v1 (not changed here): v1 3DS uses `confirmCardPayment`, which Stripe rejects for manual intents. The v1 return handler now confirms `requires_confirmation` intents on the server, but the v1 browser flow is still unverified.
+- Known issue (shared with v1): `_stripe_charge_id` stays empty because the shared handler reads `charges->data`. Declined and abandoned attempts leave `pending` donations.
+
+PayPal (sandbox, v2 one-time only):
+
+- The Buttons are rendered by the PayPal JS SDK. `createOrder` validates on the client, then calls `giftflow_donation_form_v2_paypal_create`. That endpoint re-validates on the server, creates the order through the v1 pipeline (`create_order_for_v2`), and returns `orderID`. The donation record is created at capture, as in v1.
+- `onApprove` calls `giftflow_donation_form_v2_paypal_capture`, which captures the order (`capture_order_for_v2`), creates the donation, and returns `donation_id`.
+- Verified: the SDK loads, the button renders, the normal submit is hidden for PayPal, and the create endpoint returns a real sandbox `orderID`. Capture rejects unknown orders (402).
+- Not verified: an approved sandbox payment end to end. That needs a sandbox buyer login and is still to do.
+- PayPal recurring stays on v1. The v2 validator rejects recurring for PayPal (`gateway_no_recurring`). The normal submit rejects PayPal with `paypal_use_button`.
+- Reward and P2P checkout extensions are refused for PayPal (`paypal_unsupported`) until the v2 extension exists for it. Pro must not rely on PayPal in v2 until then.
+
+Not yet done: PayPal recurring in v2, Stripe recurring in v2, an approved PayPal sandbox payment end to end, PHP integration tests against a real WordPress test database, a live reCAPTCHA round trip (needs real keys on a test site), visual parity with the H-states on the canvas (current CSS is a placeholder).
 

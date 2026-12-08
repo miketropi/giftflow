@@ -700,6 +700,51 @@ class PayPal_Gateway extends Gateway_Base {
 	}
 
 	/**
+	 * Create a PayPal order for a Donation Form v2 one-time donation.
+	 *
+	 * Reuses the v1 order pipeline. The donation record is created when the order is
+	 * captured, as in v1. Caller must validate the fields first.
+	 *
+	 * @param array $fields Validated v2 fields with server-owned amount.
+	 * @return string|\WP_Error PayPal order ID.
+	 */
+	public function create_order_for_v2( array $fields ) {
+		$donation_data = array(
+			'donation_amount'    => (float) $fields['donation_amount'],
+			'donor_name'         => (string) $fields['donor_name'],
+			'donor_email'        => (string) $fields['donor_email'],
+			'campaign_id'        => (string) $fields['campaign_id'],
+			'payment_method'     => 'paypal',
+			'donation_type'      => 'one-time',
+			'recurring_interval' => '',
+			'donor_message'      => (string) $fields['donor_message'],
+			'anonymous_donation' => ! empty( $fields['anonymous_donation'] ) ? 'yes' : 'no',
+		);
+
+		try {
+			return $this->create_paypal_order( $donation_data );
+		} catch ( \Exception $e ) {
+			$this->log_error( 'create_order_exception', $e->getMessage(), 0 );
+			return new \WP_Error( 'paypal_error', $e->getMessage() );
+		}
+	}
+
+	/**
+	 * Capture a PayPal order for a Donation Form v2 donation. Creates the donation record (as v1 does).
+	 *
+	 * @param string $order_id PayPal order ID from create_order_for_v2().
+	 * @return array|\WP_Error Result with donation_id, or an error.
+	 */
+	public function capture_order_for_v2( $order_id ) {
+		try {
+			return $this->capture_paypal_order( (string) $order_id );
+		} catch ( \Exception $e ) {
+			$this->log_error( 'capture_order_exception', $e->getMessage(), 0 );
+			return new \WP_Error( 'paypal_error', $e->getMessage() );
+		}
+	}
+
+	/**
 	 * Create PayPal order using PayPal Orders API v2
 	 *
 	 * @param array $donation_data Donation data (without donation_id).

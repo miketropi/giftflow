@@ -179,6 +179,169 @@ function getRecaptchaToken( siteKey ) {
 	} );
 }
 
+const PENDING_KEY = 'giftflow_v2_stripe_pending';
+const PENDING_MAX_AGE = 30 * 60 * 1000;
+
+/**
+ * Remember a donation that is waiting for a 3D Secure challenge. Stripe may
+ * navigate the page away during the challenge, so the state lives in the tab's
+ * sessionStorage, not in the URL.
+ *
+ * @param {number} donationId      Donation created by this checkout.
+ * @param {string} paymentIntentId Intent waiting for the challenge.
+ */
+function savePendingStripe( donationId, paymentIntentId ) {
+	try {
+		window.sessionStorage.setItem(
+			PENDING_KEY,
+			JSON.stringify( {
+				donationId,
+				paymentIntentId,
+				savedAt: Date.now(),
+			} )
+		);
+	} catch ( e ) {
+		// Storage can be disabled. The donor then sees the normal error if the page reloads.
+	}
+}
+
+/**
+ * Forget the pending 3D Secure donation.
+ */
+function clearPendingStripe() {
+	try {
+		window.sessionStorage.removeItem( PENDING_KEY );
+	} catch ( e ) {
+		// Nothing to clear.
+	}
+}
+
+/**
+ * Read a pending 3D Secure donation left in this tab. Stale entries are dropped.
+ *
+ * @return {{donationId: number, paymentIntentId: string}|null} Pending donation, or null.
+ */
+function readPendingStripe() {
+	let pending = null;
+	try {
+		pending = JSON.parse( window.sessionStorage.getItem( PENDING_KEY ) );
+	} catch ( e ) {
+		pending = null;
+	}
+	if (
+		! pending ||
+		! pending.donationId ||
+		! pending.paymentIntentId ||
+		Date.now() - pending.savedAt > PENDING_MAX_AGE
+	) {
+		clearPendingStripe();
+		return null;
+	}
+	return {
+		donationId: parseInt( pending.donationId, 10 ),
+		paymentIntentId: String( pending.paymentIntentId ),
+	};
+}
+
+let pendingStripeReturn = readPendingStripe();
+
+/**
+ * Ask the server to finish a 3D Secure donation.
+ *
+ * @param {Object} config          Form config (endpoints, nonces).
+ * @param {number} donationId      Donation created by this checkout.
+ * @param {string} paymentIntentId Intent the donor just authorised.
+ * @return {Promise<{ok: boolean, processing?: boolean, message?: string}>} Outcome.
+ */
+async function confirmStripeDonation( config, donationId, paymentIntentId ) {
+	const response = await fetch( config.endpoints.confirm, {
+		method: 'POST',
+		credentials: 'same-origin',
+		headers: {
+			'Content-Type': 'application/json',
+			'X-Giftflow-Nonce': config.nonces.submit,
+		},
+		body: JSON.stringify( {
+			donation_id: donationId,
+			payment_intent_id: paymentIntentId,
+		} ),
+	} );
+	const json = await response.json();
+
+	if ( ! json.success ) {
+		return {
+			ok: false,
+			message:
+				( json.data && json.data.message ) ||
+				'We could not confirm your payment.',
+		};
+	}
+	if ( json.data.status === 'failed' ) {
+		return {
+			ok: false,
+			message: 'Your payment was not completed. Please try again.',
+		};
+	}
+	return { ok: true, processing: json.data.status === 'processing' };
+}
+
+/**
+ * Resolve the global PayPal SDK once it has loaded.
+ *
+ * @return {Promise<Object>} Resolves with window.paypal.
+ */
+function whenPayPal() {
+	return new Promise( ( resolve, reject ) => {
+		const started = Date.now();
+		const check = () => {
+			if (
+				window.paypal &&
+				typeof window.paypal.Buttons === 'function'
+			) {
+				resolve( window.paypal );
+			} else if ( Date.now() - started > 10000 ) {
+				reject( new Error( 'paypal_not_loaded' ) );
+			} else {
+				window.setTimeout( check, 100 );
+			}
+		};
+		check();
+	} );
+}
+
+/**
+ * Resolve the global Stripe constructor once Stripe.js has loaded.
+ *
+ * @return {Promise<Function>} Resolves with the Stripe constructor.
+ */
+function whenStripe() {
+	return new Promise( ( resolve, reject ) => {
+		const started = Date.now();
+		const check = () => {
+			if ( typeof window.Stripe === 'function' ) {
+				resolve( window.Stripe );
+			} else if ( Date.now() - started > 10000 ) {
+				reject( new Error( 'stripe_not_loaded' ) );
+			} else {
+				window.setTimeout( check, 100 );
+			}
+		};
+		check();
+	} );
+}
+
+/**
+ * Error that carries a message to show in the banner, from Stripe or the card form.
+ *
+ * @param {string} message Text for the donor.
+ * @return {Error} Error carrying stripeMessage.
+ */
+function stripeError( message ) {
+	const err = new Error( 'stripe_error' );
+	err.stripeMessage = message;
+	return err;
+}
+
 const FIELD_KEYS = [
 	'donation_type',
 	'donation_amount',
@@ -189,6 +352,7 @@ const FIELD_KEYS = [
 ];
 
 const ERROR_TEXT = {
+	paypal_use_button: 'Pay with the PayPal button.',
 	recaptcha_unavailable:
 		'The security check could not load. Please reload the page and try again.',
 	campaign_unavailable: 'This campaign is not available.',
@@ -301,7 +465,96 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 	const [ submitting, setSubmitting ] = useState( false );
 	const [ serverError, setServerError ] = useState( '' );
 	const [ result, setResult ] = useState( null );
+	const [ cardError, setCardError ] = useState( '' );
 	const mounted = useRef( false );
+
+	// Returning from a 3D Secure redirect: finish the donation shown on this page.
+	useEffect( () => {
+		const ret = pendingStripeReturn;
+		if ( ! ret ) {
+			return;
+		}
+		pendingStripeReturn = null;
+		setSubmitting( true );
+		confirmStripeDonation( config, ret.donationId, ret.paymentIntentId )
+			.then( ( outcome ) => {
+				clearPendingStripe();
+				if ( outcome.ok ) {
+					setResult( {
+						donation_id: ret.donationId,
+						processing: outcome.processing,
+					} );
+					emitEvent( 'success', {
+						donationId: ret.donationId,
+						processing: outcome.processing,
+					} );
+				} else {
+					setServerError( outcome.message );
+				}
+			} )
+			.catch( () =>
+				setServerError(
+					'We could not confirm your payment. Please contact us if you were charged.'
+				)
+			)
+			.finally( () => setSubmitting( false ) );
+		// Runs once per page load, on mount.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [] );
+	const stripeRef = useRef( null );
+	const cardRef = useRef( null );
+	const cardMountRef = useRef( null );
+	const paypalMountRef = useRef( null );
+	const [ paypalError, setPaypalError ] = useState( '' );
+
+	const stripeGateway = config.gateways.find( ( g ) => g.id === 'stripe' );
+	const stripeKey = stripeGateway ? stripeGateway.publishableKey : '';
+
+	// Mount the Stripe card field while Stripe is the chosen method.
+	useEffect( () => {
+		if ( state.method !== 'stripe' || ! stripeKey ) {
+			return undefined;
+		}
+		let cancelled = false;
+		let card = null;
+
+		whenStripe()
+			.then( ( Stripe ) => {
+				if ( cancelled || ! cardMountRef.current ) {
+					return;
+				}
+				if ( ! stripeRef.current ) {
+					stripeRef.current = Stripe( stripeKey );
+				}
+				card = stripeRef.current.elements().create( 'card', {
+					hidePostalCode: true,
+					style: {
+						base: { fontSize: '16px', color: '#32325d' },
+						invalid: { color: '#fa755a' },
+					},
+				} );
+				card.mount( cardMountRef.current );
+				card.on( 'change', ( ev ) =>
+					setCardError( ev.error ? ev.error.message : '' )
+				);
+				cardRef.current = card;
+			} )
+			.catch( () =>
+				setCardError(
+					'The card form could not load. Please reload the page.'
+				)
+			);
+
+		return () => {
+			cancelled = true;
+			if ( card ) {
+				card.destroy();
+			}
+			if ( cardRef.current === card ) {
+				cardRef.current = null;
+			}
+		};
+	}, [ state.method, stripeKey ] );
 
 	useEffect( () => {
 		if ( mounted.current ) {
@@ -331,6 +584,161 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 		} ),
 		[ config, state ]
 	);
+
+	// PayPal: the SDK buttons create and capture the order through the v2 endpoints.
+	// Refs keep the latest values for the SDK callbacks, which are set up once.
+	const stateRef = useRef( state );
+	const fieldsRef = useRef( fields );
+	stateRef.current = state;
+	fieldsRef.current = fields;
+
+	useEffect( () => {
+		if ( state.method !== 'paypal' ) {
+			return undefined;
+		}
+		let cancelled = false;
+		let buttons = null;
+
+		whenPayPal()
+			.then( ( paypal ) => {
+				if ( cancelled || ! paypalMountRef.current ) {
+					return;
+				}
+				buttons = paypal.Buttons( {
+					style: {
+						layout: 'vertical',
+						color: 'blue',
+						shape: 'rect',
+						label: 'paypal',
+					},
+					createOrder: async () => {
+						const local = clientValidate(
+							stateRef.current,
+							config
+						);
+						if ( Object.keys( local ).length ) {
+							setErrors( local );
+							throw new Error( 'invalid_form' );
+						}
+						setServerError( '' );
+
+						const body = {
+							...fieldsRef.current,
+							donor_name: stateRef.current.name.trim(),
+							donor_email: stateRef.current.email.trim(),
+							payment_method: 'paypal',
+						};
+						if ( config.recaptcha && config.recaptcha.siteKey ) {
+							body.recaptcha_token = await getRecaptchaToken(
+								config.recaptcha.siteKey
+							);
+						}
+
+						const response = await fetch(
+							config.endpoints.paypalCreate,
+							{
+								method: 'POST',
+								credentials: 'same-origin',
+								headers: {
+									'Content-Type': 'application/json',
+									'X-Giftflow-Nonce': config.nonces.submit,
+								},
+								body: JSON.stringify( body ),
+							}
+						);
+						const json = await response.json();
+
+						if ( ! json.success ) {
+							setErrors(
+								( json.data && json.data.errors ) || {}
+							);
+							setServerError(
+								( json.data && json.data.message ) ||
+									'PayPal could not start the payment.'
+							);
+							throw new Error( 'paypal_create_failed' );
+						}
+						return json.data.orderID;
+					},
+					onApprove: async ( data ) => {
+						setSubmitting( true );
+						try {
+							const response = await fetch(
+								config.endpoints.paypalCapture,
+								{
+									method: 'POST',
+									credentials: 'same-origin',
+									headers: {
+										'Content-Type': 'application/json',
+										'X-Giftflow-Nonce':
+											config.nonces.submit,
+									},
+									body: JSON.stringify( {
+										orderID: data.orderID,
+									} ),
+								}
+							);
+							const json = await response.json();
+
+							if ( ! json.success ) {
+								setServerError(
+									( json.data && json.data.message ) ||
+										'We could not complete the PayPal payment.'
+								);
+								emitEvent( 'error', {
+									code:
+										( json.data && json.data.code ) ||
+										'paypal_capture_failed',
+									message: '',
+								} );
+								return;
+							}
+
+							setResult( {
+								donation_id: json.data.donation_id,
+								processing: false,
+							} );
+							emitEvent( 'success', {
+								donationId: json.data.donation_id,
+							} );
+							runActions( 'success', json.data );
+						} catch ( e ) {
+							setServerError(
+								'Network error while confirming PayPal. Please contact us if you were charged.'
+							);
+							emitEvent( 'error', {
+								code: 'network',
+								message: String( e ),
+							} );
+						} finally {
+							setSubmitting( false );
+						}
+					},
+					onCancel: () =>
+						setServerError( 'The PayPal payment was cancelled.' ),
+					onError: () =>
+						setServerError(
+							'PayPal could not complete the payment. Please try again.'
+						),
+				} );
+
+				return buttons.render( paypalMountRef.current );
+			} )
+			.catch( ( e ) => {
+				if ( ! cancelled && e && e.message === 'paypal_not_loaded' ) {
+					setPaypalError(
+						'PayPal could not load. Please reload the page.'
+					);
+				}
+			} );
+
+		return () => {
+			cancelled = true;
+			if ( buttons && typeof buttons.close === 'function' ) {
+				buttons.close();
+			}
+		};
+	}, [ state.method, config ] );
 
 	// Focus the first visible field once React has committed it. Opening a modal
 	// focuses inside the dialog, not on the page behind it.
@@ -414,6 +822,26 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 					config.recaptcha.siteKey
 				);
 			}
+			if ( state.method === 'stripe' ) {
+				if ( ! cardRef.current || ! stripeRef.current ) {
+					throw new Error( 'stripe_not_ready' );
+				}
+				const { paymentMethod, error } =
+					await stripeRef.current.createPaymentMethod( {
+						type: 'card',
+						card: cardRef.current,
+						billing_details: {
+							name: state.name.trim(),
+							email: state.email.trim(),
+						},
+					} );
+				if ( error ) {
+					throw stripeError( error.message );
+				}
+				body.payment_method_id = paymentMethod.id;
+				// Stripe returns the browser to this page after 3D Secure.
+				body.return_url = window.location.href;
+			}
 
 			const response = await fetch( config.endpoints.submit, {
 				method: 'POST',
@@ -448,20 +876,91 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 				return;
 			}
 
+			const paymentResult = json.data.payment_result || {};
+
+			if (
+				paymentResult.requires_action &&
+				paymentResult.client_secret
+			) {
+				const pendingIntentId =
+					paymentResult.payment_intent_id ||
+					paymentResult.client_secret.split( '_secret_' )[ 0 ];
+				savePendingStripe( json.data.donation_id, pendingIntentId );
+
+				const { error, paymentIntent } =
+					await stripeRef.current.handleCardAction(
+						paymentResult.client_secret
+					);
+				if ( error ) {
+					clearPendingStripe();
+					throw stripeError( error.message );
+				}
+
+				const confirmResponse = await fetch( config.endpoints.confirm, {
+					method: 'POST',
+					credentials: 'same-origin',
+					headers: {
+						'Content-Type': 'application/json',
+						'X-Giftflow-Nonce': config.nonces.submit,
+					},
+					body: JSON.stringify( {
+						donation_id: json.data.donation_id,
+						payment_intent_id: paymentIntent.id,
+					} ),
+				} );
+				const confirmJson = await confirmResponse.json();
+				clearPendingStripe();
+
+				if ( ! confirmJson.success ) {
+					setServerError(
+						( confirmJson.data && confirmJson.data.message ) ||
+							'We could not confirm your payment.'
+					);
+					emitEvent( 'error', {
+						code:
+							( confirmJson.data && confirmJson.data.code ) ||
+							'confirm_failed',
+						message: '',
+					} );
+					return;
+				}
+
+				const processing = confirmJson.data.status === 'processing';
+				setResult( {
+					...json.data,
+					processing,
+				} );
+				emitEvent( 'success', {
+					donationId: json.data.donation_id,
+					processing,
+				} );
+				runActions( 'success', json.data );
+				return;
+			}
+
 			setResult( json.data );
 			emitEvent( 'success', { donationId: json.data.donation_id } );
 			runActions( 'success', json.data );
 		} catch ( e ) {
 			const recaptchaFailed = e && e.message === 'recaptcha_unavailable';
-			setServerError(
-				recaptchaFailed
-					? errorText( 'recaptcha_unavailable', config )
-					: 'Network error. Your details are kept. Please try again.'
-			);
-			emitEvent( 'error', {
-				code: recaptchaFailed ? 'recaptcha_unavailable' : 'network',
-				message: String( e ),
-			} );
+			let message =
+				'Network error. Your details are kept. Please try again.';
+			let code = 'network';
+
+			if ( recaptchaFailed ) {
+				message = errorText( 'recaptcha_unavailable', config );
+				code = 'recaptcha_unavailable';
+			} else if ( e && e.stripeMessage ) {
+				message = e.stripeMessage;
+				code = 'stripe_error';
+			} else if ( e && e.message === 'stripe_not_ready' ) {
+				message =
+					'The card form is not ready yet. Please wait a moment and try again.';
+				code = 'stripe_not_ready';
+			}
+
+			setServerError( message );
+			emitEvent( 'error', { code, message: String( e ) } );
 		} finally {
 			setSubmitting( false );
 		}
@@ -474,11 +973,19 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 					className: 'gf-v2-result gf-v2-result--success',
 					role: 'status',
 				},
-				h( 'h3', null, 'Thank you for your generous support!' ),
+				h(
+					'h3',
+					null,
+					result.processing
+						? 'Your payment is being processed'
+						: 'Thank you for your generous support!'
+				),
 				h(
 					'p',
 					null,
-					'Your donation makes a real difference. A confirmation email is on its way.'
+					result.processing
+						? 'We will email you once the bank confirms the payment.'
+						: 'Your donation makes a real difference. A confirmation email is on its way.'
 				),
 				h( 'p', { className: 'gf-v2-muted' }, config.campaign.title ),
 				onClose &&
@@ -493,6 +1000,43 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 					)
 		  )
 		: null;
+
+	const stripeField =
+		state.method === 'stripe' && stripeKey
+			? h(
+					'div',
+					{ className: 'gf-v2-field' },
+					h( 'label', null, 'Card details' ),
+					h( 'div', {
+						ref: cardMountRef,
+						className: 'gf-v2-stripe-card',
+					} ),
+					cardError &&
+						h(
+							'p',
+							{ className: 'gf-v2-error', role: 'alert' },
+							cardError
+						)
+			  )
+			: null;
+
+	const paypalField =
+		state.method === 'paypal'
+			? h(
+					'div',
+					{ className: 'gf-v2-field' },
+					h( 'div', {
+						ref: paypalMountRef,
+						className: 'gf-v2-paypal-buttons',
+					} ),
+					paypalError &&
+						h(
+							'p',
+							{ className: 'gf-v2-error', role: 'alert' },
+							paypalError
+						)
+			  )
+			: null;
 
 	const slot = ( position ) =>
 		registry.sections
@@ -718,6 +1262,8 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 					)
 			),
 
+			stripeField,
+			paypalField,
 			slot( 'after_payment_method' ),
 
 			serverError &&
@@ -727,16 +1273,18 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 					serverError
 				),
 
-			h(
-				'button',
-				{
-					type: 'submit',
-					className: 'gf-v2-btn gf-v2-btn--primary',
-					disabled: submitting,
-					'aria-busy': submitting,
-				},
-				submitting ? 'Processing...' : 'Complete donation'
-			),
+			state.method === 'paypal'
+				? null
+				: h(
+						'button',
+						{
+							type: 'submit',
+							className: 'gf-v2-btn gf-v2-btn--primary',
+							disabled: submitting,
+							'aria-busy': submitting,
+						},
+						submitting ? 'Processing...' : 'Complete donation'
+				  ),
 
 			slot( 'after_form' )
 		)
@@ -877,9 +1425,20 @@ function openModal( config ) {
 api.openModal = openModal;
 
 function boot() {
-	document
-		.querySelectorAll( '.giftflow-form-v2[data-config]' )
-		.forEach( mountInline );
+	const inline = document.querySelectorAll(
+		'.giftflow-form-v2[data-config]'
+	);
+	inline.forEach( mountInline );
+
+	// A modal page returning from 3D Secure: open the popup so the result shows.
+	if ( pendingStripeReturn && ! inline.length ) {
+		window.addEventListener( 'load', () => {
+			const trigger = document.querySelector( '.giftflow-v2-trigger' );
+			if ( trigger ) {
+				trigger.click();
+			}
+		} );
+	}
 }
 
 if ( document.readyState === 'loading' ) {
