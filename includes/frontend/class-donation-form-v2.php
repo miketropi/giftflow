@@ -512,9 +512,9 @@ class Donation_Form_V2 extends Base {
 		}
 
 		// The 3D Secure step is finished here, so the processed action fires now (it was skipped at submit).
-		// Only the request that completes the donation fires it. A repeated confirm does not. The meta claim is
-		// atomic, so two confirms that arrive together still fire it once.
-		if ( 'succeeded' === $status && ! $was_done && add_post_meta( $donation_id, '_v2_processed_hook_fired', 1, true ) ) {
+		// Only the request that completes the donation fires it. A repeated confirm does not. add_option() relies on
+		// the unique option_name key, so two confirms that arrive together cannot both claim it.
+		if ( 'succeeded' === $status && ! $was_done && add_option( 'giftflow_v2_hook_' . $donation_id, 1, '', 'no' ) ) {
 			do_action( 'giftflow_donation_after_payment_processed', $donation_id, array( 'status' => 'succeeded' ) );
 		}
 
