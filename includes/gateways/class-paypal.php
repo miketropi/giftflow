@@ -721,6 +721,11 @@ class PayPal_Gateway extends Gateway_Base {
 			'anonymous_donation' => ! empty( $fields['anonymous_donation'] ) ? 'yes' : 'no',
 		);
 
+		// Checkout extension prepared by the v2 controller (reward or P2P). Same shape as the v1 order.
+		if ( ! empty( $fields['_checkout_extension'] ) && is_array( $fields['_checkout_extension'] ) ) {
+			$donation_data['_checkout_extension'] = $fields['_checkout_extension'];
+		}
+
 		try {
 			return $this->create_paypal_order( $donation_data );
 		} catch ( \Exception $e ) {

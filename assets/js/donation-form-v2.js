@@ -646,22 +646,31 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 						label: 'paypal',
 					},
 					createOrder: async () => {
-						const local = clientValidate(
-							stateRef.current,
-							config
-						);
+						// Same client checks and payload filters as the normal submit, so extensions (rewards) reach the server.
+						const local = {
+							...clientValidate( stateRef.current, config ),
+							...runFilters(
+								'validation',
+								{},
+								{ config, state: stateRef.current }
+							),
+						};
 						if ( Object.keys( local ).length ) {
 							setErrors( local );
 							throw new Error( 'invalid_form' );
 						}
 						setServerError( '' );
 
-						const body = {
-							...fieldsRef.current,
-							donor_name: stateRef.current.name.trim(),
-							donor_email: stateRef.current.email.trim(),
-							payment_method: 'paypal',
-						};
+						const body = runFilters(
+							'fields',
+							{
+								...fieldsRef.current,
+								donor_name: stateRef.current.name.trim(),
+								donor_email: stateRef.current.email.trim(),
+								payment_method: 'paypal',
+							},
+							{ config, state: stateRef.current }
+						);
 						if ( config.recaptcha && config.recaptcha.siteKey ) {
 							body.recaptcha_token = await getRecaptchaToken(
 								config.recaptcha.siteKey

@@ -358,16 +358,19 @@ class Donation_Form_V2 extends Base {
 		}
 		do_action( 'giftflow_donation_form_v2_before_process_donation', $fields );
 
-		// Fail closed: reward or P2P checkouts need the v2 checkout extension, which PayPal does not support yet.
+		// Checkout extension (reward or P2P). The same prepare step as the other gateways. The order carries it, and capture binds it.
 		$extension = CheckoutExtension::prepare( $fields, self::build_checkout_context( $fields ) );
-		if ( is_wp_error( $extension ) || ! empty( $extension ) ) {
+		if ( is_wp_error( $extension ) ) {
 			wp_send_json_error(
 				array(
-					'code' => 'paypal_unsupported',
-					'message' => __( 'PayPal is not available for this donation. Please choose another payment method.', 'giftflow' ),
+					'code'    => $extension->get_error_code(),
+					'message' => $extension->get_error_message(),
 				),
 				422
 			);
+		}
+		if ( ! empty( $extension ) ) {
+			$fields['_checkout_extension'] = $extension;
 		}
 
 		$gateway = Gateway_Base::get_gateway( 'paypal' );
