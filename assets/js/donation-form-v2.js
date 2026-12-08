@@ -484,6 +484,8 @@ function initialState( config ) {
 function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 	const [ state, setState ] = useState( () => initialState( config ) );
 	const [ filterTick, setFilterTick ] = useState( 0 );
+	// One automatic move per donor choice. Stops two filters from moving the donor back and forth.
+	const autoMovedRef = useRef( false );
 
 	// Extensions can ask for the payment method list to be rebuilt (see api.refresh).
 	useEffect( () => {
@@ -813,13 +815,18 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 
 	const selectedMethod = methods.find( ( m ) => m.id === state.method );
 
-	// If an extension locks the selected method, move the donor to an open one.
+	// If an extension locks the selected method, move the donor to an open one (once per donor choice).
 	useEffect( () => {
-		if ( ! selectedMethod || ! selectedMethod.disabled ) {
+		if (
+			! selectedMethod ||
+			! selectedMethod.disabled ||
+			autoMovedRef.current
+		) {
 			return;
 		}
 		const fallback = methods.find( ( m ) => ! m.disabled );
 		if ( fallback ) {
+			autoMovedRef.current = true;
 			update( { method: fallback.id } );
 		}
 	}, [ selectedMethod, methods ] );
@@ -1289,6 +1296,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 							disabled: m.disabled,
 							checked: state.method === m.id,
 							onChange: () => {
+								autoMovedRef.current = false;
 								update( { method: m.id } );
 								emitEvent( 'payment:change', { method: m.id } );
 							},
