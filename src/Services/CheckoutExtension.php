@@ -81,7 +81,7 @@ final class CheckoutExtension {
 	 *
 	 * @var int
 	 */
-	const P2P_CONTRACT_VERSION = 1;
+	const P2P_CONTRACT_VERSION = 2;
 
 	/**
 	 * Maximum stored provider reference length (Stripe/PayPal ids fit easily).
