@@ -234,4 +234,58 @@ final class CheckoutExtensionBindTest extends TestCase {
 		$this->assertSame( 'pending', $components[0]['state'] );
 		$this->assertSame( 'bound', $components[1]['state'] );
 	}
+
+	/**
+	 * A donation without a component list keeps the legacy event key (empty suffix).
+	 *
+	 * @return void
+	 */
+	public function test_legacy_donation_keeps_legacy_observation_key(): void {
+		$GLOBALS['gf_stub_meta'][11] = array(
+			CheckoutExtension::META_ATTEMPT => 'reserve_abcdef12',
+		);
+
+		$parts = CheckoutExtension::observation_parts( 11 );
+
+		$this->assertCount( 1, $parts );
+		$this->assertSame( '', $parts[0]['suffix'] );
+		$this->assertSame( 'reserve_abcdef12', $parts[0]['attempt_key'] );
+	}
+
+	/**
+	 * Each component gets its own suffix, so two rows for one payment do not collide.
+	 *
+	 * @return void
+	 */
+	public function test_components_get_distinct_suffixes_within_key_limit(): void {
+		$one  = CheckoutExtension::add_component(
+			array(),
+			array(
+				'owner' => 'reward',
+				'attempt_key' => 'reserve_abcdef12',
+				'amount_minor' => 1500,
+				'currency' => 'USD',
+				'environment' => 'sandbox',
+				'reward_id' => 4,
+			)
+		);
+		$both = CheckoutExtension::add_component(
+			$one,
+			array(
+				'owner' => 'p2p',
+				'attempt_key' => 'p2p:session_0001',
+				'amount_minor' => 1500,
+				'currency' => 'USD',
+				'environment' => 'sandbox',
+			)
+		);
+
+		$parts = CheckoutExtension::observation_parts_for_extension( $both );
+
+		$this->assertCount( 2, $parts );
+		$this->assertNotSame( $parts[0]['suffix'], $parts[1]['suffix'] );
+		$this->assertMatchesRegularExpression( '/^\|[0-9a-f]{16}$/', $parts[0]['suffix'] );
+		$this->assertSame( 'p2p:session_0001', $parts[1]['attempt_key'] );
+		$this->assertLessThanOrEqual( 191, strlen( 'stripe:sandbox:' . str_repeat( 'x', 120 ) . ':paid' . $parts[0]['suffix'] ) );
+	}
 }

@@ -282,6 +282,65 @@ final class CheckoutExtension {
 	}
 
 	/**
+	 * Observation parts for a donation: one per stored component, or one legacy part.
+	 *
+	 * Each part carries the event-key suffix and the attempt key that observation rows must
+	 * record. A donation without a component list keeps the exact legacy key (empty suffix),
+	 * so existing events still deduplicate. A component list that cannot be read falls back
+	 * to the legacy part, so a paid event is never dropped.
+	 *
+	 * @param int $donation_id Donation post ID (0 when no donation exists yet).
+	 * @return array<int,array{suffix:string,attempt_key:?string}>
+	 */
+	public static function observation_parts( $donation_id ) {
+		$donation_id = (int) $donation_id;
+		$legacy      = array(
+			array(
+				'suffix'      => '',
+				'attempt_key' => null,
+			),
+		);
+
+		if ( $donation_id <= 0 || ! function_exists( 'get_post_meta' ) ) {
+			return $legacy;
+		}
+
+		$attempt = (string) get_post_meta( $donation_id, self::META_ATTEMPT, true );
+		$legacy[0]['attempt_key'] = '' === $attempt ? null : $attempt;
+
+		if ( '' === (string) get_post_meta( $donation_id, self::META_COMPONENTS, true ) ) {
+			return $legacy;
+		}
+
+		$parts = self::observation_parts_for_extension( self::from_donation( $donation_id ) );
+
+		return empty( $parts ) ? $legacy : $parts;
+	}
+
+	/**
+	 * Observation parts for an extension that is not yet stored on a donation.
+	 *
+	 * @param array $extension Validated extension data.
+	 * @return array<int,array{suffix:string,attempt_key:?string}> Empty when there are no components.
+	 */
+	public static function observation_parts_for_extension( array $extension ) {
+		$parts = array();
+
+		foreach ( self::components( $extension ) as $component ) {
+			if ( empty( $component['attempt_key'] ) ) {
+				continue;
+			}
+
+			$parts[] = array(
+				'suffix'      => '|' . substr( hash( 'sha256', (string) $component['attempt_key'] ), 0, 16 ),
+				'attempt_key' => (string) $component['attempt_key'],
+			);
+		}
+
+		return $parts;
+	}
+
+	/**
 	 * Components of a validated extension, as a list. A single-component extension returns one item.
 	 *
 	 * @param array $extension Validated extension data.

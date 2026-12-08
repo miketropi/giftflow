@@ -1194,26 +1194,27 @@ class Stripe_Gateway extends Gateway_Base {
 			return;
 		}
 
-		$attempt = (string) get_post_meta( $donation_id, \GiftFlow\Services\CheckoutExtension::META_ATTEMPT, true );
-		$amount  = get_post_meta( $donation_id, \GiftFlow\Services\CheckoutExtension::META_AMOUNT, true );
+		$amount   = get_post_meta( $donation_id, \GiftFlow\Services\CheckoutExtension::META_AMOUNT, true );
 		$currency = (string) get_post_meta( $donation_id, \GiftFlow\Services\CheckoutExtension::META_CURRENCY, true );
 
-		\GiftFlow\Services\PaymentObservation::emit(
-			array(
-				'event_key'      => 'stripe:' . $environment . ':' . $subject . ':' . $kind,
-				'gateway'        => 'stripe',
-				'environment'    => $environment,
-				'kind'           => $kind,
-				'donation_id'    => (int) $donation_id,
-				'attempt_key'    => '' === $attempt ? null : $attempt,
-				'provider_id'    => (string) $subject,
-				'transaction_id' => (string) $transaction_id,
-				'amount_minor'   => '' === (string) $amount ? null : (int) $amount,
-				'currency'       => '' === $currency ? null : $currency,
-				'is_initial'     => (bool) $is_initial,
-				'source'         => $source,
-			)
-		);
+		foreach ( \GiftFlow\Services\CheckoutExtension::observation_parts( (int) $donation_id ) as $part ) {
+			\GiftFlow\Services\PaymentObservation::emit(
+				array(
+					'event_key'      => 'stripe:' . $environment . ':' . $subject . ':' . $kind . $part['suffix'],
+					'gateway'        => 'stripe',
+					'environment'    => $environment,
+					'kind'           => $kind,
+					'donation_id'    => (int) $donation_id,
+					'attempt_key'    => $part['attempt_key'],
+					'provider_id'    => (string) $subject,
+					'transaction_id' => (string) $transaction_id,
+					'amount_minor'   => '' === (string) $amount ? null : (int) $amount,
+					'currency'       => '' === $currency ? null : $currency,
+					'is_initial'     => (bool) $is_initial,
+					'source'         => $source,
+				)
+			);
+		}
 	}
 
 	/**

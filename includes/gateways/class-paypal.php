@@ -1996,26 +1996,27 @@ class PayPal_Gateway extends Gateway_Base {
 			return;
 		}
 
-		$attempt  = (string) get_post_meta( $donation_id, \GiftFlow\Services\CheckoutExtension::META_ATTEMPT, true );
 		$amount   = (string) get_post_meta( $donation_id, \GiftFlow\Services\CheckoutExtension::META_AMOUNT, true );
 		$currency = (string) get_post_meta( $donation_id, \GiftFlow\Services\CheckoutExtension::META_CURRENCY, true );
 
-		\GiftFlow\Services\PaymentObservation::emit(
-			array(
-				'event_key'      => 'paypal:' . $environment . ':' . $subject . ':' . $kind,
-				'gateway'        => 'paypal',
-				'environment'    => $environment,
-				'kind'           => $kind,
-				'donation_id'    => (int) $donation_id,
-				'attempt_key'    => '' === $attempt ? null : $attempt,
-				'provider_id'    => (string) $subject,
-				'transaction_id' => (string) $transaction_id,
-				'amount_minor'   => '' === $amount ? null : (int) $amount,
-				'currency'       => '' === $currency ? null : $currency,
-				'is_initial'     => true,
-				'source'         => 'sync',
-			)
-		);
+		foreach ( \GiftFlow\Services\CheckoutExtension::observation_parts( (int) $donation_id ) as $part ) {
+			\GiftFlow\Services\PaymentObservation::emit(
+				array(
+					'event_key'      => 'paypal:' . $environment . ':' . $subject . ':' . $kind . $part['suffix'],
+					'gateway'        => 'paypal',
+					'environment'    => $environment,
+					'kind'           => $kind,
+					'donation_id'    => (int) $donation_id,
+					'attempt_key'    => $part['attempt_key'],
+					'provider_id'    => (string) $subject,
+					'transaction_id' => (string) $transaction_id,
+					'amount_minor'   => '' === $amount ? null : (int) $amount,
+					'currency'       => '' === $currency ? null : $currency,
+					'is_initial'     => true,
+					'source'         => 'sync',
+				)
+			);
+		}
 	}
 
 	/**
@@ -2033,22 +2034,36 @@ class PayPal_Gateway extends Gateway_Base {
 			return;
 		}
 
-		\GiftFlow\Services\PaymentObservation::emit(
-			array(
-				'event_key'      => 'paypal:' . $environment . ':' . $subject . ':' . $kind,
-				'gateway'        => 'paypal',
-				'environment'    => $environment,
-				'kind'           => $kind,
-				'donation_id'    => 0,
-				'attempt_key'    => (string) $extension['attempt_key'],
-				'provider_id'    => (string) $subject,
-				'transaction_id' => (string) $transaction_id,
-				'amount_minor'   => (int) $extension['amount_minor'],
-				'currency'       => (string) $extension['currency'],
-				'is_initial'     => true,
-				'source'         => 'sync',
-			)
-		);
+		// One row per component when the checkout has several; a single-component checkout keeps the legacy key.
+		$parts = \GiftFlow\Services\CheckoutExtension::observation_parts_for_extension( $extension );
+
+		if ( count( $parts ) < 2 ) {
+			$parts = array(
+				array(
+					'suffix'      => '',
+					'attempt_key' => (string) $extension['attempt_key'],
+				),
+			);
+		}
+
+		foreach ( $parts as $part ) {
+			\GiftFlow\Services\PaymentObservation::emit(
+				array(
+					'event_key'      => 'paypal:' . $environment . ':' . $subject . ':' . $kind . $part['suffix'],
+					'gateway'        => 'paypal',
+					'environment'    => $environment,
+					'kind'           => $kind,
+					'donation_id'    => 0,
+					'attempt_key'    => $part['attempt_key'],
+					'provider_id'    => (string) $subject,
+					'transaction_id' => (string) $transaction_id,
+					'amount_minor'   => (int) $extension['amount_minor'],
+					'currency'       => (string) $extension['currency'],
+					'is_initial'     => true,
+					'source'         => 'sync',
+				)
+			);
+		}
 	}
 
 	/**
