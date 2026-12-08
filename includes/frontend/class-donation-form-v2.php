@@ -707,7 +707,10 @@ class Donation_Form_V2 extends Base {
 		 * @param int   $donation_id     Donation ID.
 		 * @param mixed $payment_result  Gateway result.
 		 */
-		do_action( 'giftflow_donation_after_payment_processed', $donation_id, $payment_result );
+		// A 3D Secure step is not a finished payment. Listeners run after the donor confirms it.
+		if ( ! ( is_array( $payment_result ) && ! empty( $payment_result['requires_action'] ) ) ) {
+			do_action( 'giftflow_donation_after_payment_processed', $donation_id, $payment_result );
+		}
 
 		wp_send_json_success(
 			array(

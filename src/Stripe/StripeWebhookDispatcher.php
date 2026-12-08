@@ -487,22 +487,27 @@ final class StripeWebhookDispatcher {
 			update_post_meta( $parent_donation_id, '_stripe_invoice_id', $invoice_id );
 			update_post_meta( $parent_donation_id, '_transaction_raw_data', wp_json_encode( (array) $invoice ) );
 
+			// Donation Form v2 may already have completed this donation in the same request. Then skip the duplicate event.
+			$already_completed = 'completed' === get_post_meta( $parent_donation_id, '_status', true );
+
 			$donations_class = new Donations();
 			$donations_class->update_status( $parent_donation_id, 'completed' );
 
-			Donation_Event_History::add(
-				$parent_donation_id,
-				'recurring_payment_first',
-				'completed',
-				__( 'Webhook: invoice.paid (first charge)', 'giftflow' ),
-				array(
-					'invoice_id'      => $invoice_id,
-					'subscription_id' => $subscription_id,
-					'environment'     => $environment,
-					'gateway'         => 'stripe',
-					'source'          => 'webhook',
-				)
-			);
+			if ( ! $already_completed ) {
+				Donation_Event_History::add(
+					$parent_donation_id,
+					'recurring_payment_first',
+					'completed',
+					__( 'Webhook: invoice.paid (first charge)', 'giftflow' ),
+					array(
+						'invoice_id'      => $invoice_id,
+						'subscription_id' => $subscription_id,
+						'environment'     => $environment,
+						'gateway'         => 'stripe',
+						'source'          => 'webhook',
+					)
+				);
+			}
 		} elseif ( 'renewal' === $target['state'] ) {
 			Donation_Event_History::add(
 				$donation_id,

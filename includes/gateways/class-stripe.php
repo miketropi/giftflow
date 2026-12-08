@@ -758,7 +758,8 @@ class Stripe_Gateway extends Gateway_Base {
 			}
 
 			if ( ! empty( $extension ) ) {
-				\GiftFlow\Services\CheckoutExtension::failed( $extension, 'stripe_invoice_unpaid', false );
+				// No 3D Secure step left: the first invoice was declined, which is definitive.
+				\GiftFlow\Services\CheckoutExtension::failed( $extension, 'stripe_invoice_unpaid', true );
 			}
 
 			return new \WP_Error(
@@ -815,6 +816,34 @@ class Stripe_Gateway extends Gateway_Base {
 		}
 
 		return null;
+	}
+
+	/**
+	 * Settle a recurring donation from its subscription's latest invoice (Donation Form v2 3D Secure path).
+	 *
+	 * @param string       $subscription_id Subscription ID stored on the parent donation.
+	 * @param int          $donation_id     Parent donation ID.
+	 * @param string       $environment     Environment id.
+	 * @param StripeClient $client          Environment-bound Stripe client.
+	 * @return string 'succeeded' when the invoice is paid, otherwise 'processing' (the webhook settles it later).
+	 */
+	private function complete_recurring_from_subscription( $subscription_id, $donation_id, $environment, $client ) {
+		try {
+			$subscription = $client->subscriptions->retrieve( $subscription_id, array( 'expand' => array( 'latest_invoice' ) ) );
+			$invoice      = $subscription->latest_invoice;
+		} catch ( ApiErrorException $e ) {
+			$this->log_error( 'subscription_lookup_failed', $e->getMessage(), $donation_id );
+			return 'processing';
+		}
+
+		if ( is_object( $invoice ) && isset( $invoice->status ) && 'paid' === $invoice->status ) {
+			$this->complete_first_invoice_for_v2( $invoice, $donation_id, $environment, $client );
+			return 'succeeded';
+		}
+
+		update_post_meta( $donation_id, '_payment_status', 'processing' );
+
+		return 'processing';
 	}
 
 	/**
@@ -1319,6 +1348,13 @@ class Stripe_Gateway extends Gateway_Base {
 			}
 
 			if ( 'succeeded' === $payment_intent->status ) {
+				// A recurring first invoice settles on the invoice, the same subject as the invoice.paid webhook.
+				$subscription_id = (string) get_post_meta( $donation_id, '_stripe_subscription_id', true );
+
+				if ( '' !== $subscription_id ) {
+					return $this->complete_recurring_from_subscription( $subscription_id, (int) $donation_id, $environment, $client );
+				}
+
 				$this->handle_successful_payment_intent( $payment_intent, $donation_id, $environment );
 				return 'succeeded';
 			}
