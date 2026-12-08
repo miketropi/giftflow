@@ -1159,221 +1159,286 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 		)
 	);
 
+	const goal = Number( config.campaign.goal ) || 0;
+	const raised = Number( config.campaign.raised ) || 0;
+	const percent = goal > 0 ? Math.min( 100, ( raised / goal ) * 100 ) : 0;
+	const campaignPanel = h(
+		'div',
+		{ className: 'gf-v2-campaign' },
+		config.campaign.image
+			? h( 'img', {
+					className: 'gf-v2-campaign__image',
+					src: config.campaign.image,
+					alt: '',
+			  } )
+			: null,
+		h(
+			'h2',
+			{ className: 'gf-v2-campaign__title' },
+			config.campaign.title
+		),
+		h(
+			'div',
+			{
+				className: 'gf-v2-progress',
+				role: 'progressbar',
+				'aria-valuemin': 0,
+				'aria-valuemax': 100,
+				'aria-valuenow': Math.round( percent ),
+			},
+			h( 'span', { style: { width: `${ percent }%` } } )
+		),
+		h(
+			'p',
+			{ className: 'gf-v2-muted' },
+			`${ formatMoney( raised, config ) } raised of ${ formatMoney(
+				goal,
+				config
+			) } goal`
+		)
+	);
+
+	const donorFields = [
+		h(
+			'div',
+			{ className: 'gf-v2-field' },
+			h(
+				'label',
+				{ className: 'gf-v2-label', htmlFor: 'gf-v2-name' },
+				'Full name'
+			),
+			h( 'input', {
+				id: 'gf-v2-name',
+				type: 'text',
+				name: 'donor_name',
+				className: 'gf-v2-input',
+				autoComplete: 'name',
+				readOnly: config.donor.readonly,
+				'aria-invalid': !! errors.donor_name,
+				value: state.name,
+				onChange: ( e ) => update( { name: e.target.value } ),
+			} ),
+			errors.donor_name &&
+				h(
+					'p',
+					{ className: 'gf-v2-error', role: 'alert' },
+					errorText( errors.donor_name, config )
+				)
+		),
+
+		h(
+			'div',
+			{ className: 'gf-v2-field' },
+			h(
+				'label',
+				{ className: 'gf-v2-label', htmlFor: 'gf-v2-email' },
+				'Email address'
+			),
+			h( 'input', {
+				id: 'gf-v2-email',
+				type: 'email',
+				name: 'donor_email',
+				className: 'gf-v2-input',
+				autoComplete: 'email',
+				readOnly: config.donor.readonly,
+				'aria-invalid': !! errors.donor_email,
+				value: state.email,
+				onChange: ( e ) => update( { email: e.target.value } ),
+			} ),
+			errors.donor_email &&
+				h(
+					'p',
+					{ className: 'gf-v2-error', role: 'alert' },
+					errorText( errors.donor_email, config )
+				)
+		),
+
+		h(
+			'div',
+			{ className: 'gf-v2-field' },
+			h(
+				'label',
+				{ className: 'gf-v2-label', htmlFor: 'gf-v2-message' },
+				'Message (optional)'
+			),
+			h( 'textarea', {
+				id: 'gf-v2-message',
+				name: 'donor_message',
+				className: 'gf-v2-input',
+				rows: 3,
+				maxLength: 500,
+				value: state.message,
+				onChange: ( e ) => update( { message: e.target.value } ),
+			} ),
+			h(
+				'label',
+				{ className: 'gf-v2-checkbox' },
+				h( 'input', {
+					type: 'checkbox',
+					name: 'anonymous_donation',
+					checked: state.anonymous,
+					onChange: ( e ) =>
+						update( { anonymous: e.target.checked } ),
+				} ),
+				' Make this donation anonymous'
+			)
+		),
+	];
+
 	return (
 		successView ||
 		h(
 			'form',
-			{ className: 'gf-v2-form', onSubmit: submit, noValidate: true },
-			slot( 'before_form' ),
-
-			h(
-				'fieldset',
-				{ className: 'gf-v2-field' },
-				h( 'legend', null, 'Donation type' ),
-				config.donationTypes.map( ( t ) =>
-					h(
-						'label',
-						{ key: t.value, className: 'gf-v2-radio' },
-						h( 'input', {
-							type: 'radio',
-							name: 'donation_type',
-							value: t.value,
-							checked: state.type === t.value,
-							onChange: () => update( { type: t.value } ),
-						} ),
-						' ',
-						t.label
-					)
-				)
-			),
-
+			{
+				className: 'gf-v2-form gf-v2-layout',
+				onSubmit: submit,
+				noValidate: true,
+			},
 			h(
 				'div',
-				{ className: 'gf-v2-field' },
-				h( 'span', { className: 'gf-v2-label' }, 'Donation amount' ),
-				h( 'div', { className: 'gf-v2-chips' }, amountChips ),
-				config.amounts.allowCustom &&
-					h( 'input', {
-						type: 'text',
-						inputMode: 'decimal',
-						name: 'donation_amount',
-						className: 'gf-v2-input',
-						'aria-label': 'Custom amount',
-						'aria-invalid': !! errors.donation_amount,
-						value: state.amount,
-						onChange: ( e ) => update( { amount: e.target.value } ),
-					} ),
-				errors.donation_amount &&
-					h(
-						'p',
-						{ className: 'gf-v2-error', role: 'alert' },
-						errorText( errors.donation_amount, config )
-					)
+				{ className: 'gf-v2-side' },
+				campaignPanel,
+				h( 'div', { className: 'gf-v2-donor' }, ...donorFields )
 			),
-
-			slot( 'before_donor_information' ),
-
 			h(
 				'div',
-				{ className: 'gf-v2-field' },
-				h(
-					'label',
-					{ className: 'gf-v2-label', htmlFor: 'gf-v2-name' },
-					'Full name'
-				),
-				h( 'input', {
-					id: 'gf-v2-name',
-					type: 'text',
-					name: 'donor_name',
-					className: 'gf-v2-input',
-					autoComplete: 'name',
-					readOnly: config.donor.readonly,
-					'aria-invalid': !! errors.donor_name,
-					value: state.name,
-					onChange: ( e ) => update( { name: e.target.value } ),
-				} ),
-				errors.donor_name &&
-					h(
-						'p',
-						{ className: 'gf-v2-error', role: 'alert' },
-						errorText( errors.donor_name, config )
-					)
-			),
+				{ className: 'gf-v2-top' },
+				slot( 'before_form' ),
 
-			h(
-				'div',
-				{ className: 'gf-v2-field' },
 				h(
-					'label',
-					{ className: 'gf-v2-label', htmlFor: 'gf-v2-email' },
-					'Email address'
-				),
-				h( 'input', {
-					id: 'gf-v2-email',
-					type: 'email',
-					name: 'donor_email',
-					className: 'gf-v2-input',
-					autoComplete: 'email',
-					readOnly: config.donor.readonly,
-					'aria-invalid': !! errors.donor_email,
-					value: state.email,
-					onChange: ( e ) => update( { email: e.target.value } ),
-				} ),
-				errors.donor_email &&
-					h(
-						'p',
-						{ className: 'gf-v2-error', role: 'alert' },
-						errorText( errors.donor_email, config )
-					)
-			),
-
-			h(
-				'div',
-				{ className: 'gf-v2-field' },
-				h(
-					'label',
-					{ className: 'gf-v2-label', htmlFor: 'gf-v2-message' },
-					'Message (optional)'
-				),
-				h( 'textarea', {
-					id: 'gf-v2-message',
-					name: 'donor_message',
-					className: 'gf-v2-input',
-					rows: 3,
-					maxLength: 500,
-					value: state.message,
-					onChange: ( e ) => update( { message: e.target.value } ),
-				} ),
-				h(
-					'label',
-					{ className: 'gf-v2-checkbox' },
-					h( 'input', {
-						type: 'checkbox',
-						name: 'anonymous_donation',
-						checked: state.anonymous,
-						onChange: ( e ) =>
-							update( { anonymous: e.target.checked } ),
-					} ),
-					' Make this donation anonymous'
-				)
-			),
-
-			h(
-				'fieldset',
-				{ className: 'gf-v2-field' },
-				h( 'legend', null, 'Payment method' ),
-				methods.map( ( m ) =>
-					h(
-						'label',
-						{
-							key: m.id,
-							className: `gf-v2-radio${
-								m.disabled ? ' is-disabled' : ''
-							}`,
-						},
-						h( 'input', {
-							type: 'radio',
-							name: 'payment_method',
-							value: m.id,
-							disabled: m.disabled,
-							checked: state.method === m.id,
-							onChange: () => {
-								autoMovedRef.current = false;
-								update( { method: m.id } );
-								emitEvent( 'payment:change', { method: m.id } );
-							},
-						} ),
-						' ',
-						m.title,
-						m.disabled &&
-							m.reason &&
-							h(
-								'span',
-								{ className: 'gf-v2-muted' },
-								` (${ m.reason })`
-							)
+					'fieldset',
+					{ className: 'gf-v2-field' },
+					h( 'legend', null, 'Donation type' ),
+					config.donationTypes.map( ( t ) =>
+						h(
+							'label',
+							{ key: t.value, className: 'gf-v2-radio' },
+							h( 'input', {
+								type: 'radio',
+								name: 'donation_type',
+								value: t.value,
+								checked: state.type === t.value,
+								onChange: () => update( { type: t.value } ),
+							} ),
+							' ',
+							t.label
+						)
 					)
 				),
-				errors.payment_method &&
-					h(
-						'p',
-						{ className: 'gf-v2-error', role: 'alert' },
-						errorText( errors.payment_method, config )
-					),
-				selectedMethod &&
-					selectedMethod.description &&
-					h(
-						'p',
-						{ className: 'gf-v2-muted' },
-						selectedMethod.description
-					)
-			),
 
-			stripeField,
-			paypalField,
-			slot( 'after_payment_method' ),
-
-			serverError &&
 				h(
 					'div',
-					{ className: 'gf-v2-banner', role: 'alert' },
-					serverError
+					{ className: 'gf-v2-field' },
+					h(
+						'span',
+						{ className: 'gf-v2-label' },
+						'Donation amount'
+					),
+					h( 'div', { className: 'gf-v2-chips' }, amountChips ),
+					config.amounts.allowCustom &&
+						h( 'input', {
+							type: 'text',
+							inputMode: 'decimal',
+							name: 'donation_amount',
+							className: 'gf-v2-input',
+							'aria-label': 'Custom amount',
+							'aria-invalid': !! errors.donation_amount,
+							value: state.amount,
+							onChange: ( e ) =>
+								update( { amount: e.target.value } ),
+						} ),
+					errors.donation_amount &&
+						h(
+							'p',
+							{ className: 'gf-v2-error', role: 'alert' },
+							errorText( errors.donation_amount, config )
+						)
 				),
 
-			state.method === 'paypal'
-				? null
-				: h(
-						'button',
-						{
-							type: 'submit',
-							className: 'gf-v2-btn gf-v2-btn--primary',
-							disabled: submitting,
-							'aria-busy': submitting,
-						},
-						submitting ? 'Processing...' : 'Complete donation'
-				  ),
+				slot( 'before_donor_information' )
+			),
+			h(
+				'div',
+				{ className: 'gf-v2-bottom' },
+				h(
+					'fieldset',
+					{ className: 'gf-v2-field' },
+					h( 'legend', null, 'Payment method' ),
+					methods.map( ( m ) =>
+						h(
+							'label',
+							{
+								key: m.id,
+								className: `gf-v2-radio${
+									m.disabled ? ' is-disabled' : ''
+								}`,
+							},
+							h( 'input', {
+								type: 'radio',
+								name: 'payment_method',
+								value: m.id,
+								disabled: m.disabled,
+								checked: state.method === m.id,
+								onChange: () => {
+									autoMovedRef.current = false;
+									update( { method: m.id } );
+									emitEvent( 'payment:change', {
+										method: m.id,
+									} );
+								},
+							} ),
+							' ',
+							m.title,
+							m.disabled &&
+								m.reason &&
+								h(
+									'span',
+									{ className: 'gf-v2-muted' },
+									` (${ m.reason })`
+								)
+						)
+					),
+					errors.payment_method &&
+						h(
+							'p',
+							{ className: 'gf-v2-error', role: 'alert' },
+							errorText( errors.payment_method, config )
+						),
+					selectedMethod &&
+						selectedMethod.description &&
+						h(
+							'p',
+							{ className: 'gf-v2-muted' },
+							selectedMethod.description
+						)
+				),
 
-			slot( 'after_form' )
+				stripeField,
+				paypalField,
+				slot( 'after_payment_method' ),
+
+				serverError &&
+					h(
+						'div',
+						{ className: 'gf-v2-banner', role: 'alert' },
+						serverError
+					),
+
+				state.method === 'paypal'
+					? null
+					: h(
+							'button',
+							{
+								type: 'submit',
+								className: 'gf-v2-btn gf-v2-btn--primary',
+								disabled: submitting,
+								'aria-busy': submitting,
+							},
+							submitting ? 'Processing...' : 'Complete donation'
+					  ),
+
+				slot( 'after_form' )
+			)
 		)
 	);
 }

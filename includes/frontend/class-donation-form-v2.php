@@ -764,6 +764,7 @@ class Donation_Form_V2 extends Base {
 				'open'   => $state['open'],
 				'goal'   => (float) giftflow_get_campaign_goal_amount( $campaign_id ),
 				'raised' => (float) giftflow_get_campaign_raised_amount( $campaign_id ),
+				'image'  => (string) get_the_post_thumbnail_url( $campaign_id, 'large' ),
 			),
 			'currency'        => array(
 				'code'     => strtoupper( (string) giftflow_get_current_currency() ),

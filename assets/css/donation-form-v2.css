@@ -18,7 +18,7 @@
 	--gf-v2-radius-pill: 999px;
 	color: var(--gf-v2-ink);
 	font-family: inherit;
-	max-width: 520px;
+	max-width: 960px;
 }
 
 /* Theme list and paragraph styles must not leak into the form (bullets, margins, line height). */
@@ -105,4 +105,26 @@
 	border-radius: var(--gf-v2-radius-control);
 	background: var(--gf-v2-paper);
 	box-sizing: border-box;
+}
+
+/* Layout (spec A and C). The DOM reads campaign, top (type, amount, reward), donor information, bottom (payment, CTA).
+   Mobile: one column in that order. Desktop (768px and up): campaign and donor information on the left, the donation on the right. */
+.gf-v2-layout { display: flex; flex-direction: column; gap: 20px; }
+.gf-v2-side { display: contents; }
+/* Mobile order: campaign, type/amount/reward, donor information, payment and CTA (spec B). */
+.gf-v2-campaign { order: 1; }
+.gf-v2-top { order: 2; }
+.gf-v2-donor { order: 3; }
+.gf-v2-bottom { order: 4; }
+.gf-v2-top, .gf-v2-bottom, .gf-v2-donor { display: grid; gap: 20px; align-content: start; }
+.gf-v2-campaign { display: grid; gap: 12px; padding: 20px; border-radius: var(--gf-v2-radius-modal); background: var(--gf-v2-surface); }
+.gf-v2-campaign__image { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--gf-v2-radius-card); }
+.gf-v2-campaign__title { margin: 0; font-size: 20px; line-height: 1.25; font-family: inherit; color: var(--gf-v2-ink); }
+.gf-v2-progress { height: 8px; border-radius: var(--gf-v2-radius-pill); background: color-mix(in srgb, var(--gf-v2-ink) 12%, var(--gf-v2-paper)); overflow: hidden; }
+.gf-v2-progress > span { display: block; height: 100%; background: var(--gf-v2-accent); border-radius: var(--gf-v2-radius-pill); }
+@media (min-width: 768px) {
+	.gf-v2-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); column-gap: 32px; row-gap: 24px; align-items: start; }
+	.gf-v2-side { display: grid; grid-column: 1; grid-row: 1 / span 2; gap: 20px; position: sticky; top: 24px; align-content: start; align-self: start; }
+	.gf-v2-top { grid-column: 2; grid-row: 1; }
+	.gf-v2-bottom { grid-column: 2; grid-row: 2; }
 }
