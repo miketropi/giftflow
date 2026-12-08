@@ -528,6 +528,7 @@ Core holds one extension: one `attempt_key`, one `reward_id`, one set of `META_*
   - Bank: `BankTransferObservation` (line 112). The key keeps the donation ID and adds the `h16` suffix.
 - A donation without components keeps the current key, so existing events still deduplicate.
 - Consumers dedupe on `(gateway, environment, event_key)` (`Rewards\Claims` line 193). Two components on one invoice or charge then produce two rows, and neither is dropped.
+- Known third row: `PayPalWebhookDispatcher::observe_unbound` emits one legacy row before a donation exists. When the donation is bound later, the bind-time rows carry the suffixes. The consumers are idempotent per attempt key (reviewed in c49369f), so this path yields up to three rows for one payment. This is accepted; the invariant is one row per component plus at most one pre-bind row.
 - Length: the key stays below the 191-character limit for Stripe and PayPal identifiers. Test this with the longest real identifiers.
 
 ### F2: Partial bind and reconcile

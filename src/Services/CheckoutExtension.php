@@ -286,8 +286,11 @@ final class CheckoutExtension {
 	 *
 	 * Each part carries the event-key suffix and the attempt key that observation rows must
 	 * record. A donation without a component list keeps the exact legacy key (empty suffix),
-	 * so existing events still deduplicate. A component list that cannot be read falls back
-	 * to the legacy part, so a paid event is never dropped.
+	 * so existing events still deduplicate.
+	 *
+	 * A component list that cannot be read falls back to one legacy row for the donation. The
+	 * donation-level event is still recorded, but the other component gets no row of its own.
+	 * Reconcile treats that donation as needing review (fail closed).
 	 *
 	 * @param int $donation_id Donation post ID (0 when no donation exists yet).
 	 * @return array<int,array{suffix:string,attempt_key:?string}>
