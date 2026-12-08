@@ -208,6 +208,10 @@ final class CheckoutExtension {
 
 		$first = $components[0];
 
+		if ( count( $components ) > 1 && false === wp_json_encode( self::stored_components( $components ) ) ) {
+			return new \WP_Error( 'giftflow_checkout_extension_invalid', __( 'Checkout components could not be stored.', 'giftflow' ) );
+		}
+
 		foreach ( $components as $component ) {
 			if ( $component['amount_minor'] !== $first['amount_minor'] || $component['currency'] !== $first['currency'] || $component['environment'] !== $first['environment'] ) {
 				return new \WP_Error( 'giftflow_checkout_extension_mismatch', __( 'Checkout components must agree on amount, currency and environment.', 'giftflow' ) );
@@ -245,6 +249,26 @@ final class CheckoutExtension {
 		$list[] = $component;
 
 		return self::sanitize( array( 'components' => $list ) );
+	}
+
+	/**
+	 * Stored shape of a component list (donation meta).
+	 *
+	 * @param array<int,array> $components Validated components.
+	 * @return array<int,array>
+	 */
+	private static function stored_components( array $components ) {
+		return array_map(
+			static function ( $component ) {
+				return array(
+					'attempt_key' => (string) $component['attempt_key'],
+					'owner'       => (string) $component['owner'],
+					'state'       => (string) $component['state'],
+					'reward_id'   => (int) ( $component['reward_id'] ?? 0 ),
+				);
+			},
+			$components
+		);
 	}
 
 	/**
@@ -326,7 +350,7 @@ final class CheckoutExtension {
 
 		return array(
 			'owner'           => '' !== $owner ? $owner : 'legacy',
-			'state'           => isset( $extension['state'] ) && in_array( $extension['state'], array( 'pending', 'bound', 'released' ), true ) ? (string) $extension['state'] : 'pending',
+			'state'           => 'pending', // Core owns the state. Only bind() and failed() move it.
 			'attempt_key'     => $attempt_key,
 			'amount_minor'    => $amount_minor,
 			'currency'        => $currency,
@@ -369,30 +393,41 @@ final class CheckoutExtension {
 		$stored = (string) get_post_meta( $donation_id, self::META_COMPONENTS, true );
 		$list   = '' !== $stored ? json_decode( $stored, true ) : null;
 
-		if ( ! is_array( $list ) || empty( $list ) ) {
+		if ( '' === $stored ) {
 			return $legacy;
 		}
 
 		$components = array();
 
-		foreach ( $list as $item ) {
+		foreach ( (array) $list as $item ) {
 			if ( ! is_array( $item ) || empty( $item['attempt_key'] ) ) {
 				continue;
 			}
+
+			$owner = isset( $item['owner'] ) ? sanitize_key( (string) $item['owner'] ) : '';
+			$state = isset( $item['state'] ) ? (string) $item['state'] : '';
 
 			$components[] = array_merge(
 				$legacy,
 				array(
 					'attempt_key' => (string) $item['attempt_key'],
-					'owner'       => isset( $item['owner'] ) ? (string) $item['owner'] : 'legacy',
-					'state'       => isset( $item['state'] ) ? (string) $item['state'] : 'pending',
+					'owner'       => '' !== $owner ? $owner : 'legacy',
+					'state'       => in_array( $state, array( 'pending', 'bound', 'released' ), true ) ? $state : 'pending',
 					'reward_id'   => isset( $item['reward_id'] ) ? (int) $item['reward_id'] : 0,
 				)
 			);
 		}
 
-		if ( empty( $components ) ) {
-			return $legacy;
+		// Fail closed: a stored list that does not parse, or lost an item, is not read as a shorter list.
+		// The flag tells reconcile and the observers to stop, instead of dropping the missing component.
+		if ( ! is_array( $list ) || empty( $components ) || count( $components ) !== count( $list ) ) {
+			return array_merge(
+				$legacy,
+				array(
+					'components' => array(),
+					'components_error' => 'giftflow_checkout_components_corrupt',
+				)
+			);
 		}
 
 		return array_merge( $components[0], array( 'components' => $components ) );
@@ -431,19 +466,7 @@ final class CheckoutExtension {
 		}
 
 		if ( count( $components ) > 1 ) {
-			$meta[ self::META_COMPONENTS ] = wp_json_encode(
-				array_map(
-					static function ( $component ) {
-						return array(
-							'attempt_key' => (string) $component['attempt_key'],
-							'owner'       => (string) $component['owner'],
-							'state'       => (string) $component['state'],
-							'reward_id'   => (int) ( $component['reward_id'] ?? 0 ),
-						);
-					},
-					$components
-				)
-			);
+			$meta[ self::META_COMPONENTS ] = wp_json_encode( self::stored_components( $components ) );
 		}
 
 		return $meta;

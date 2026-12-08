@@ -111,6 +111,20 @@ final class CheckoutExtensionComponentsTest extends TestCase {
 	}
 
 	/**
+	 * A caller cannot submit a component already marked bound: Core starts every component pending.
+	 *
+	 * @return void
+	 */
+	public function test_component_state_is_owned_by_core(): void {
+		$forged = $this->component( 'reward', 'reserve_abcdef12' ) + array( 'state' => 'bound' );
+
+		$out = CheckoutExtension::sanitize( $forged );
+
+		$this->assertIsArray( $out );
+		$this->assertSame( 'pending', CheckoutExtension::components( $out )[0]['state'] );
+	}
+
+	/**
 	 * Empty extension has no components.
 	 *
 	 * @return void
