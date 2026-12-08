@@ -359,7 +359,60 @@ function wp_rand( $min = 0, $max = 0 ) {
  * @return mixed
  */
 function apply_filters( $hook, $value, ...$args ) {
+	if ( empty( $GLOBALS['gf_stub_hooks'][ $hook ] ) ) {
+		return $value;
+	}
+
+	foreach ( $GLOBALS['gf_stub_hooks'][ $hook ] as $callback ) {
+		$value = call_user_func_array( $callback, array_merge( array( $value ), $args ) );
+	}
+
 	return $value;
+}
+
+/**
+ * Run an action: every callback registered with add_action() in unit tests.
+ *
+ * @param string $hook Hook name.
+ * @param mixed  ...$args Arguments.
+ * @return void
+ */
+function do_action( $hook, ...$args ) {
+	if ( empty( $GLOBALS['gf_stub_hooks'][ $hook ] ) ) {
+		return;
+	}
+
+	foreach ( $GLOBALS['gf_stub_hooks'][ $hook ] as $callback ) {
+		call_user_func_array( $callback, $args );
+	}
+}
+
+/**
+ * Read post meta from the unit-test store.
+ *
+ * @param int    $post_id Post ID.
+ * @param string $key     Meta key.
+ * @param bool   $single  Single value.
+ * @return mixed
+ */
+function get_post_meta( $post_id, $key = '', $single = false ) {
+	$value = $GLOBALS['gf_stub_meta'][ (int) $post_id ][ $key ] ?? '';
+
+	return $single ? $value : array( $value );
+}
+
+/**
+ * Write post meta to the unit-test store.
+ *
+ * @param int    $post_id Post ID.
+ * @param string $key     Meta key.
+ * @param mixed  $value   Value.
+ * @return bool
+ */
+function update_post_meta( $post_id, $key, $value ) {
+	$GLOBALS['gf_stub_meta'][ (int) $post_id ][ $key ] = $value;
+
+	return true;
 }
 
 /**
@@ -372,6 +425,23 @@ function apply_filters( $hook, $value, ...$args ) {
  * @return bool
  */
 function add_action( $hook, $callback, $priority = 10, $accepted = 1 ) {
+	$GLOBALS['gf_stub_hooks'][ $hook ][] = $callback;
+
+	return true;
+}
+
+/**
+ * Register a filter in unit tests.
+ *
+ * @param string $hook     Hook name.
+ * @param mixed  $callback Callback.
+ * @param int    $priority Priority.
+ * @param int    $accepted Accepted args.
+ * @return bool
+ */
+function add_filter( $hook, $callback, $priority = 10, $accepted = 1 ) {
+	$GLOBALS['gf_stub_hooks'][ $hook ][] = $callback;
+
 	return true;
 }
 

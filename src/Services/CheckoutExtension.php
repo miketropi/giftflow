@@ -63,6 +63,16 @@ final class CheckoutExtension {
 	const FILTER_VALIDATE_BINDING = 'giftflow_checkout_extension_validate_binding';
 
 	/**
+	 * Filter: `apply_filters( 'giftflow_checkout_extension_bind_component', true, $component, $binding )`.
+	 *
+	 * An owner reports a failed side effect here by returning a `WP_Error`. Core then keeps the
+	 * component `pending` for reconcile instead of marking it bound. Returning true binds it.
+	 *
+	 * @var string
+	 */
+	const FILTER_BIND_COMPONENT = 'giftflow_checkout_extension_bind_component';
+
+	/**
 	 * Peer-to-peer fundraising contract version.
 	 *
 	 * Extensions that require a fail-closed preparation result and a vetoable
@@ -500,39 +510,86 @@ final class CheckoutExtension {
 			$binding['provider_id'] = null === $binding['provider_id'] ? null : substr( (string) $binding['provider_id'], 0, self::MAX_PROVIDER_ID_LENGTH );
 		}
 
-		/**
-		 * Filter whether the extension attempt may be bound to this donation.
-		 *
-		 * Extensions that must record durable attribution do it here, inside the
-		 * request that creates the donation, and return a `WP_Error` when the
-		 * checkout must not continue. Returning the value unchanged keeps Core's
-		 * behaviour for extensions that only observe the bound action.
-		 *
-		 * @param true|\WP_Error $result    Validation result.
-		 * @param array          $extension Validated extension data.
-		 * @param array          $binding   Binding facts.
-		 */
-		$result = apply_filters( self::FILTER_VALIDATE_BINDING, true, $extension, $binding );
-
-		if ( $result instanceof \WP_Error ) {
-			return $result;
+		// A stored list that could not be read is never bound as if it were complete.
+		if ( ! empty( $extension['components_error'] ) ) {
+			return new \WP_Error( 'giftflow_checkout_components_corrupt', __( 'The checkout components could not be read.', 'giftflow' ) );
 		}
 
-		if ( true !== $result ) {
-			return new \WP_Error( 'giftflow_checkout_extension_binding_invalid', __( 'The checkout extension rejected this payment.', 'giftflow' ) );
+		$components = self::components( $extension );
+
+		// Phase 1: every owner validates its own component. No side effects happen here, so a veto leaves nothing behind.
+		foreach ( $components as $component ) {
+			/**
+			 * Filter whether one component may be bound to this donation.
+			 *
+			 * Called once per component. Owners that record durable attribution do it inside the request
+			 * that creates the donation, and return a `WP_Error` to stop the checkout before the provider call.
+			 *
+			 * @param true|\WP_Error $result    Validation result.
+			 * @param array          $component Validated component data (owner, attempt_key, amount_minor, ...).
+			 * @param array          $binding   Binding facts.
+			 */
+			$result = apply_filters( self::FILTER_VALIDATE_BINDING, true, $component, $binding );
+
+			if ( $result instanceof \WP_Error ) {
+				return $result;
+			}
+
+			if ( true !== $result ) {
+				return new \WP_Error( 'giftflow_checkout_extension_binding_invalid', __( 'The checkout extension rejected this payment.', 'giftflow' ) );
+			}
 		}
 
-		/**
-		 * Fires when an extended checkout attempt is bound to a Core donation.
-		 *
-		 * Runs only after every registered requirement accepted the binding.
-		 *
-		 * @param array $extension Validated extension data.
-		 * @param array $binding   Binding facts.
-		 */
-		do_action( self::ACTION_BOUND, $extension, $binding );
+		// Phase 2: side effects, one component at a time, in order. A component whose owner reports
+		// a failure stays pending for reconcile; the donation still proceeds because the donor has paid.
+		foreach ( $components as $index => $component ) {
+			/**
+			 * Filter whether one component's side effects succeeded.
+			 *
+			 * @param true|\WP_Error $result    Result of the owner's bind work.
+			 * @param array          $component Component data.
+			 * @param array          $binding   Binding facts.
+			 */
+			$result = apply_filters( self::FILTER_BIND_COMPONENT, true, $component, $binding );
+
+			if ( true !== $result ) {
+				$components[ $index ]['state'] = 'pending';
+				continue;
+			}
+
+			/**
+			 * Fires when one component of an extended checkout is bound to a Core donation.
+			 *
+			 * @param array $component Component data.
+			 * @param array $binding   Binding facts.
+			 */
+			do_action( self::ACTION_BOUND, $component, $binding );
+
+			$components[ $index ]['state'] = 'bound';
+		}
+
+		self::store_states( $binding['donation_id'], $components );
 
 		return true;
+	}
+
+	/**
+	 * Write the component states to donation meta. Single-component checkouts have no list to update.
+	 *
+	 * @param int   $donation_id Donation post ID.
+	 * @param array $components  Components with their current states.
+	 * @return void
+	 */
+	private static function store_states( $donation_id, array $components ) {
+		if ( count( $components ) < 2 || ! function_exists( 'update_post_meta' ) ) {
+			return;
+		}
+
+		$encoded = wp_json_encode( self::stored_components( $components ) );
+
+		if ( false !== $encoded ) {
+			update_post_meta( (int) $donation_id, self::META_COMPONENTS, $encoded );
+		}
 	}
 
 	/**
@@ -548,13 +605,18 @@ final class CheckoutExtension {
 			return;
 		}
 
-		/**
-		 * Fires when an extended checkout attempt failed.
-		 *
-		 * @param array  $extension  Validated extension data.
-		 * @param string $reason     Machine readable reason code.
-		 * @param bool   $definitive Whether the failure is definitive.
-		 */
-		do_action( self::ACTION_FAILED, $extension, (string) $reason, (bool) $definitive );
+		// Each component is reported on its own, so every owner releases what it holds.
+		foreach ( self::components( $extension ) as $component ) {
+			/**
+			 * Fires when an extended checkout attempt failed.
+			 *
+			 * Called once per component. Each owner acts only on the component it owns.
+			 *
+			 * @param array  $component  Component data.
+			 * @param string $reason     Machine readable reason code.
+			 * @param bool   $definitive Whether the failure is definitive.
+			 */
+			do_action( self::ACTION_FAILED, $component, (string) $reason, (bool) $definitive );
+		}
 	}
 }
