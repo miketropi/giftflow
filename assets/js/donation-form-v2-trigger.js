@@ -32,6 +32,7 @@
 			nonce: settings.nonce || '',
 			campaign_id: button.dataset.campaignId || '0',
 			default_amount: button.dataset.presetAmount || '0',
+			fundraiser_id: button.dataset.fundraiserId || '0',
 		} );
 
 		button.disabled = true;

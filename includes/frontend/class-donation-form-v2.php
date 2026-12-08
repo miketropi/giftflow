@@ -118,6 +118,7 @@ class Donation_Form_V2 extends Base {
 				'button_text'    => __( 'Donate Now', 'giftflow' ),
 				'default_amount' => 0,
 				'class'          => '',
+				'fundraiser_id'  => 0,
 			),
 			(array) $atts,
 			self::SHORTCODE
@@ -141,6 +142,7 @@ class Donation_Form_V2 extends Base {
 			'display'        => $display,
 			'default_amount' => (float) $atts['default_amount'],
 			'class'          => sanitize_html_class( (string) $atts['class'] ),
+			'fundraiser_id'  => absint( $atts['fundraiser_id'] ),
 		);
 
 		// Register here too: the shortcode can render before or after wp_enqueue_scripts.
@@ -179,13 +181,14 @@ class Donation_Form_V2 extends Base {
 		$disabled = ! $state['open'];
 
 		return sprintf(
-			'<button type="button" class="donation-btn giftflow-v2-trigger %1$s" data-campaign-id="%2$d" data-campaign-title="%3$s" data-preset-amount="%4$s"%5$s>%6$s</button>',
+			'<button type="button" class="donation-btn giftflow-v2-trigger %1$s" data-campaign-id="%2$d" data-campaign-title="%3$s" data-preset-amount="%4$s" data-fundraiser-id="%7$d"%5$s>%6$s</button>',
 			esc_attr( $args['class'] ),
 			esc_attr( (string) $campaign_id ),
 			esc_attr( get_the_title( $campaign_id ) ),
 			esc_attr( (string) $args['default_amount'] ),
 			$disabled ? ' disabled aria-disabled="true"' : '',
-			esc_html( $text )
+			esc_html( $text ),
+			absint( $args['fundraiser_id'] ?? 0 )
 		);
 	}
 
@@ -246,6 +249,7 @@ class Donation_Form_V2 extends Base {
 		}
 
 		$default_amount = isset( $_REQUEST['default_amount'] ) ? (float) sanitize_text_field( wp_unslash( $_REQUEST['default_amount'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$fundraiser_id  = isset( $_REQUEST['fundraiser_id'] ) ? absint( wp_unslash( $_REQUEST['fundraiser_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
 		wp_send_json_success(
 			array(
@@ -255,6 +259,7 @@ class Donation_Form_V2 extends Base {
 						'display'        => 'modal',
 						'default_amount' => $default_amount,
 						'class'          => '',
+						'fundraiser_id'  => $fundraiser_id,
 					)
 				),
 			)
