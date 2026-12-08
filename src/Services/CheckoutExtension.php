@@ -81,6 +81,13 @@ final class CheckoutExtension {
 	const MAX_PROVIDER_ID_LENGTH = 191;
 
 	/**
+	 * Maximum components on one checkout (reward and peer-to-peer).
+	 *
+	 * @var int
+	 */
+	const MAX_COMPONENTS = 2;
+
+	/**
 	 * Donation meta keys written for an extended checkout.
 	 *
 	 * @var string
@@ -90,6 +97,7 @@ final class CheckoutExtension {
 	const META_CURRENCY  = '_giftflow_payment_currency';
 	const META_ENVIRONMENT = '_giftflow_payment_environment';
 	const META_REWARD    = '_giftflow_reward_id';
+	const META_COMPONENTS = '_giftflow_checkout_components';
 
 	/**
 	 * Whether the extension result means "no extension".
@@ -157,7 +165,109 @@ final class CheckoutExtension {
 	 * @param array $extension Extension data from the filter.
 	 * @return array|\WP_Error
 	 */
+	/**
+	 * Validate and normalize extension data.
+	 *
+	 * Accepts the single-component shape (top-level keys) or a `components` list of at most two
+	 * components. The top-level keys mirror the first component, so gateway callers that read
+	 * `attempt_key`, `amount_minor` and `reward_id` keep working for a single component.
+	 *
+	 * @param array $extension Extension data from the filter.
+	 * @return array|\WP_Error
+	 */
 	public static function sanitize( array $extension ) {
+		$raw_components = isset( $extension['components'] ) && is_array( $extension['components'] )
+			? array_values( $extension['components'] )
+			: array( $extension );
+
+		if ( count( $raw_components ) < 1 || count( $raw_components ) > self::MAX_COMPONENTS ) {
+			return new \WP_Error( 'giftflow_checkout_extension_invalid', __( 'Checkout extension has an invalid number of components.', 'giftflow' ) );
+		}
+
+		$components = array();
+		$keys       = array();
+
+		foreach ( $raw_components as $raw ) {
+			if ( ! is_array( $raw ) ) {
+				return new \WP_Error( 'giftflow_checkout_extension_invalid', __( 'Checkout extension returned invalid data.', 'giftflow' ) );
+			}
+
+			$component = self::sanitize_component( $raw );
+
+			if ( $component instanceof \WP_Error ) {
+				return $component;
+			}
+
+			if ( in_array( $component['attempt_key'], $keys, true ) ) {
+				return new \WP_Error( 'giftflow_checkout_extension_invalid', __( 'Checkout extension has a duplicate attempt key.', 'giftflow' ) );
+			}
+
+			$keys[]       = $component['attempt_key'];
+			$components[] = $component;
+		}
+
+		$first = $components[0];
+
+		foreach ( $components as $component ) {
+			if ( $component['amount_minor'] !== $first['amount_minor'] || $component['currency'] !== $first['currency'] || $component['environment'] !== $first['environment'] ) {
+				return new \WP_Error( 'giftflow_checkout_extension_mismatch', __( 'Checkout components must agree on amount, currency and environment.', 'giftflow' ) );
+			}
+		}
+
+		$top = $first;
+		unset( $top['owner'], $top['state'] );
+
+		return array_merge(
+			$top,
+			array(
+				'owner'      => $first['owner'],
+				'state'      => $first['state'],
+				'components' => $components,
+			)
+		);
+	}
+
+	/**
+	 * Add a component to an extension. Owners call this from `giftflow_checkout_extension_prepare`.
+	 *
+	 * An owner never replaces the list. A component that repeats an attempt key or exceeds the cap is refused.
+	 *
+	 * @param array $extension Current extension data (empty array when none).
+	 * @param array $component Component data with `owner` and the fields {@see sanitize_component()} reads.
+	 * @return array|\WP_Error
+	 */
+	public static function add_component( array $extension, array $component ) {
+		$current = self::is_empty( $extension ) ? array() : $extension;
+		$list    = isset( $current['components'] ) && is_array( $current['components'] )
+			? $current['components']
+			: ( self::is_empty( $current ) ? array() : array( $current ) );
+
+		$list[] = $component;
+
+		return self::sanitize( array( 'components' => $list ) );
+	}
+
+	/**
+	 * Components of a validated extension, as a list. A single-component extension returns one item.
+	 *
+	 * @param array $extension Validated extension data.
+	 * @return array<int,array>
+	 */
+	public static function components( array $extension ) {
+		if ( self::is_empty( $extension ) ) {
+			return array();
+		}
+
+		return isset( $extension['components'] ) && is_array( $extension['components'] ) ? array_values( $extension['components'] ) : array( $extension );
+	}
+
+	/**
+	 * Validate one component against the per-field rules.
+	 *
+	 * @param array $extension Component data.
+	 * @return array|\WP_Error
+	 */
+	private static function sanitize_component( array $extension ) {
 		$attempt_key = isset( $extension['attempt_key'] ) ? $extension['attempt_key'] : '';
 
 		if ( ! is_string( $attempt_key ) || ! preg_match( '/^[A-Za-z0-9_.:\-]{8,191}$/', $attempt_key ) ) {
@@ -212,7 +322,11 @@ final class CheckoutExtension {
 			$replay_response = $extension['replay_response'];
 		}
 
+		$owner = isset( $extension['owner'] ) ? sanitize_key( (string) $extension['owner'] ) : '';
+
 		return array(
+			'owner'           => '' !== $owner ? $owner : 'legacy',
+			'state'           => isset( $extension['state'] ) && in_array( $extension['state'], array( 'pending', 'bound', 'released' ), true ) ? (string) $extension['state'] : 'pending',
 			'attempt_key'     => $attempt_key,
 			'amount_minor'    => $amount_minor,
 			'currency'        => $currency,
@@ -243,13 +357,45 @@ final class CheckoutExtension {
 			return array();
 		}
 
-		return array(
+		$legacy = array(
 			'attempt_key'  => $attempt,
 			'amount_minor' => (int) get_post_meta( $donation_id, self::META_AMOUNT, true ),
 			'currency'     => (string) get_post_meta( $donation_id, self::META_CURRENCY, true ),
 			'environment'  => (string) get_post_meta( $donation_id, self::META_ENVIRONMENT, true ),
 			'reward_id'    => (int) get_post_meta( $donation_id, self::META_REWARD, true ),
 		);
+
+		// Donations written before components existed have no list: they keep the single-component shape.
+		$stored = (string) get_post_meta( $donation_id, self::META_COMPONENTS, true );
+		$list   = '' !== $stored ? json_decode( $stored, true ) : null;
+
+		if ( ! is_array( $list ) || empty( $list ) ) {
+			return $legacy;
+		}
+
+		$components = array();
+
+		foreach ( $list as $item ) {
+			if ( ! is_array( $item ) || empty( $item['attempt_key'] ) ) {
+				continue;
+			}
+
+			$components[] = array_merge(
+				$legacy,
+				array(
+					'attempt_key' => (string) $item['attempt_key'],
+					'owner'       => isset( $item['owner'] ) ? (string) $item['owner'] : 'legacy',
+					'state'       => isset( $item['state'] ) ? (string) $item['state'] : 'pending',
+					'reward_id'   => isset( $item['reward_id'] ) ? (int) $item['reward_id'] : 0,
+				)
+			);
+		}
+
+		if ( empty( $components ) ) {
+			return $legacy;
+		}
+
+		return array_merge( $components[0], array( 'components' => $components ) );
 	}
 
 	/**
@@ -270,8 +416,34 @@ final class CheckoutExtension {
 			self::META_ENVIRONMENT => (string) $extension['environment'],
 		);
 
-		if ( ! empty( $extension['reward_id'] ) ) {
-			$meta[ self::META_REWARD ] = (int) $extension['reward_id'];
+		$components = self::components( $extension );
+
+		$reward_id = 0;
+
+		foreach ( $components as $component ) {
+			if ( ! empty( $component['reward_id'] ) ) {
+				$reward_id = (int) $component['reward_id'];
+			}
+		}
+
+		if ( $reward_id > 0 ) {
+			$meta[ self::META_REWARD ] = $reward_id;
+		}
+
+		if ( count( $components ) > 1 ) {
+			$meta[ self::META_COMPONENTS ] = wp_json_encode(
+				array_map(
+					static function ( $component ) {
+						return array(
+							'attempt_key' => (string) $component['attempt_key'],
+							'owner'       => (string) $component['owner'],
+							'state'       => (string) $component['state'],
+							'reward_id'   => (int) ( $component['reward_id'] ?? 0 ),
+						);
+					},
+					$components
+				)
+			);
 		}
 
 		return $meta;
