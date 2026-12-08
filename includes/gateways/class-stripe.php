@@ -1232,6 +1232,12 @@ class Stripe_Gateway extends Gateway_Base {
 				return 'processing';
 			}
 
+			// Still waiting on the customer (for example, the page was reloaded before 3D Secure finished).
+			// That is not a decline, so the donation is left as it is.
+			if ( in_array( $payment_intent->status, array( 'requires_action', 'requires_payment_method' ), true ) && empty( $payment_intent->last_payment_error ) ) {
+				return 'requires_action';
+			}
+
 			$this->handle_failed_payment_intent( $payment_intent, $donation_id, '', $environment );
 			return 'failed';
 		} catch ( \Exception $e ) {

@@ -308,7 +308,7 @@ class Donation_Form_V2 extends Base {
 			);
 		}
 
-		$fields                   = self::sanitize_submission( $in );
+		$fields                   = self::submission_fields( $in );
 		$fields['payment_method'] = 'paypal';
 		$campaign_id              = (int) $fields['campaign_id'];
 		$context                  = self::resolve_validation_context( $campaign_id );
@@ -341,6 +341,21 @@ class Donation_Form_V2 extends Base {
 		}
 
 		$fields = self::server_owned_fields( $fields, $campaign_id );
+
+		// Same extension points as submit, in the same order.
+		$fields = apply_filters( 'giftflow_donation_form_v2_fields', $fields, self::build_checkout_context( $fields ) );
+		$recheck = Donation_Form_V2_Validator::validate( $fields, self::resolve_validation_context( absint( $fields['campaign_id'] ?? 0 ) ) );
+		if ( ! $recheck['valid'] ) {
+			wp_send_json_error(
+				array(
+					'code'    => 'validation_failed',
+					'message' => __( 'Please check the highlighted fields.', 'giftflow' ),
+					'errors'  => $recheck['errors'],
+				),
+				422
+			);
+		}
+		do_action( 'giftflow_donation_form_v2_before_process_donation', $fields );
 
 		// Fail closed: reward or P2P checkouts need the v2 checkout extension, which PayPal does not support yet.
 		$extension = CheckoutExtension::prepare( $fields, self::build_checkout_context( $fields ) );
@@ -534,7 +549,7 @@ class Donation_Form_V2 extends Base {
 			);
 		}
 
-		$fields = self::sanitize_submission( $in );
+		$fields = self::submission_fields( $in );
 
 		$campaign_id = (int) $fields['campaign_id'];
 		$context     = self::resolve_validation_context( $campaign_id );
@@ -812,6 +827,27 @@ class Donation_Form_V2 extends Base {
 			'status' => $status,
 			'open'   => (bool) $open,
 		);
+	}
+
+	/**
+	 * Read the submitted JSON into a whitelisted, sanitized map. Unknown keys are dropped.
+	 *
+	 * @param array $in Decoded JSON body.
+	 * @return array
+	 */
+	private static function submission_fields( array $in ) {
+		$fields = self::sanitize_submission( $in );
+
+		/**
+		 * Filters the sanitized v2 submission before validation. Add-ons read their own keys from the raw body
+		 * (the second argument) and must sanitize them. Core keys are never taken from the filter's output without validation.
+		 *
+		 * @param array $fields Sanitized core fields.
+		 * @param array $in     Raw decoded JSON body.
+		 */
+		$filtered = apply_filters( 'giftflow_donation_form_v2_submission', $fields, $in );
+
+		return is_array( $filtered ) ? $filtered : $fields;
 	}
 
 	/**
@@ -1135,6 +1171,25 @@ class Donation_Form_V2 extends Base {
 	}
 
 	/**
+	 * True when the URL has the same scheme, host and port as this site.
+	 *
+	 * @param string $url URL to check.
+	 * @return bool
+	 */
+	private static function is_same_site_url( $url ) {
+		$given = wp_parse_url( $url );
+		$home  = wp_parse_url( home_url() );
+
+		if ( ! is_array( $given ) || ! is_array( $home ) || empty( $given['scheme'] ) || empty( $given['host'] ) || empty( $home['scheme'] ) || empty( $home['host'] ) ) {
+			return false;
+		}
+
+		return strtolower( $given['scheme'] ) === strtolower( $home['scheme'] )
+			&& strtolower( $given['host'] ) === strtolower( $home['host'] )
+			&& (int) ( $given['port'] ?? 0 ) === (int) ( $home['port'] ?? 0 );
+	}
+
+	/**
 	 * Return URL filter for one Stripe payment: the page the donor is on, same site only.
 	 *
 	 * @param string $page_url Page URL sent by the browser.
@@ -1143,7 +1198,7 @@ class Donation_Form_V2 extends Base {
 	private static function stripe_return_filter( $page_url ) {
 		$page_url = esc_url_raw( $page_url );
 
-		if ( '' === $page_url || 0 !== strpos( $page_url, home_url() ) ) {
+		if ( '' === $page_url || ! self::is_same_site_url( $page_url ) ) {
 			return static function ( $url ) {
 				return $url;
 			};
@@ -1174,8 +1229,8 @@ class Donation_Form_V2 extends Base {
 		$ids = array();
 
 		foreach ( self::enabled_gateway_map() as $id => $gateway ) {
-			// PayPal subscriptions are not built for v2 yet. They stay on v1.
-			if ( 'paypal' === $id ) {
+			// PayPal and Stripe subscriptions (with 3DS on the first invoice) are not built for v2 yet.
+			if ( in_array( $id, array( 'paypal', 'stripe' ), true ) ) {
 				continue;
 			}
 			if ( in_array( 'recurring', (array) $gateway->get_supports(), true ) && '1' === (string) $gateway->get_setting( $id . '_recurring_enabled', '' ) ) {

@@ -222,6 +222,15 @@ function clearPendingStripe() {
  * @return {{donationId: number, paymentIntentId: string}|null} Pending donation, or null.
  */
 function readPendingStripe() {
+	// Only a real return from the 3D Secure page finishes a donation (the page adds this flag).
+	// A plain reload leaves the stored state alone.
+	if (
+		! new URLSearchParams( window.location.search ).get(
+			'giftflow_v2_return'
+		)
+	) {
+		return null;
+	}
 	let pending = null;
 	try {
 		pending = JSON.parse( window.sessionStorage.getItem( PENDING_KEY ) );
@@ -276,7 +285,10 @@ async function confirmStripeDonation( config, donationId, paymentIntentId ) {
 				'We could not confirm your payment.',
 		};
 	}
-	if ( json.data.status === 'failed' ) {
+	if (
+		json.data.status !== 'succeeded' &&
+		json.data.status !== 'processing'
+	) {
 		return {
 			ok: false,
 			message: 'Your payment was not completed. Please try again.',

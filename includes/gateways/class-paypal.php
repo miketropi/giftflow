@@ -737,6 +737,18 @@ class PayPal_Gateway extends Gateway_Base {
 	 */
 	public function capture_order_for_v2( $order_id ) {
 		try {
+			// Refuse before capture if the campaign closed after the order was created. The order is not
+			// captured, so the buyer is not charged.
+			$snapshot    = get_transient( 'giftflow_paypal_order_' . (string) $order_id );
+			$campaign_id = is_array( $snapshot ) && isset( $snapshot['donation_data']['campaign_id'] ) ? (int) $snapshot['donation_data']['campaign_id'] : 0;
+
+			if ( $campaign_id && class_exists( '\GiftFlow\Frontend\Donation_Form_V2' ) ) {
+				$state = \GiftFlow\Frontend\Donation_Form_V2::campaign_state( $campaign_id );
+				if ( empty( $state['open'] ) ) {
+					return new \WP_Error( 'campaign_unavailable', esc_html__( 'This campaign is no longer accepting donations. Your PayPal payment was not taken.', 'giftflow' ) );
+				}
+			}
+
 			return $this->capture_paypal_order( (string) $order_id );
 		} catch ( \Exception $e ) {
 			$this->log_error( 'capture_order_exception', $e->getMessage(), 0 );
