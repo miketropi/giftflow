@@ -685,6 +685,8 @@ class Donation_Form_V2 extends Base {
 		// After a 3D Secure challenge Stripe returns the browser to this page, so the form can confirm.
 		$return_filter = self::stripe_return_filter( isset( $in['return_url'] ) ? (string) $in['return_url'] : '' );
 		add_filter( 'giftflow_stripe_return_url', $return_filter, 10, 3 );
+		// Lets the Stripe gateway return a 3D Secure step for a recurring first invoice (v2 only).
+		$fields['_v2_requires_action'] = true;
 		$payment_result = self::process_payment( $fields, $donation_id );
 		remove_filter( 'giftflow_stripe_return_url', $return_filter, 10 );
 
@@ -1246,8 +1248,8 @@ class Donation_Form_V2 extends Base {
 		$ids = array();
 
 		foreach ( self::enabled_gateway_map() as $id => $gateway ) {
-			// PayPal and Stripe subscriptions (with 3DS on the first invoice) are not built for v2 yet.
-			if ( in_array( $id, array( 'paypal', 'stripe' ), true ) ) {
+			// PayPal subscriptions are not built for v2 yet. They stay on v1.
+			if ( 'paypal' === $id ) {
 				continue;
 			}
 			if ( in_array( 'recurring', (array) $gateway->get_supports(), true ) && '1' === (string) $gateway->get_setting( $id . '_recurring_enabled', '' ) ) {

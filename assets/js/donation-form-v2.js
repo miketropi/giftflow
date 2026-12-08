@@ -952,10 +952,16 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 					paymentResult.client_secret.split( '_secret_' )[ 0 ];
 				savePendingStripe( json.data.donation_id, pendingIntentId );
 
+				// One-time intents need manual server confirmation (handleCardAction). Subscription
+				// first invoices confirm automatically (confirmCardPayment).
 				const { error, paymentIntent } =
-					await stripeRef.current.handleCardAction(
-						paymentResult.client_secret
-					);
+					state.type === 'recurring'
+						? await stripeRef.current.confirmCardPayment(
+								paymentResult.client_secret
+						  )
+						: await stripeRef.current.handleCardAction(
+								paymentResult.client_secret
+						  );
 				if ( error ) {
 					clearPendingStripe();
 					throw stripeError( error.message );
