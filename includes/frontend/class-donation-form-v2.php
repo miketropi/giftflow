@@ -496,7 +496,10 @@ class Donation_Form_V2 extends Base {
 			);
 		}
 
-		$status = $gateway->confirm_donation_intent( absint( $in['donation_id'] ), sanitize_text_field( (string) $in['payment_intent_id'] ) );
+		$donation_id   = absint( $in['donation_id'] );
+		$was_done     = 'completed' === get_post_meta( $donation_id, '_status', true );
+
+		$status = $gateway->confirm_donation_intent( $donation_id, sanitize_text_field( (string) $in['payment_intent_id'] ) );
 
 		if ( 'error' === $status ) {
 			wp_send_json_error(
@@ -509,8 +512,9 @@ class Donation_Form_V2 extends Base {
 		}
 
 		// The 3D Secure step is finished here, so the processed action fires now (it was skipped at submit).
-		if ( 'succeeded' === $status ) {
-			do_action( 'giftflow_donation_after_payment_processed', absint( $in['donation_id'] ), array( 'status' => 'succeeded' ) );
+		// Only the request that completes the donation fires it. A repeated confirm does not.
+		if ( 'succeeded' === $status && ! $was_done ) {
+			do_action( 'giftflow_donation_after_payment_processed', $donation_id, array( 'status' => 'succeeded' ) );
 		}
 
 		wp_send_json_success(
