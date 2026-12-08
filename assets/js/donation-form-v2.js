@@ -1493,7 +1493,8 @@ function trapFocus( e, panel ) {
 
 function openModal( config ) {
 	const overlay = document.createElement( 'div' );
-	overlay.className = 'gf-v2-overlay';
+	// Carries the form scope so the theme tokens and form rules apply inside the modal.
+	overlay.className = 'gf-v2-overlay giftflow-form-v2';
 	overlay.setAttribute( 'role', 'dialog' );
 	overlay.setAttribute( 'aria-modal', 'true' );
 	overlay.setAttribute( 'aria-label', config.campaign.title );

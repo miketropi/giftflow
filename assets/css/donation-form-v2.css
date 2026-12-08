@@ -18,8 +18,9 @@
 	--gf-v2-radius-pill: 999px;
 	color: var(--gf-v2-ink);
 	font-family: inherit;
-	max-width: 960px;
 }
+/* The inline form is capped; the modal overlay is full screen and must not be. */
+.giftflow-form-v2:not(.gf-v2-overlay) { max-width: 960px; }
 
 /* Theme list and paragraph styles must not leak into the form (bullets, margins, line height). */
 .giftflow-form-v2 ul,
@@ -85,7 +86,8 @@
 }
 .gf-v2-modal {
 	position: relative; background: var(--gf-v2-paper); border-radius: var(--gf-v2-radius-modal);
-	width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 28px; box-sizing: border-box;
+	/* Two columns on desktop (spec A), so the modal is wider than the inline form. */
+	width: min(960px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 28px; box-sizing: border-box;
 }
 .gf-v2-close {
 	position: absolute; top: 12px; right: 12px; width: 36px; height: 36px; border: 0; border-radius: 50%;
