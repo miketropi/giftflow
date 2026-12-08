@@ -386,6 +386,10 @@ class Donation_Form_V2 extends Base {
 
 		$order_id = $gateway->create_order_for_v2( $fields );
 		if ( is_wp_error( $order_id ) ) {
+			// No order, so no donation: release the reward hold now instead of waiting for it to expire.
+			if ( ! empty( $fields['_checkout_extension'] ) ) {
+				CheckoutExtension::failed( $fields['_checkout_extension'], $order_id->get_error_code(), true );
+			}
 			wp_send_json_error(
 				array(
 					'code' => $order_id->get_error_code(),
