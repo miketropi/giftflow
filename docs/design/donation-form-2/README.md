@@ -45,6 +45,9 @@ Changes made after review of the first draft. Each one is marked as a decision o
 | 30 | Recurring needs a gateway that declares `recurring` in its supports and has `<id>_recurring_enabled` on (same rule as v1 UI). The server enforces it (`gateway_no_recurring`). The recurring option is hidden when no v2 gateway qualifies. | Decision |
 | 31 | Server errors not tied to a visible field (for example `campaign_closed`) are shown in the banner, not dropped. | Decision |
 | 32 | Implementation status (phase 1): backend, validator, React inline and modal, trigger, bank flow. Verified in WordPress Playground (see Implementation status). Not yet done: Stripe, PayPal, client reCAPTCHA token, Pro integration. | Status |
+| 33 | Rewards are not offered with Direct Bank Transfer in v2 (Pro rule). PayPal is also locked for rewards in v2, because its checkout extension is refused (`paypal_unsupported`). | Decision (product) |
+| 34 | Reward with recurring: the reward applies only to the donor's first donation. Follows the reward `frequency` option: `once_per_donor` or `every_eligible_donation`. Enforced by Pro. Free refuses Stripe and PayPal recurring in v2 until the recurring path is built (decision 30). | Decision (product) |
+| 35 | Stripe: `return_url` is sent on every PaymentIntent create and every confirm (`prepare_payment_intent_data`, `confirm_donation_intent`, v1 `handle_return_url`). Earlier `confirm_exception` errors (donations 2451 to 2456) came from confirms made before this fix. None since 2457. | Decision |
 
 ## Files
 
