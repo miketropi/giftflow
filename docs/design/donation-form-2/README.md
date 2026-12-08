@@ -41,6 +41,10 @@ Changes made after review of the first draft. Each one is marked as a decision o
 | 26 | Pro reward UI is React. Direction A chosen: Free owns the React runtime and form; Pro registers its reward component through `registerSection`. The bank-transfer lock is owned by React: Free reads the `bankSupportsRewards` flag and disables the option in state. Pro does not write to the DOM. | Decision |
 | 27 | Field contract checked in code (see §8b). Two dependencies were missing from the spec: PayPal reads `amount` (set by its JS from `donation_amount`), and Stripe reads `payment_method_id` (set by its JS after Stripe Elements). v2 must provide both. | Finding |
 | 28 | PayPal: v2 sends both `amount` and `donation_amount`. TODO comments in v1 code mark the `amount` fallback for cleanup when v1 is removed. | Decision |
+| 29 | Phase 1 scope: v2 offers Direct Bank Transfer only. Stripe and PayPal are added in phase 2 through a v2 bridge. The gateway list is filtered by `giftflow_donation_form_v2_supported_gateways` (default `['direct_bank_transfer']`). | Decision |
+| 30 | Recurring needs a gateway that declares `recurring` in its supports and has `<id>_recurring_enabled` on (same rule as v1 UI). The server enforces it (`gateway_no_recurring`). The recurring option is hidden when no v2 gateway qualifies. | Decision |
+| 31 | Server errors not tied to a visible field (for example `campaign_closed`) are shown in the banner, not dropped. | Decision |
+| 32 | Implementation status (phase 1): backend, validator, React inline and modal, trigger, bank flow. Verified in WordPress Playground (see Implementation status). Not yet done: Stripe, PayPal, client reCAPTCHA token, Pro integration. | Status |
 
 ## Files
 
@@ -425,3 +429,29 @@ Not covered by the current spec:
 | H18 | Selected reward became unavailable | Card marked unavailable, red banner asks for another choice, CTA disabled until a reward is available or declined |
 
 Combination rules: a reward is available only when the payment method is not bank transfer. The Recognition consent checkbox appears only when a reward is selected. The address step for Physical appears only when a Physical reward is selected.
+
+## 14. Implementation status (phase 1)
+
+Built in Free: `includes/frontend/class-donation-form-v2.php` (shortcode, AJAX, config, submit pipeline), `class-donation-form-v2-validator.php` (pure rules), global `giftflow_donation_form_v2_*` helpers in `common.php`, React source `assets/js/donation-form-v2.js`, trigger `assets/js/donation-form-v2-trigger.js`, CSS `assets/css/donation-form-v2.css`. Controller is wired in `src/Core/Plugin.php::init_frontend()` (the live path; `Loader` is not used).
+
+Build: `npm run build:donation-form-v2` (config `webpack.donation-form-v2.config.js`, React mapped to `wp.element`). Outputs `assets/js/donation-form-v2.bundle.js` and `donation-form-v2-trigger.bundle.js`.
+
+Verified:
+
+- `composer lint` passes. `composer test:unit`: 158 tests pass, 14 of them for the v2 validator.
+- JS lint passes (`wp-scripts lint-js`) on both v2 sources.
+- Playground (blueprint with a seeded fixture, scratch only): inline mounts once; client rules show messages (below minimum, decimals); server-only errors reach the banner; modal opens with the default preset, closes on Escape and on success; a bank donation is stored and counted in admin.
+- Server negative tests: bad or missing nonce 403; bad JSON 400; disabled gateway, invalid email, long name, non-campaign id, bad amount format all 422; recurring through bank rejected; extra fields (`status`, `amount`, `_checkout_extension`) ignored.
+
+Added after review: reCAPTCHA v3 token is sent on submit when the site has it configured (same script as v1; token fetched at submit time). Modal keeps Tab focus inside the panel. `getFields(rootEl)` returns the values of one form. Body is capped at 64 KB before decoding. `anonymous_donation` is parsed as a boolean. Server re-validates against the context rebuilt after the fields filter.
+
+Verified on beplus-adons-dev.local (QA pages, private): inline and modal render; bank donation stored with correct meta; the submit request carries the reCAPTCHA token when a site key is set (checked by aborting the request, no donation created).
+
+Phase 2 (block) started: `giftflow/donation-form-v2` is registered in `blocks/donation-form-v2/block.php`. Its render callback calls the shortcode, so the block and the shortcode give the same markup. The editor script is `assets/js/donation-form-v2-block.bundle.js`, built by `npm run build:donation-form-v2`. Verified on the Local site: the block renders the form on the frontend and registers in the block editor without JS errors.
+
+Known behaviour: v2 does not fire v1 hooks (`giftflow_donation_form_before_process_donation`, `giftflow_donation_form_fields`). Only the v2 hooks above run. Listeners on the v1 hooks will not see v2 donations.
+
+Known gaps (follow-ups): a logged-in donor's name and email are read-only in the UI, but the server accepts whatever the body sends (m6). A reCAPTCHA failure returns HTTP 200 with `success: false` (m7). The bridge HTML is inserted as HTML; it comes from core, but a filter could add markup (m9). reCAPTCHA follows v1 on transport errors: the check does not reject when Google cannot be reached.
+
+Not yet done: Stripe and PayPal in v2 (decision #29), PHP integration tests against a real WordPress test database, a live reCAPTCHA round trip (needs real keys on a test site), visual parity with the H-states on the canvas (current CSS is a placeholder).
+

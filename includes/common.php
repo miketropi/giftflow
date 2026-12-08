@@ -2000,3 +2000,54 @@ function giftflow_content() {
 		}
 	}
 }
+
+/**
+ * Donation Form v2 contract version. Pro checks this before registering its v2 integration.
+ *
+ * @return int
+ */
+function giftflow_donation_form_v2_contract_version() {
+	return \GiftFlow\Frontend\Donation_Form_V2::CONTRACT_VERSION;
+}
+
+/**
+ * Browser config for a Donation Form v2 campaign.
+ *
+ * @param int   $campaign_id Campaign ID.
+ * @param array $args        Display arguments (display, default_amount, class).
+ * @return array
+ */
+function giftflow_donation_form_v2_config( $campaign_id, array $args = array() ) {
+	return \GiftFlow\Frontend\Donation_Form_V2::build_config( $campaign_id, $args );
+}
+
+/**
+ * Hidden v1 bridge inputs (donation_amount, payment_method) for gateway JS.
+ *
+ * @param array $args Display arguments.
+ * @return string
+ */
+function giftflow_donation_form_v2_bridge_markup( array $args = array() ) {
+	return \GiftFlow\Frontend\Donation_Form_V2::bridge_markup_html( $args );
+}
+
+/**
+ * Validate a v2 submission against the campaign and site state.
+ *
+ * Takes the sanitized field map. Returns the map on success or a WP_Error whose
+ * data carries the per-field error codes.
+ *
+ * @param array $data Sanitized submission (see Donation_Form_V2::sanitize_submission).
+ * @return array|\WP_Error
+ */
+function giftflow_donation_form_v2_validate( array $data ) {
+	$campaign_id = isset( $data['campaign_id'] ) ? absint( $data['campaign_id'] ) : 0;
+	$context     = \GiftFlow\Frontend\Donation_Form_V2::resolve_validation_context( $campaign_id );
+	$result      = \GiftFlow\Frontend\Donation_Form_V2_Validator::validate( $data, $context );
+
+	if ( ! $result['valid'] ) {
+		return new \WP_Error( 'validation_failed', __( 'Please check the highlighted fields.', 'giftflow' ), array( 'errors' => $result['errors'] ) );
+	}
+
+	return $data;
+}

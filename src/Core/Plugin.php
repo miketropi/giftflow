@@ -408,6 +408,7 @@ class Plugin {
 	private function init_frontend(): void {
 		new \GiftFlow\Frontend\Shortcodes();
 		new \GiftFlow\Frontend\Forms();
+		new \GiftFlow\Frontend\Donation_Form_V2();
 	}
 
 	/**

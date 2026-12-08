@@ -1,0 +1,67 @@
+/* Donation Form v2. Tokens are placeholders until the palette is confirmed (spec §9, question 1). */
+.giftflow-form-v2 {
+	--gf-v2-ink: #2a1a0c;
+	--gf-v2-paper: #fbf7f2;
+	--gf-v2-muted: #6b5d50;
+	--gf-v2-line: #e4d9cc;
+	--gf-v2-accent: #2a1a0c;
+	--gf-v2-danger: #b3261e;
+	--gf-v2-radius-card: 12px;
+	--gf-v2-radius-control: 8px;
+	--gf-v2-radius-pill: 999px;
+	color: var(--gf-v2-ink);
+	font-family: inherit;
+	max-width: 520px;
+}
+
+.gf-v2-form { display: grid; gap: 18px; }
+.gf-v2-field { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
+.gf-v2-label, .gf-v2-field legend { font-weight: 600; font-size: 14px; padding: 0; }
+.gf-v2-input {
+	width: 100%; box-sizing: border-box; padding: 10px 12px;
+	border: 1px solid var(--gf-v2-line); border-radius: var(--gf-v2-radius-control);
+	background: #fff; font: inherit;
+}
+.gf-v2-input[aria-invalid="true"] { border-color: var(--gf-v2-danger); }
+.gf-v2-input:focus-visible, .gf-v2-chip:focus-visible, .gf-v2-btn:focus-visible, .gf-v2-close:focus-visible {
+	outline: 2px solid var(--gf-v2-accent); outline-offset: 2px;
+}
+.gf-v2-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.gf-v2-chip {
+	padding: 8px 14px; border: 1px solid var(--gf-v2-line); border-radius: var(--gf-v2-radius-control);
+	background: #fff; cursor: pointer; font: inherit;
+}
+.gf-v2-chip.is-selected { background: var(--gf-v2-ink); color: #fff; border-color: var(--gf-v2-ink); }
+.gf-v2-radio, .gf-v2-checkbox { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.gf-v2-radio.is-disabled { cursor: not-allowed; opacity: 0.55; }
+.gf-v2-muted { color: var(--gf-v2-muted); font-size: 13px; margin: 0; }
+.gf-v2-error { color: var(--gf-v2-danger); font-size: 13px; margin: 0; }
+.gf-v2-banner {
+	padding: 12px 14px; border-radius: var(--gf-v2-radius-card);
+	background: #fbeceb; color: var(--gf-v2-danger); font-size: 14px;
+}
+.gf-v2-btn {
+	padding: 14px 18px; border: 0; border-radius: var(--gf-v2-radius-control);
+	background: var(--gf-v2-line); color: var(--gf-v2-ink); font: inherit; font-weight: 600; cursor: pointer;
+}
+.gf-v2-btn--primary { background: var(--gf-v2-ink); color: #fff; }
+.gf-v2-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.gf-v2-result { display: grid; gap: 12px; text-align: center; padding: 24px; background: var(--gf-v2-paper); border-radius: var(--gf-v2-radius-card); }
+
+.gf-v2-overlay {
+	position: fixed; inset: 0; background: rgba(20, 12, 6, 0.55);
+	display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 99999;
+}
+.gf-v2-modal {
+	position: relative; background: var(--gf-v2-paper); border-radius: 20px;
+	width: min(560px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 28px; box-sizing: border-box;
+}
+.gf-v2-close {
+	position: absolute; top: 12px; right: 12px; width: 36px; height: 36px; border: 0; border-radius: 50%;
+	background: transparent; font-size: 22px; cursor: pointer; color: var(--gf-v2-ink);
+}
+@media (max-width: 767px) {
+	.gf-v2-overlay { align-items: flex-end; padding: 0; }
+	.gf-v2-modal { width: 100%; max-height: 92vh; border-radius: 20px 20px 0 0; padding: 20px; }
+}
+@media (prefers-reduced-motion: reduce) { .gf-v2-btn, .gf-v2-chip { transition: none; } }
