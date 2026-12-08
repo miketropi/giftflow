@@ -358,6 +358,18 @@ class Donation_Form_V2 extends Base {
 		}
 		do_action( 'giftflow_donation_form_v2_before_process_donation', $fields );
 
+		// Check the gateway first, so a refusal here never leaves a reward hold behind.
+		$gateway = Gateway_Base::get_gateway( 'paypal' );
+		if ( ! $gateway || ! method_exists( $gateway, 'create_order_for_v2' ) ) {
+			wp_send_json_error(
+				array(
+					'code' => 'gateway_disabled',
+					'message' => __( 'This payment method is not available.', 'giftflow' ),
+				),
+				422
+			);
+		}
+
 		// Checkout extension (reward or P2P). The same prepare step as the other gateways. The order carries it, and capture binds it.
 		$extension = CheckoutExtension::prepare( $fields, self::build_checkout_context( $fields ) );
 		if ( is_wp_error( $extension ) ) {
@@ -371,17 +383,6 @@ class Donation_Form_V2 extends Base {
 		}
 		if ( ! empty( $extension ) ) {
 			$fields['_checkout_extension'] = $extension;
-		}
-
-		$gateway = Gateway_Base::get_gateway( 'paypal' );
-		if ( ! $gateway || ! method_exists( $gateway, 'create_order_for_v2' ) ) {
-			wp_send_json_error(
-				array(
-					'code' => 'gateway_disabled',
-					'message' => __( 'This payment method is not available.', 'giftflow' ),
-				),
-				422
-			);
 		}
 
 		$order_id = $gateway->create_order_for_v2( $fields );
