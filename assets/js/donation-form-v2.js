@@ -392,6 +392,8 @@ const ERROR_TEXT = {
 	message_too_long: 'Your message is too long (500 characters max).',
 	gateway_required: 'Choose a payment method.',
 	gateway_disabled: 'This payment method is not available.',
+	gateway_locked:
+		'This payment method cannot be used with your selection. Choose another one.',
 	gateway_no_recurring:
 		'This payment method does not support monthly donations.',
 	card_token_required: 'Enter your card details.',
@@ -817,11 +819,12 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 
 	// If an extension locks the selected method, move the donor to an open one (once per donor choice).
 	useEffect( () => {
-		if (
-			! selectedMethod ||
-			! selectedMethod.disabled ||
-			autoMovedRef.current
-		) {
+		// The selected method is open again: a later lock may move the donor once more.
+		if ( ! selectedMethod || ! selectedMethod.disabled ) {
+			autoMovedRef.current = false;
+			return;
+		}
+		if ( autoMovedRef.current ) {
 			return;
 		}
 		const fallback = methods.find( ( m ) => ! m.disabled );
@@ -842,6 +845,10 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 			...clientValidate( state, config ),
 			...runFilters( 'validation', {}, { config, state } ),
 		};
+		// A method an extension has locked cannot be submitted, even if it is still selected.
+		if ( selectedMethod && selectedMethod.disabled ) {
+			localErrors.payment_method = 'gateway_locked';
+		}
 		setErrors( localErrors );
 		if ( Object.keys( localErrors ).length ) {
 			return;
