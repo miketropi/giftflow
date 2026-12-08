@@ -508,6 +508,11 @@ class Donation_Form_V2 extends Base {
 			);
 		}
 
+		// The 3D Secure step is finished here, so the processed action fires now (it was skipped at submit).
+		if ( 'succeeded' === $status ) {
+			do_action( 'giftflow_donation_after_payment_processed', absint( $in['donation_id'] ), array( 'status' => 'succeeded' ) );
+		}
+
 		wp_send_json_success(
 			array(
 				'status'      => $status,
