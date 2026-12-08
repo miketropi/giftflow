@@ -32,6 +32,7 @@ function mountRoot( el, node ) {
 }
 
 const CONTRACT_VERSION = 1;
+const REFRESH_EVENT = 'giftflow:donation-form-v2:refresh';
 const POSITIONS = [
 	'before_form',
 	'before_donor_information',
@@ -101,6 +102,14 @@ const api = {
 				fn( payload )
 			);
 		},
+	},
+
+	/**
+	 * Re-run the paymentMethods filters on every open form. Extensions call this
+	 * when state they keep outside React changes (for example, a selected reward).
+	 */
+	refresh() {
+		window.dispatchEvent( new CustomEvent( REFRESH_EVENT ) );
 	},
 
 	/**
@@ -474,6 +483,14 @@ function initialState( config ) {
 
 function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 	const [ state, setState ] = useState( () => initialState( config ) );
+	const [ filterTick, setFilterTick ] = useState( 0 );
+
+	// Extensions can ask for the payment method list to be rebuilt (see api.refresh).
+	useEffect( () => {
+		const onRefresh = () => setFilterTick( ( n ) => n + 1 );
+		window.addEventListener( REFRESH_EVENT, onRefresh );
+		return () => window.removeEventListener( REFRESH_EVENT, onRefresh );
+	}, [] );
 	const [ errors, setErrors ] = useState( {} );
 	const [ submitting, setSubmitting ] = useState( false );
 	const [ serverError, setServerError ] = useState( '' );
@@ -785,15 +802,27 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 	}, [ fields, rootEl ] );
 
 	const methods = useMemo( () => {
+		void filterTick; // Re-run the filters when an extension asks (see REFRESH_EVENT).
 		const list = config.gateways.map( ( g ) => ( {
 			...g,
 			disabled: false,
 			reason: '',
 		} ) );
 		return runFilters( 'paymentMethods', list, { config, state } );
-	}, [ config, state ] );
+	}, [ config, state, filterTick ] );
 
 	const selectedMethod = methods.find( ( m ) => m.id === state.method );
+
+	// If an extension locks the selected method, move the donor to an open one.
+	useEffect( () => {
+		if ( ! selectedMethod || ! selectedMethod.disabled ) {
+			return;
+		}
+		const fallback = methods.find( ( m ) => ! m.disabled );
+		if ( fallback ) {
+			update( { method: fallback.id } );
+		}
+	}, [ selectedMethod, methods ] );
 
 	const submit = async ( event ) => {
 		event.preventDefault();
