@@ -49,6 +49,7 @@ Changes made after review of the first draft. Each one is marked as a decision o
 | 34 | Reward with recurring: the reward applies only to the donor's first donation. Follows the reward `frequency` option: `once_per_donor` or `every_eligible_donation`. Enforced by Pro. Free refuses PayPal recurring in v2 (Stripe recurring is supported since the Stripe recurring commits). | Decision (product) |
 | 35 | Stripe: `return_url` is sent on every PaymentIntent create and every confirm (`prepare_payment_intent_data`, `confirm_donation_intent`, v1 `handle_return_url`). Earlier `confirm_exception` errors (donations 2451 to 2456) came from confirms made before this fix. None since 2457. | Decision |
 | 36 | Stripe recurring in v2: a 3DS first invoice returns `requires_action` (the form confirms it with `confirmCardPayment`). A paid first invoice completes the donation in the same request, and 3DS completion goes through the subscription's latest invoice, so the paid observation uses the invoice ID like `invoice.paid`. The webhook skips the duplicate first-payment event when already completed. The `giftflow_v2_hook_<id>` option is kept as the one-time claim for `giftflow_donation_after_payment_processed`: about one row per 3DS donation, not autoloaded, not removed. | Decision |
+| 37 | Multi-component checkout extension (Free Core, design only, not implemented). Core holds up to two components, one per owner, each with its own `attempt_key`, state and replay. Observation keys are unique per component. Contract version 2. Details in section 15. | Decision (technical, Free) |
 
 ## Files
 
@@ -477,3 +478,98 @@ PayPal (sandbox, v2 one-time only):
 
 Not yet done: PayPal recurring in v2, Stripe recurring in v2, an approved PayPal sandbox payment end to end, PHP integration tests against a real WordPress test database, a live reCAPTCHA round trip (needs real keys on a test site), visual parity with the H-states on the canvas (current CSS is a placeholder).
 
+## 15. Checkout extension with more than one component (design, no code yet)
+
+Status: design revised after wB review (F1 to F5). Not implemented. It replaces the single-slot model of `CheckoutExtension` for donations that carry a reward and a P2P attribution together. Product decision: D-13 in the Pro decision log. Technical decisions: T-22 to T-28 in the Pro decision log, and row 37 above.
+
+### Problem
+
+Core holds one extension: one `attempt_key`, one `reward_id`, one set of `META_*` keys. A second owner replaces the first. P2P (priority 20) replaces Rewards (priority 10), so a combined donation cannot carry both.
+
+### Model
+
+- `extension = { components: [C1, C2] }`, at most two components. A single-component extension normalizes to a one-item list.
+- Each component holds: `attempt_key`, `owner` (`reward` or `p2p`), `amount_minor`, `currency`, `environment`, `donation_id`, `provider_id`, `replay_response` (already filtered by its owner), `reward_id`, and `state` (`pending`, `bound`, `released`).
+- Owners add a component with `CheckoutExtension::add_component()`. They never replace the list.
+- The top-level keys mirror the first component, so gateway code that reads `attempt_key` keeps working for single-component checkouts.
+
+### (a) Core changes (Free, `src/Services/CheckoutExtension.php`)
+
+- `sanitize()`: normalize to a list, cap at two, reject duplicate attempt keys, and require identical `amount_minor`, `currency` and `environment` (`giftflow_checkout_extension_mismatch`).
+- `donation_meta()`: writes the same `META_*` keys from the first component, plus `_giftflow_checkout_components` (JSON: `attempt_key`, `owner`, `state`, `reward_id`).
+- `from_donation()`: returns the stored components; without that meta it returns the legacy single component.
+- `bind()`: runs `FILTER_VALIDATE_BINDING` on every component before any side effect. Then, for each component in order: write `pending`, run `ACTION_BOUND` with the component, write `bound`. A validation failure returns `WP_Error` before anything is written.
+- `failed()`: runs `ACTION_FAILED` once per component, and writes `released`.
+- Gateway and form callers (Stripe, PayPal, `Forms`, `Donation_Form_V2`, `Donations`) stay unchanged for `prepare`, `bind` and `failed`, because they pass the whole extension to Core.
+- Not unchanged: the observation emitters and readers (see F1). Readers at `class-stripe.php` line 1197, `class-paypal.php` line 1999, `StripeWebhookDispatcher` line 870, `PayPalWebhookDispatcher` lines 733 and 773, and `BankTransferObservation` line 106 read `META_ATTEMPT`, `META_AMOUNT` or `META_CURRENCY`. Each must read the component list instead. The amount check at `PayPalWebhookDispatcher` line 733 stays correct because T-23 makes the amount equal across components.
+
+### (b) Owner selection
+
+- Listeners still receive one component, the same shape as today. The existing guards keep working: Rewards `bind` and `failed` look up `reservations` by `attempt_key`; P2P `validate_binding` and `failed` act only on the `p2p:` prefix.
+- Each owner must be a no-op for components it does not own. This is a test in the matrix.
+
+### (c) Amount and currency
+
+- Core enforces agreement (T-23). Rewards keeps its `minimum_minor` check on the donation amount. P2P uses the same amount from the checkout context.
+- To verify before code: how `P2P\Checkout::create_attempt` reads the amount.
+
+### (d) Compatibility
+
+- Historical donations and attempts have no components list. They read through the legacy path and keep their existing event keys. No migration.
+- `P2P_CONTRACT_VERSION` (Free) and `Gate::CONTRACT_VERSION` (Pro) move from 1 to 2 together (T-28). Pro v2 on Core v1 keeps P2P off, as it does today. Reward with P2P needs contract 2.
+- Single-component attempts in flight at upgrade time complete on the legacy path.
+
+### F1: Observation keys are unique per component
+
+- New key: `<gateway>:<env>:<subject>:<kind>|<h16>`, where `h16` is the first 16 hex characters of `sha256(attempt_key)`, computed for each component.
+- Every emitter loops over the components of the donation:
+  - Stripe: `class-stripe.php` `emit_observation` (line 1203) and `StripeWebhookDispatcher` (line 877).
+  - PayPal: `class-paypal.php` (lines 2005 and 2038) and `PayPalWebhookDispatcher` (lines 780 and 829).
+  - Bank: `BankTransferObservation` (line 112). The key keeps the donation ID and adds the `h16` suffix.
+- A donation without components keeps the current key, so existing events still deduplicate.
+- Consumers dedupe on `(gateway, environment, event_key)` (`Rewards\Claims` line 193). Two components on one invoice or charge then produce two rows, and neither is dropped.
+- Length: the key stays below the 191-character limit for Stripe and PayPal identifiers. Test this with the longest real identifiers.
+
+### F2: Partial bind and reconcile
+
+- Each component moves `pending` to `bound`, or `pending` to `released` through `failed()`.
+- Reward claim consumption (once per donor, first donation) and the P2P attribution row are written only when the component reaches `bound`. A component that stays `pending` consumes nothing.
+- Reconcile runs on the paid observation and on a cron event every 5 minutes while a donation has a `pending` component. It runs `bind` again for each pending component. Listeners must be idempotent per `attempt_key`. To verify for Rewards `bind` and the P2P attribution insert.
+- Retry rule (decided): three attempts, spaced about 1, 3 and 6 minutes (about 10 minutes in total). A component that still cannot bind is released with `failed($component, 'bind_incomplete', true)`.
+- If a sibling is already `bound`, reconcile reverts it too. A new compensating action, `giftflow_checkout_extension_unbound`, lets Pro delete the reward claim and mark the attribution `released`. The donation gets an admin notice.
+- The donor has already paid when this happens, so the admin notice is the recovery path. Decided: the donor is not emailed automatically. Staff handle the case from the admin notice.
+
+### F3: Prepare-time refusal releases holds
+
+- Rewards (priority 10) creates a reservation and adds its component. P2P (priority 20) then refuses.
+- P2P calls `CheckoutExtension::failed( $incoming_reward_component, 'p2p_refused', true )` before it returns the `WP_Error`. The reservation is released in the same prepare.
+- General rule: any owner that returns `WP_Error` after an incoming component exists releases that component first. Core cannot do this itself, because a `WP_Error` carries no extension.
+- Test: a reward with one unit of stock, plus a P2P refusal. The stock is restored and no attempt remains.
+
+### F4: Replay whitelist per component
+
+- Each component carries its own `replay_response`. Its owner applies its whitelist before storing it.
+- P2P's whitelist keeps the nested `payment_result` object and its allowlisted keys (`status`, `id`). Today it drops them, so `payment_result` is always empty.
+- `_gf_p2p_checkout_response` keeps the P2P replay, filtered the same way.
+- Test: the stored replay contains `payment_result.status = succeeded`. The v2 confirm path stores `payment_result` as an object with `status`, not a list (`class-donation-form-v2.php`, `ajax_confirm` success action).
+
+### (e) Test matrix
+
+1. Reward only: one-time, recurring first donation, recurring renewal.
+2. P2P only: one-time, recurring.
+3. Both: one-time and recurring first donation. One donation, two components bound, two observation rows, one attribution row, one reward claim.
+4. One refused: reward out of stock (whole checkout refused, no P2P attribution). P2P ineligible (reward hold released, F3).
+5. Amount or currency mismatch between components: `WP_Error`, no donation.
+6. Partial bind: the second listener throws. The donation stays `pending` for that component, and reconcile completes it. A forced permanent failure releases it and reverts the sibling.
+7. Stripe 3DS: `requires_action`, then `succeeded`. Each component binds once. An abandoned 3DS calls `failed()` for both and releases both holds.
+8. Webhook replay of the paid event for both components: deduplicated, no second claim, no second attribution.
+9. PayPal: the combined-donation rule must be confirmed first. The `paypal_unsupported` refusal was removed in cd394b7, so no code currently refuses PayPal with P2P or reward. Test create, capture and cancel for both components once the rule is confirmed.
+10. Compatibility: a legacy single-component donation keeps its event keys. Core v1 with Pro v2 keeps P2P off.
+11. Replay whitelist: nested `payment_result` status is kept.
+12. Each owner is a no-op for components it does not own.
+
+### Open items
+
+- Decided: retry window is three attempts over about 10 minutes (F2). The donor is not told automatically; the admin notice is the only signal.
+- Verify before code: Rewards `bind` creates the claim only at bind; the P2P attribution insert is idempotent per `attempt_key`; `P2P\Checkout::create_attempt` reads the amount from the checkout context.
+- PayPal: confirm the rule for combined donations. The `paypal_unsupported` refusal was removed in cd394b7.
