@@ -229,6 +229,7 @@ function readPendingStripe() {
 			'giftflow_v2_return'
 		)
 	) {
+		clearPendingStripe();
 		return null;
 	}
 	let pending = null;
@@ -932,6 +933,21 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 						code:
 							( confirmJson.data && confirmJson.data.code ) ||
 							'confirm_failed',
+						message: '',
+					} );
+					return;
+				}
+
+				// Only succeeded or processing is a donation. requires_action and failed are not.
+				if (
+					confirmJson.data.status !== 'succeeded' &&
+					confirmJson.data.status !== 'processing'
+				) {
+					setServerError(
+						'Your payment was not completed. Please try again.'
+					);
+					emitEvent( 'error', {
+						code: 'payment_not_completed',
 						message: '',
 					} );
 					return;

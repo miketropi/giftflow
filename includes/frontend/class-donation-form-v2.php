@@ -310,7 +310,7 @@ class Donation_Form_V2 extends Base {
 
 		$fields                   = self::submission_fields( $in );
 		$fields['payment_method'] = 'paypal';
-		$campaign_id              = (int) $fields['campaign_id'];
+		$campaign_id              = (int) ( $fields['campaign_id'] ?? 0 );
 		$context                  = self::resolve_validation_context( $campaign_id );
 		$result                   = Donation_Form_V2_Validator::validate( $fields, $context );
 
@@ -325,7 +325,7 @@ class Donation_Form_V2 extends Base {
 			);
 		}
 
-		if ( 'recurring' === $fields['donation_type'] ) {
+		if ( 'recurring' === ( $fields['donation_type'] ?? '' ) ) {
 			wp_send_json_error(
 				array(
 					'code' => 'validation_failed',
@@ -551,7 +551,7 @@ class Donation_Form_V2 extends Base {
 
 		$fields = self::submission_fields( $in );
 
-		$campaign_id = (int) $fields['campaign_id'];
+		$campaign_id = (int) ( $fields['campaign_id'] ?? 0 );
 		$context     = self::resolve_validation_context( $campaign_id );
 		$result      = Donation_Form_V2_Validator::validate( $fields, $context );
 
@@ -567,7 +567,7 @@ class Donation_Form_V2 extends Base {
 		}
 
 		// PayPal pays through its own button flow (create order, then capture), never through submit.
-		if ( 'paypal' === $fields['payment_method'] ) {
+		if ( 'paypal' === ( $fields['payment_method'] ?? '' ) ) {
 			wp_send_json_error(
 				array(
 					'code'    => 'validation_failed',
@@ -830,9 +830,9 @@ class Donation_Form_V2 extends Base {
 	}
 
 	/**
-	 * Read the submitted JSON into a whitelisted, sanitized map. Unknown keys are dropped.
+	 * Core submission fields, plus whatever the submission filter adds. Reserved keys are removed.
 	 *
-	 * @param array $in Decoded JSON body.
+	 * @param array $in Raw decoded JSON body.
 	 * @return array
 	 */
 	private static function submission_fields( array $in ) {
@@ -840,14 +840,21 @@ class Donation_Form_V2 extends Base {
 
 		/**
 		 * Filters the sanitized v2 submission before validation. Add-ons read their own keys from the raw body
-		 * (the second argument) and must sanitize them. Core keys are never taken from the filter's output without validation.
+		 * (the second argument) and must sanitize them. Every value is validated afterwards.
 		 *
 		 * @param array $fields Sanitized core fields.
 		 * @param array $in     Raw decoded JSON body.
 		 */
 		$filtered = apply_filters( 'giftflow_donation_form_v2_submission', $fields, $in );
 
-		return is_array( $filtered ) ? $filtered : $fields;
+		if ( ! is_array( $filtered ) ) {
+			$filtered = $fields;
+		}
+
+		// Server-only keys. A filter cannot inject a prepared checkout extension.
+		unset( $filtered['_checkout_extension'] );
+
+		return $filtered;
 	}
 
 	/**
