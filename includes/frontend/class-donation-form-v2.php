@@ -344,6 +344,7 @@ class Donation_Form_V2 extends Base {
 
 		// Same extension points as submit, in the same order.
 		$fields = apply_filters( 'giftflow_donation_form_v2_fields', $fields, self::build_checkout_context( $fields ) );
+		unset( $fields['_checkout_extension'] );
 		$recheck = Donation_Form_V2_Validator::validate( $fields, self::resolve_validation_context( absint( $fields['campaign_id'] ?? 0 ) ) );
 		if ( ! $recheck['valid'] ) {
 			wp_send_json_error(
@@ -595,6 +596,7 @@ class Donation_Form_V2 extends Base {
 		 * @param array $context Checkout context (gateway, currency, campaign, ...).
 		 */
 		$fields = apply_filters( 'giftflow_donation_form_v2_fields', $fields, $checkout_context );
+		unset( $fields['_checkout_extension'] ); // Only the extension prepare step may set it.
 
 		// Filters may change the map. Validate again so an extension cannot push an invalid donation through.
 		// Rebuild the context from the final campaign_id: a filter may have changed it.
@@ -840,7 +842,7 @@ class Donation_Form_V2 extends Base {
 
 		/**
 		 * Filters the sanitized v2 submission before validation. Add-ons read their own keys from the raw body
-		 * (the second argument) and must sanitize them. Every value is validated afterwards.
+		 * (the second argument) and must sanitize them. Core fields (amount, type, name, email, message length, gateway, Stripe token) are validated afterwards. Other keys are not.
 		 *
 		 * @param array $fields Sanitized core fields.
 		 * @param array $in     Raw decoded JSON body.
@@ -1037,7 +1039,7 @@ class Donation_Form_V2 extends Base {
 			$data['recurring_number_of_times'] = absint( $fields['recurring_number_of_times'] );
 		}
 
-		if ( '' !== (string) $fields['donor_message'] ) {
+		if ( '' !== (string) ( $fields['donor_message'] ?? '' ) ) {
 			$data['donor_message'] = (string) $fields['donor_message'];
 		}
 
