@@ -148,6 +148,10 @@
 					...fields,
 					action: 'giftflow_paypal_create_order',
 					nonce: giftflowPayPalDonation.nonce,
+					// TODO(donation-form-2 cleanup): the server reads `amount` here and in
+					// the subscription flow. Donation Form v2 sends both `amount` and
+					// `donation_amount` (spec §8b). When donation form v1 is removed, make
+					// the server read `donation_amount` only and delete this line.
 					amount: fields?.donation_amount || '0',
 				};
 				
@@ -344,6 +348,8 @@
 					...fields,
 					action: 'giftflow_paypal_create_subscription',
 					nonce: giftflowPayPalDonation.nonce,
+					// TODO(donation-form-2 cleanup): see the create-order TODO above. Remove
+					// this `amount` line together with the server-side `amount` fallback.
 					amount: fields?.donation_amount || '0',
 				};
 

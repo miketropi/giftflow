@@ -561,6 +561,10 @@ class PayPal_Gateway extends Gateway_Base {
 		 */
 		do_action( 'giftflow_donation_form_before_process_donation', $data );
 
+		// TODO(donation-form-2 cleanup): this reads `amount`, which only the v1 PayPal JS sends
+		// (copied from `donation_amount`). Donation Form v2 sends both. When donation form v1 is
+		// removed, read `donation_amount` only and delete the `amount` fallback here and in
+		// create_subscription (see spec §8b).
 		// Preserve the exact decimal lexeme: `floatval()` below loses cents.
 		$raw_amount = isset( $data['amount'] ) && is_scalar( $data['amount'] ) ? (string) $data['amount'] : '';
 
