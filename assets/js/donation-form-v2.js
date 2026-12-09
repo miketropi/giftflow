@@ -572,8 +572,27 @@ function newSubmissionKey() {
 
 const TYPE_DESCRIPTIONS = {
 	'one-time': 'A single gift, quick and secure.',
-	recurring: 'Repeats every month. Cancel anytime.',
 };
+
+// Recurring copy follows the campaign's interval (server: config.recurring.adverb / label), never a fixed month.
+function recurringAdverb( config ) {
+	return (
+		( config && config.recurring && config.recurring.adverb ) || 'monthly'
+	);
+}
+
+function recurringLabel( config ) {
+	return (
+		( config && config.recurring && config.recurring.label ) || 'Monthly'
+	);
+}
+
+function typeHint( value, config ) {
+	if ( value === 'recurring' ) {
+		return `Repeats ${ recurringAdverb( config ) }. Cancel anytime.`;
+	}
+	return TYPE_DESCRIPTIONS[ value ] || '';
+}
 
 // Lucide icon for each payment method on its card.
 const PAYMENT_ICONS = {
@@ -1412,7 +1431,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 	} else if ( state.type === 'recurring' && state.method === 'paypal' ) {
 		ctaLabel = 'Continue to PayPal';
 	} else if ( state.type === 'recurring' ) {
-		ctaLabel = 'Start monthly donation';
+		ctaLabel = `Start ${ recurringAdverb( config ) } donation`;
 	}
 
 	const bankConfig = config.gateways.find(
@@ -1482,7 +1501,9 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 					'p',
 					{ className: 'gf-v2-summary' },
 					`${
-						state.type === 'recurring' ? 'Monthly' : 'One-time'
+						state.type === 'recurring'
+							? recurringLabel( config )
+							: 'One-time'
 					} donation of ${ formatMoney( summaryAmount, config ) }`
 			  )
 			: null;
@@ -1822,11 +1843,11 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 										t.label
 									)
 								),
-								TYPE_DESCRIPTIONS[ t.value ] &&
+								typeHint( t.value, config ) &&
 									h(
 										'span',
 										{ className: 'gf-v2-segment__hint' },
-										TYPE_DESCRIPTIONS[ t.value ]
+										typeHint( t.value, config )
 									)
 							);
 						} )

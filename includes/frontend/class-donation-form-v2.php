@@ -941,8 +941,6 @@ class Donation_Form_V2 extends Base {
 
 		$user = is_user_logged_in() ? wp_get_current_user() : null;
 
-		$interval = (string) get_post_meta( $campaign_id, '_recurring_interval', true );
-
 		$config = array(
 			'contractVersion' => self::CONTRACT_VERSION,
 			'campaign'        => array(
@@ -969,7 +967,9 @@ class Donation_Form_V2 extends Base {
 			),
 			'donationTypes'   => self::donation_types( $campaign_id ),
 			'recurring'       => array(
-				'interval'      => '' !== $interval ? $interval : 'monthly',
+				'interval'      => self::campaign_interval( $campaign_id ),
+				'label'         => self::interval_label( self::campaign_interval( $campaign_id ) ),
+				'adverb'        => strtolower( self::interval_label( self::campaign_interval( $campaign_id ) ) ),
 				'numberOfTimes' => absint( get_post_meta( $campaign_id, '_recurring_number_of_times', true ) ),
 			),
 			'gateways'        => self::gateways_for_config(),
@@ -1419,6 +1419,46 @@ class Donation_Form_V2 extends Base {
 	}
 
 	/**
+	 * Recurring interval of a campaign, normalised to a known key (default monthly).
+	 *
+	 * @param int $campaign_id Campaign ID.
+	 * @return string One of daily, weekly, monthly, quarterly, yearly.
+	 */
+	private static function campaign_interval( $campaign_id ) {
+		$interval = sanitize_key( (string) get_post_meta( $campaign_id, '_recurring_interval', true ) );
+
+		return array_key_exists( $interval, self::interval_labels() ) ? $interval : 'monthly';
+	}
+
+	/**
+	 * Translated display names for recurring intervals.
+	 *
+	 * @return array<string,string>
+	 */
+	private static function interval_labels() {
+		return array(
+			'daily'     => __( 'Daily', 'giftflow' ),
+			'weekly'    => __( 'Weekly', 'giftflow' ),
+			'monthly'   => __( 'Monthly', 'giftflow' ),
+			'quarterly' => __( 'Quarterly', 'giftflow' ),
+			'yearly'    => __( 'Yearly', 'giftflow' ),
+		);
+	}
+
+	/**
+	 * Display name of a recurring interval (falls back to monthly for unknown values).
+	 *
+	 * @param string $interval Interval key.
+	 * @return string
+	 */
+	private static function interval_label( $interval ) {
+		$labels = self::interval_labels();
+		$key    = array_key_exists( (string) $interval, $labels ) ? (string) $interval : 'monthly';
+
+		return $labels[ $key ];
+	}
+
+	/**
 	 * Donation types available for a campaign, filterable.
 	 *
 	 * @param int $campaign_id Campaign ID.
@@ -1438,7 +1478,8 @@ class Donation_Form_V2 extends Base {
 		if ( get_post_meta( $campaign_id, '_recurring', true ) && ! empty( self::recurring_gateway_ids() ) ) {
 			$types[] = array(
 				'value' => 'recurring',
-				'label' => __( 'Recurring Donation (Monthly)', 'giftflow' ),
+				/* translators: %s: recurring interval name, e.g. Monthly. */
+				'label' => sprintf( __( 'Recurring Donation (%s)', 'giftflow' ), self::interval_label( self::campaign_interval( $campaign_id ) ) ),
 			);
 		}
 
