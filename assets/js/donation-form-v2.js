@@ -1305,40 +1305,52 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 		state.method === 'stripe' && stripeKey
 			? h(
 					'div',
-					{ className: 'gf-v2-field' },
+					{ className: 'gf-v2-card-row' },
 					h(
-						'label',
-						{ htmlFor: 'gf-v2-card-name' },
-						'Name on card'
-					),
-					h( 'input', {
-						id: 'gf-v2-card-name',
-						type: 'text',
-						name: 'card_name',
-						className: 'gf-v2-input',
-						autoComplete: 'cc-name',
-						'aria-invalid': !! errors.card_name,
-						value: state.cardName,
-						onChange: ( e ) =>
-							update( { cardName: e.target.value } ),
-					} ),
-					errors.card_name &&
+						'div',
+						{ className: 'gf-v2-field' },
 						h(
-							'p',
-							{ className: 'gf-v2-error', role: 'alert' },
-							errorText( errors.card_name, config )
+							'label',
+							{ htmlFor: 'gf-v2-card-name' },
+							'Name on card'
 						),
-					h( 'span', { className: 'gf-v2-label' }, 'Card number' ),
-					h( 'div', {
-						ref: cardMountRef,
-						className: 'gf-v2-stripe-card',
-					} ),
-					cardError &&
+						h( 'input', {
+							id: 'gf-v2-card-name',
+							type: 'text',
+							name: 'card_name',
+							className: 'gf-v2-input',
+							autoComplete: 'cc-name',
+							'aria-invalid': !! errors.card_name,
+							value: state.cardName,
+							onChange: ( e ) =>
+								update( { cardName: e.target.value } ),
+						} ),
+						errors.card_name &&
+							h(
+								'p',
+								{ className: 'gf-v2-error', role: 'alert' },
+								errorText( errors.card_name, config )
+							)
+					),
+					h(
+						'div',
+						{ className: 'gf-v2-field' },
 						h(
-							'p',
-							{ className: 'gf-v2-error', role: 'alert' },
-							cardError
-						)
+							'span',
+							{ className: 'gf-v2-label' },
+							'Card number'
+						),
+						h( 'div', {
+							ref: cardMountRef,
+							className: 'gf-v2-stripe-card',
+						} ),
+						cardError &&
+							h(
+								'p',
+								{ className: 'gf-v2-error', role: 'alert' },
+								cardError
+							)
+					)
 			  )
 			: null;
 
@@ -1435,6 +1447,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 	);
 
 	const donorFields = [
+		h( 'h3', { className: 'gf-v2-section-title' }, 'Your Information' ),
 		h(
 			'div',
 			{ className: 'gf-v2-field' },
@@ -1544,6 +1557,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 			h(
 				'fieldset',
 				{ className: 'gf-v2-top', disabled: submitting },
+				h( 'h2', { className: 'gf-v2-heading' }, 'Make a donation' ),
 				slot( 'before_form' ),
 
 				h(
@@ -1593,31 +1607,35 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 						{ className: 'gf-v2-label' },
 						'Donation amount'
 					),
-					h( 'div', { className: 'gf-v2-chips' }, amountChips ),
-					config.amounts.allowCustom &&
-						h(
-							'div',
-							{ className: 'gf-v2-amount-input' },
+					h(
+						'div',
+						{ className: 'gf-v2-chips' },
+						amountChips,
+						config.amounts.allowCustom &&
 							h(
-								'span',
-								{
-									className: 'gf-v2-amount-input__prefix',
-									'aria-hidden': 'true',
-								},
-								config.currency.symbol
-							),
-							h( 'input', {
-								type: 'text',
-								inputMode: 'decimal',
-								name: 'donation_amount',
-								className: 'gf-v2-input',
-								'aria-label': 'Custom amount',
-								'aria-invalid': !! errors.donation_amount,
-								value: state.amount,
-								onChange: ( e ) =>
-									update( { amount: e.target.value } ),
-							} )
-						),
+								'div',
+								{ className: 'gf-v2-amount-input' },
+								h(
+									'span',
+									{
+										className: 'gf-v2-amount-input__prefix',
+										'aria-hidden': 'true',
+									},
+									config.currency.symbol
+								),
+								h( 'input', {
+									type: 'text',
+									inputMode: 'decimal',
+									name: 'donation_amount',
+									className: 'gf-v2-input',
+									'aria-label': 'Custom amount',
+									'aria-invalid': !! errors.donation_amount,
+									value: state.amount,
+									onChange: ( e ) =>
+										update( { amount: e.target.value } ),
+								} )
+							)
+					),
 					config.amounts.allowCustom &&
 						h( 'p', { className: 'gf-v2-muted' }, amountHint ),
 					errors.donation_amount &&
@@ -1635,7 +1653,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 				{ className: 'gf-v2-bottom', disabled: submitting },
 				h(
 					'fieldset',
-					{ className: 'gf-v2-field' },
+					{ className: 'gf-v2-field gf-v2-methods-field' },
 					h( 'legend', null, 'Payment method' ),
 					methods.map( ( m ) =>
 						h(
@@ -1697,7 +1715,6 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 				bankField,
 				slot( 'after_payment_method' ),
 
-				summaryLine,
 				serverError &&
 					h(
 						'div',
@@ -1705,25 +1722,33 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 						serverError
 					),
 
-				state.method === 'paypal'
-					? null
-					: h(
-							'button',
-							{
-								type: 'submit',
-								className: 'gf-v2-btn gf-v2-btn--primary',
-								disabled: submitting,
-								'aria-busy': submitting,
-							},
-							submitting ? 'Processing...' : ctaLabel
-					  ),
-
-				state.method === 'stripe' &&
+				h(
+					'div',
+					{ className: 'gf-v2-footer' },
 					h(
-						'p',
-						{ className: 'gf-v2-note' },
-						'Your payment information is encrypted and never stored on our servers.'
+						'div',
+						{ className: 'gf-v2-footer__copy' },
+						summaryLine,
+						state.method === 'stripe' &&
+							h(
+								'p',
+								{ className: 'gf-v2-note' },
+								'Your payment information is encrypted and never stored on our servers.'
+							)
 					),
+					state.method === 'paypal'
+						? null
+						: h(
+								'button',
+								{
+									type: 'submit',
+									className: 'gf-v2-btn gf-v2-btn--primary',
+									disabled: submitting,
+									'aria-busy': submitting,
+								},
+								submitting ? 'Processing...' : ctaLabel
+						  )
+				),
 				slot( 'after_form' )
 			)
 		)
