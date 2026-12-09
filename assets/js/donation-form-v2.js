@@ -17,6 +17,7 @@ import {
 	useState,
 } from 'react';
 import * as ReactDOM from 'react-dom';
+import { CircleCheck, CircleAlert, RotateCw, LifeBuoy } from 'lucide-react';
 
 // Mounts through wp.element. createRoot exists from WordPress 6.2; older sites use render (WordPress 6.0 minimum).
 function mountRoot( el, node ) {
@@ -483,6 +484,26 @@ function initialState( config ) {
 	};
 }
 
+// Recovery tips for the error panel (H12). Same copy as templates/donation-form-error.php.
+const RECOVERY_TIPS = [
+	[
+		'Check your internet connection and refresh the page',
+		'A stable connection is required for secure payment processing',
+	],
+	[
+		'Verify your payment information is correct',
+		'Double-check your card number, expiration date, and CVV code',
+	],
+	[
+		'Try a different payment method or card',
+		'We accept credit cards, PayPal, and bank transfers',
+	],
+	[
+		'Clear your browser cache and cookies',
+		'This can resolve common payment form issues',
+	],
+];
+
 function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 	const [ state, setState ] = useState( () => initialState( config ) );
 	const [ filterTick, setFilterTick ] = useState( 0 );
@@ -498,6 +519,8 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 	const [ errors, setErrors ] = useState( {} );
 	const [ submitting, setSubmitting ] = useState( false );
 	const [ serverError, setServerError ] = useState( '' );
+	// Errors after the payment was handed to a gateway. Retrying could charge twice, so they get the error panel (H12), not the banner.
+	const [ fatalError, setFatalError ] = useState( '' );
 	const [ result, setResult ] = useState( null );
 	const [ cardError, setCardError ] = useState( '' );
 	const mounted = useRef( false );
@@ -523,11 +546,13 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 						processing: outcome.processing,
 					} );
 				} else {
-					setServerError( outcome.message );
+					setFatalError(
+						outcome.message || 'We could not confirm your payment.'
+					);
 				}
 			} )
 			.catch( () =>
-				setServerError(
+				setFatalError(
 					'We could not confirm your payment. Please contact us if you were charged.'
 				)
 			)
@@ -724,7 +749,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 							const json = await response.json();
 
 							if ( ! json.success ) {
-								setServerError(
+								setFatalError(
 									( json.data && json.data.message ) ||
 										'We could not complete the PayPal payment.'
 								);
@@ -746,7 +771,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 							} );
 							runActions( 'success', json.data );
 						} catch ( e ) {
-							setServerError(
+							setFatalError(
 								'Network error while confirming PayPal. Please contact us if you were charged.'
 							);
 							emitEvent( 'error', {
@@ -1015,6 +1040,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 				setResult( {
 					...json.data,
 					processing,
+					amount: clientAmount( state.amount ),
 				} );
 				emitEvent( 'success', {
 					donationId: json.data.donation_id,
@@ -1024,7 +1050,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 				return;
 			}
 
-			setResult( json.data );
+			setResult( { ...json.data, amount: clientAmount( state.amount ) } );
 			emitEvent( 'success', { donationId: json.data.donation_id } );
 			runActions( 'success', json.data );
 		} catch ( e ) {
@@ -1052,6 +1078,11 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 		}
 	};
 
+	const amountLabel =
+		result && Number.isFinite( result.amount ) && ! result.processing
+			? formatMoney( result.amount, config )
+			: '';
+
 	const successView = result
 		? h(
 				'div',
@@ -1060,11 +1091,16 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 					role: 'status',
 				},
 				h(
+					'span',
+					{ className: 'gf-v2-result__icon', 'aria-hidden': 'true' },
+					h( CircleCheck, { size: 48, strokeWidth: 1.75 } )
+				),
+				h(
 					'h3',
 					null,
 					result.processing
 						? 'Your payment is being processed'
-						: 'Thank you for your generous support!'
+						: 'Thank You for Your Generous Support!'
 				),
 				h(
 					'p',
@@ -1073,6 +1109,12 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 						? 'We will email you once the bank confirms the payment.'
 						: 'Your donation makes a real difference. A confirmation email is on its way.'
 				),
+				amountLabel &&
+					h(
+						'p',
+						{ className: 'gf-v2-result__amount' },
+						amountLabel
+					),
 				h( 'p', { className: 'gf-v2-muted' }, config.campaign.title ),
 				onClose &&
 					h(
@@ -1082,10 +1124,120 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 							className: 'gf-v2-btn',
 							onClick: () => onClose( 'success' ),
 						},
-						'Return to campaign'
+						'Return to Campaign'
 					)
 		  )
 		: null;
+
+	const fatalView =
+		fatalError && ! result
+			? h(
+					'div',
+					{
+						className: 'gf-v2-result gf-v2-result--error',
+						role: 'alert',
+					},
+					h(
+						'span',
+						{
+							className: 'gf-v2-result__icon',
+							'aria-hidden': 'true',
+						},
+						h( CircleAlert, { size: 48, strokeWidth: 1.75 } )
+					),
+					h( 'h3', null, 'Oops! Something Went Wrong' ),
+					h( 'p', null, fatalError ),
+					h(
+						'p',
+						{ className: 'gf-v2-muted' },
+						'We could not confirm this donation. If you were charged, contact us before you try again.'
+					),
+					h(
+						'ul',
+						{ className: 'gf-v2-tips' },
+						RECOVERY_TIPS.map( ( [ title, help ] ) =>
+							h(
+								'li',
+								{ key: title },
+								title,
+								h( 'small', null, help )
+							)
+						)
+					),
+					h(
+						'div',
+						{ className: 'gf-v2-result__actions' },
+						h(
+							'button',
+							{
+								type: 'button',
+								className: 'gf-v2-btn gf-v2-btn--primary',
+								onClick: () => {
+									setFatalError( '' );
+									setServerError( '' );
+								},
+							},
+							h( RotateCw, { size: 16, 'aria-hidden': 'true' } ),
+							' Try Again'
+						),
+						config.supportUrl &&
+							h(
+								'a',
+								{
+									className: 'gf-v2-btn',
+									href: config.supportUrl,
+								},
+								h( LifeBuoy, {
+									size: 16,
+									'aria-hidden': 'true',
+								} ),
+								' Contact Support'
+							)
+					)
+			  )
+			: null;
+
+	// Bank transfer: the button confirms the donor's choice (H5). Recurring: monthly (H9).
+	let ctaLabel = 'Complete donation';
+	if ( state.method === 'direct_bank_transfer' ) {
+		ctaLabel = 'Confirm donation';
+	} else if ( state.type === 'recurring' ) {
+		ctaLabel = 'Complete monthly donation';
+	}
+
+	const bankConfig = config.gateways.find(
+		( g ) => g.id === 'direct_bank_transfer'
+	);
+	const bankInfo = bankConfig && bankConfig.bankDetails;
+	const bankField =
+		state.method === 'direct_bank_transfer' && bankInfo
+			? h(
+					'div',
+					{ className: 'gf-v2-field gf-v2-bank' },
+					bankInfo.instructions &&
+						h(
+							'p',
+							{ className: 'gf-v2-muted' },
+							bankInfo.instructions
+						),
+					bankInfo.details.length > 0 &&
+						h(
+							'dl',
+							{ className: 'gf-v2-bank__details' },
+							bankInfo.details.flatMap( ( d ) => [
+								h( 'dt', { key: d.label + ':t' }, d.label ),
+								h(
+									'dd',
+									{
+										key: d.label + ':d',
+										className: 'gf-v2-mono',
+									},
+									d.value
+								),
+							] )
+						)
+			  )
+			: null;
 
 	const stripeField =
 		state.method === 'stripe' && stripeKey
@@ -1287,6 +1439,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 
 	return (
 		successView ||
+		fatalView ||
 		h(
 			'form',
 			{
@@ -1295,14 +1448,18 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 				noValidate: true,
 			},
 			h(
-				'div',
-				{ className: 'gf-v2-side' },
+				'fieldset',
+				{ className: 'gf-v2-side', disabled: submitting },
 				campaignPanel,
-				h( 'div', { className: 'gf-v2-donor' }, ...donorFields )
+				h(
+					'fieldset',
+					{ className: 'gf-v2-donor', disabled: submitting },
+					...donorFields
+				)
 			),
 			h(
-				'div',
-				{ className: 'gf-v2-top' },
+				'fieldset',
+				{ className: 'gf-v2-top', disabled: submitting },
 				slot( 'before_form' ),
 
 				h(
@@ -1358,8 +1515,8 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 				slot( 'before_donor_information' )
 			),
 			h(
-				'div',
-				{ className: 'gf-v2-bottom' },
+				'fieldset',
+				{ className: 'gf-v2-bottom', disabled: submitting },
 				h(
 					'fieldset',
 					{ className: 'gf-v2-field' },
@@ -1414,7 +1571,14 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 				),
 
 				stripeField,
+				state.method === 'paypal' &&
+					h(
+						'p',
+						{ className: 'gf-v2-muted' },
+						'You will continue to PayPal to complete your donation.'
+					),
 				paypalField,
+				bankField,
 				slot( 'after_payment_method' ),
 
 				serverError &&
@@ -1434,7 +1598,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 								disabled: submitting,
 								'aria-busy': submitting,
 							},
-							submitting ? 'Processing...' : 'Complete donation'
+							submitting ? 'Processing...' : ctaLabel
 					  ),
 
 				slot( 'after_form' )

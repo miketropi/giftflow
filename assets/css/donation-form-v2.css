@@ -78,7 +78,28 @@
 .gf-v2-radio input[type="radio"] { accent-color: var(--gf-v2-accent); }
 .gf-v2-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 .gf-v2-result { display: grid; gap: 12px; text-align: center; padding: 24px; background: var(--gf-v2-surface); border-radius: var(--gf-v2-radius-card); }
+/* Result panels: success (H11) and error (H12). */
+.gf-v2-result h3 { margin: 0; font-size: 22px; line-height: 1.25; font-family: inherit; color: var(--gf-v2-ink); }
+.gf-v2-result p { margin: 0; }
+.gf-v2-result__icon { display: inline-flex; justify-content: center; }
 .gf-v2-result--success .gf-v2-result__icon { color: var(--gf-v2-success); }
+.gf-v2-result--error .gf-v2-result__icon { color: var(--gf-v2-danger); }
+.gf-v2-result__amount { font-size: 28px; font-weight: 700; }
+.gf-v2-tips { list-style: none; margin: 0; padding: 0; text-align: left; display: grid; gap: 10px; }
+.gf-v2-tips small { display: block; color: var(--gf-v2-muted); font-size: 13px; }
+.gf-v2-result__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.gf-v2-result__actions .gf-v2-btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+/* Bank transfer account details (H5): the same values the classic template prints. */
+.gf-v2-bank__details {
+	display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; margin: 0; padding: 12px 14px;
+	border: 1px solid var(--gf-v2-line); border-radius: var(--gf-v2-radius-card); background: var(--gf-v2-paper);
+}
+.gf-v2-bank__details dt { margin: 0; color: var(--gf-v2-muted); font-size: 13px; }
+.gf-v2-bank__details dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.gf-v2-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; }
+/* Content is locked while a payment is in progress (H2). Fieldsets keep the grid placement. */
+.gf-v2-side, .gf-v2-top, .gf-v2-bottom, .gf-v2-donor { border: 0; margin: 0; padding: 0; min-width: 0; }
+.giftflow-form-v2 fieldset:disabled .gf-v2-top, .giftflow-form-v2 fieldset:disabled .gf-v2-bottom, .giftflow-form-v2 fieldset:disabled .gf-v2-donor { opacity: 0.6; }
 
 .gf-v2-overlay {
 	position: fixed; inset: 0; background: rgba(20, 12, 6, 0.55);

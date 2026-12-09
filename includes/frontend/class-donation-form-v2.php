@@ -798,6 +798,8 @@ class Donation_Form_V2 extends Base {
 				'paypalCapture' => add_query_arg( 'action', self::AJAX_PAYPAL_CAPTURE, admin_url( 'admin-ajax.php' ) ),
 				'form'       => add_query_arg( 'action', self::AJAX_GET_FORM, admin_url( 'admin-ajax.php' ) ),
 			),
+			// Where "Contact Support" (error panel) points. Empty hides the button. Filterable so sites choose their own contact page.
+			'supportUrl'      => (string) apply_filters( 'giftflow_donation_form_v2_support_url', '' ),
 			'bridgeHtml'      => self::bridge_markup_html( $args ),
 			'nonces'          => array(
 				'getForm' => wp_create_nonce( self::NONCE_GET_FORM ),
@@ -1280,6 +1282,41 @@ class Donation_Form_V2 extends Base {
 	}
 
 	/**
+	 * Bank transfer instructions and account details for the payment step.
+	 *
+	 * Only non-empty values are sent. The same values appear on the classic bank template, so they are public by design.
+	 *
+	 * @param object $gateway Direct bank transfer gateway.
+	 * @return array{instructions: string, details: array<int, array{label: string, value: string}>}
+	 */
+	private static function bank_details_for_config( $gateway ) {
+		$fields = array(
+			'bank_account_name'   => __( 'Account Name', 'giftflow' ),
+			'bank_account_number' => __( 'Account Number', 'giftflow' ),
+			'bank_routing_number' => __( 'Routing Number', 'giftflow' ),
+			'bank_name'           => __( 'Bank Name', 'giftflow' ),
+			'bank_iban'           => __( 'IBAN', 'giftflow' ),
+			'bank_swift'          => __( 'SWIFT/BIC', 'giftflow' ),
+		);
+
+		$details = array();
+		foreach ( $fields as $key => $label ) {
+			$value = trim( (string) $gateway->get_setting( $key ) );
+			if ( '' !== $value ) {
+				$details[] = array(
+					'label' => $label,
+					'value' => $value,
+				);
+			}
+		}
+
+		return array(
+			'instructions' => trim( (string) $gateway->get_setting( 'instructions' ) ),
+			'details'      => $details,
+		);
+	}
+
+	/**
 	 * Gateway list for the config. Each entry carries its own supports flags.
 	 *
 	 * @return array
@@ -1298,6 +1335,11 @@ class Donation_Form_V2 extends Base {
 			// Publishable key is public by design (Stripe.js needs it in the browser). Never the secret key.
 			if ( 'stripe' === $id && method_exists( $gateway, 'get_publishable_key' ) ) {
 				$item['publishableKey'] = (string) $gateway->get_publishable_key();
+			}
+
+			// The same account details the classic bank template prints for donors to transfer into.
+			if ( 'direct_bank_transfer' === $id && method_exists( $gateway, 'get_setting' ) ) {
+				$item['bankDetails'] = self::bank_details_for_config( $gateway );
 			}
 
 			$list[] = $item;
