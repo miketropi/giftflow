@@ -545,6 +545,33 @@ final class CheckoutExtension {
 	}
 
 	/**
+	 * Run the owners' validation only, with no side effects. Used before a provider call so a refusal
+	 * happens before anything is created. A later bind() still runs the side effects.
+	 *
+	 * @param array $extension Validated extension data.
+	 * @param array $binding   Binding facts: donation_id, provider_id (optional), gateway (optional).
+	 * @return true|\WP_Error
+	 */
+	public static function validate_binding( array $extension, array $binding ) {
+		if ( self::is_empty( $extension ) ) {
+			return true;
+		}
+
+		foreach ( self::components( $extension ) as $component ) {
+			// Same filter as bind() phase 1.
+			$result = apply_filters( self::FILTER_VALIDATE_BINDING, true, $component, $binding );
+			if ( $result instanceof \WP_Error ) {
+				return $result;
+			}
+			if ( true !== $result ) {
+				return new \WP_Error( 'giftflow_checkout_extension_binding_invalid', __( 'The checkout extension rejected this payment.', 'giftflow' ) );
+			}
+		}
+
+		return true;
+	}
+
+	/**
 	 * Validate and bind an extension attempt to a Core donation.
 	 *
 	 * A required extension performs its durable binding work in the

@@ -34,6 +34,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  * PayPal Gateway Class
  */
 class PayPal_Gateway extends Gateway_Base {
+
+	/** Set once the monthly reward is bound to the first payment (prevents a second claim). */
+	const META_REWARD_BOUND = '_paypal_reward_bound';
 	/**
 	 * Connection repository.
 	 *
@@ -369,6 +372,9 @@ class PayPal_Gateway extends Gateway_Base {
 
 		// Recurring: handle return from PayPal after subscription approval.
 		add_action( 'template_redirect', array( $this, 'handle_subscription_return' ) );
+
+		// Monthly rewards are claimed when the first payment is recorded, not when the donor is sent to PayPal.
+		add_action( 'giftflow_donation_status_completed', array( $this, 'bind_subscription_reward_on_first_payment' ), 10, 1 );
 	}
 
 	/**
@@ -701,6 +707,44 @@ class PayPal_Gateway extends Gateway_Base {
 	}
 
 	/**
+	 * Bind a monthly donation's reward when its first payment is recorded.
+	 *
+	 * Hooked to giftflow_donation_status_completed. Renewals are child donations without a stored extension, so they
+	 * do nothing. A first payment that never completes leaves the reward pending, and it expires without a claim.
+	 *
+	 * @param int $donation_id Donation that became completed.
+	 */
+	public function bind_subscription_reward_on_first_payment( $donation_id ) {
+		$donation_id = (int) $donation_id;
+		if ( ! $donation_id || '1' !== (string) get_post_meta( $donation_id, '_is_subscription_parent', true ) ) {
+			return;
+		}
+		if ( 'paypal' !== (string) get_post_meta( $donation_id, '_payment_method', true ) || get_post_meta( $donation_id, self::META_REWARD_BOUND, true ) ) {
+			return;
+		}
+
+		$extension = \GiftFlow\Services\CheckoutExtension::from_donation( $donation_id );
+		if ( empty( $extension ) ) {
+			return;
+		}
+
+		$bound = \GiftFlow\Services\CheckoutExtension::bind(
+			$extension,
+			array(
+				'donation_id' => $donation_id,
+				'provider_id' => (string) get_post_meta( $donation_id, '_paypal_subscription_id', true ),
+				'gateway'     => 'paypal',
+			)
+		);
+		if ( is_wp_error( $bound ) ) {
+			$this->log_error( 'subscription_reward_bind_failed', $bound->get_error_message(), $donation_id, $bound->get_error_code() );
+			return;
+		}
+
+		update_post_meta( $donation_id, self::META_REWARD_BOUND, '1' );
+	}
+
+	/**
 	 * Start a PayPal subscription for a v2 monthly donation. Returns the donation ID and the PayPal approval URL.
 	 *
 	 * Reuses the v1 plan and subscription steps. The donation is created first, because the environment binding and the
@@ -752,19 +796,20 @@ class PayPal_Gateway extends Gateway_Base {
 		}
 		$donation_id = (int) $donation_id;
 
-		// Bind the reward before PayPal is called, as v1 does. A refusal here means no subscription.
+		// Validate the reward before PayPal is called. A refusal here means no subscription. The claim is made
+		// only when the first payment is recorded (bind_subscription_reward_on_first_payment).
 		if ( ! empty( $extension ) ) {
-			$bound = \GiftFlow\Services\CheckoutExtension::bind(
+			$valid = \GiftFlow\Services\CheckoutExtension::validate_binding(
 				$extension,
 				array(
 					'donation_id' => $donation_id,
 					'gateway'     => 'paypal',
 				)
 			);
-			if ( is_wp_error( $bound ) ) {
+			if ( is_wp_error( $valid ) ) {
 				update_post_meta( $donation_id, '_status', 'failed' );
-				\GiftFlow\Services\CheckoutExtension::failed( $extension, $bound->get_error_code(), true );
-				return $bound;
+				\GiftFlow\Services\CheckoutExtension::failed( $extension, $valid->get_error_code(), true );
+				return $valid;
 			}
 		}
 
@@ -796,21 +841,6 @@ class PayPal_Gateway extends Gateway_Base {
 		update_post_meta( $donation_id, '_is_subscription_parent', '1' );
 		update_post_meta( $donation_id, '_recurring_number_of_times', $num_of_times );
 		update_post_meta( $donation_id, '_transaction_raw_data', wp_json_encode( $result['raw_response'] ) );
-
-		if ( ! empty( $extension ) ) {
-			$bound = \GiftFlow\Services\CheckoutExtension::bind(
-				$extension,
-				array(
-					'donation_id' => $donation_id,
-					'provider_id' => (string) $result['subscription_id'],
-					'gateway'     => 'paypal',
-				)
-			);
-			if ( is_wp_error( $bound ) ) {
-				// The subscription exists at PayPal already; record it for reconciliation.
-				$this->log_error( 'subscription_bind_failed', $bound->get_error_message(), $donation_id, $bound->get_error_code() );
-			}
-		}
 
 		do_action( 'giftflow_paypal_subscription_created', $donation_id, $result['subscription_id'], $result['raw_response'] );
 
