@@ -35,6 +35,7 @@ class Donation_Form_V2 extends Base {
 	const AJAX_GET_FORM    = 'giftflow_get_campaign_donation_form_v2';
 	const AJAX_SUBMIT      = 'giftflow_donation_form_v2';
 	const AJAX_CONFIRM     = 'giftflow_donation_form_v2_confirm';
+	const META_SUBMISSION_KEY = '_submission_key';
 	const AJAX_PAYPAL_CREATE  = 'giftflow_donation_form_v2_paypal_create';
 	const AJAX_PAYPAL_CAPTURE = 'giftflow_donation_form_v2_paypal_capture';
 	const NONCE_GET_FORM   = 'giftflow_common_nonce';
@@ -664,6 +665,21 @@ class Donation_Form_V2 extends Base {
 			wp_send_json_success( $replay );
 		}
 
+		// A retry of an attempt that already produced a donation (network error after the server answered) gets that donation back.
+		$submission_key = self::submission_key( $in );
+		if ( '' !== $submission_key ) {
+			$existing = self::donation_for_submission_key( $submission_key );
+			if ( $existing ) {
+				wp_send_json_success(
+					array(
+						'message'        => __( 'Donation processed successfully.', 'giftflow' ),
+						'donation_id'    => $existing,
+						'payment_result' => array(),
+					)
+				);
+			}
+		}
+
 		$donation_id = self::create_donation( $fields );
 
 		if ( is_wp_error( $donation_id ) ) {
@@ -675,6 +691,10 @@ class Donation_Form_V2 extends Base {
 				),
 				500
 			);
+		}
+
+		if ( '' !== $submission_key ) {
+			update_post_meta( $donation_id, self::META_SUBMISSION_KEY, $submission_key );
 		}
 
 		if ( ! empty( $checkout_extension ) ) {
@@ -1053,6 +1073,56 @@ class Donation_Form_V2 extends Base {
 		return ( ! empty( $checkout_extension['replay_response'] ) && is_array( $checkout_extension['replay_response'] ) )
 			? $checkout_extension['replay_response']
 			: null;
+	}
+
+	/**
+	 * Client key for one submit attempt. Only letters, digits and dashes, 16 to 64 characters.
+	 *
+	 * @param array $in Decoded JSON body.
+	 * @return string Empty when missing or malformed.
+	 */
+	private static function submission_key( array $in ) {
+		$key = isset( $in['submission_key'] ) && is_string( $in['submission_key'] ) ? $in['submission_key'] : '';
+		return 1 === preg_match( '/^[A-Za-z0-9-]{16,64}$/', $key ) ? $key : '';
+	}
+
+	/**
+	 * The donation an earlier attempt with this key created, when a retry may safely return it.
+	 * A completed donation, or a bank transfer waiting for its transfer, qualifies. A card attempt
+	 * that may still be waiting for 3D Secure does not, so a retry there creates a new attempt.
+	 *
+	 * @param string $key Submission key.
+	 * @return int Donation ID, or 0.
+	 */
+	private static function donation_for_submission_key( $key ) {
+		$ids = get_posts(
+			array(
+				'post_type'        => 'donation',
+				'post_status'      => 'any',
+				'posts_per_page'   => 1,
+				'fields'           => 'ids',
+				'no_found_rows'    => true,
+				'suppress_filters' => true,
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+				'meta_key'         => self::META_SUBMISSION_KEY,
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+				'meta_value'       => $key,
+			)
+		);
+
+		if ( empty( $ids ) ) {
+			return 0;
+		}
+
+		$id     = (int) $ids[0];
+		$status = (string) get_post_meta( $id, '_status', true );
+		$method = (string) get_post_meta( $id, '_payment_method', true );
+
+		if ( 'completed' === $status || ( 'pending' === $status && 'direct_bank_transfer' === $method ) ) {
+			return $id;
+		}
+
+		return 0;
 	}
 
 	/**

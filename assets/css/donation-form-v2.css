@@ -313,3 +313,5 @@
 
 /* List items in the form: a little air between lines (bank details, tips, notices). */
 .giftflow-form-v2 li { padding: .3rem 0; }
+/* Campaign at or above its goal: donations stay open, this line says so. */
+.gf-v2-goal-note { margin: 0; font-size: .85rem; font-weight: 600; color: var(--gf-v2-success); }

@@ -558,6 +558,18 @@ const SEGMENT_ICONS = {
 	recurring: Repeat,
 };
 
+// Client key for one submit attempt (see submit). Server accepts 16 to 64 letters, digits and dashes.
+function newSubmissionKey() {
+	if ( window.crypto && window.crypto.randomUUID ) {
+		return window.crypto.randomUUID();
+	}
+	return (
+		Date.now().toString( 36 ) +
+		Math.random().toString( 36 ).slice( 2 ) +
+		Math.random().toString( 36 ).slice( 2 )
+	);
+}
+
 const TYPE_DESCRIPTIONS = {
 	'one-time': 'A single gift, quick and secure.',
 	recurring: 'Repeats every month. Cancel anytime.',
@@ -607,6 +619,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 	const [ filterTick, setFilterTick ] = useState( 0 );
 	// One automatic move per donor choice. Stops two filters from moving the donor back and forth.
 	const autoMovedRef = useRef( false );
+	const attemptKeyRef = useRef( null );
 
 	// Extensions can ask for the payment method list to be rebuilt (see api.refresh).
 	useEffect( () => {
@@ -1095,6 +1108,11 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 				body.return_url = window.location.href;
 			}
 
+			// One key per attempt. A network failure keeps it, so a retry cannot create a second donation.
+			if ( ! attemptKeyRef.current ) {
+				attemptKeyRef.current = newSubmissionKey();
+			}
+			body.submission_key = attemptKeyRef.current;
 			const response = await fetch( config.endpoints.submit, {
 				method: 'POST',
 				credentials: 'same-origin',
@@ -1104,6 +1122,8 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 				},
 				body: JSON.stringify( body ),
 			} );
+			// Any response ends this attempt. The next click starts a new one.
+			attemptKeyRef.current = null;
 			const json = await response.json();
 
 			if ( ! json.success ) {
@@ -1593,7 +1613,14 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 				goal,
 				config
 			) } goal (${ percent.toFixed( 2 ) }%)`
-		)
+		),
+		goal > 0 &&
+			raised >= goal &&
+			h(
+				'p',
+				{ className: 'gf-v2-goal-note', role: 'status' },
+				'This campaign has reached its goal. Your donation is still welcome.'
+			)
 	);
 
 	const donorFields = [

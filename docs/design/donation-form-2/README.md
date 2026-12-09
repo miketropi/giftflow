@@ -482,7 +482,9 @@ PayPal (sandbox, v2 one-time only):
 - PayPal recurring stays on v1. The v2 validator rejects recurring for PayPal (`gateway_no_recurring`). The normal submit rejects PayPal with `paypal_use_button`.
 - Reward and P2P checkout extensions are refused for PayPal (`paypal_unsupported`) until the v2 extension exists for it. Pro must not rely on PayPal in v2 until then.
 
-Not yet done: PayPal recurring in v2, Stripe recurring in v2 (the status above is out of date for Stripe; re-check before relying on it), an approved PayPal sandbox payment end to end, PHP integration tests against a real WordPress test database, a live reCAPTCHA round trip (needs real keys on a test site), visual parity with the H-states on the canvas (current CSS is a placeholder).
+Stripe recurring in v2 is verified (one-time and recurring E2E pass with typed card input; the earlier 'not done' note was out of date).
+
+Not yet done: PayPal recurring in v2, an approved PayPal sandbox payment end to end, PHP integration tests against a real WordPress test database, a live reCAPTCHA round trip (needs real keys on a test site), visual parity with the H-states on the canvas (current CSS is a placeholder).
 
 ## 15. Checkout extension with more than one component (design, no code yet)
 
