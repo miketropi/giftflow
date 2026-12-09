@@ -151,3 +151,49 @@
 	.gf-v2-top { grid-column: 2; grid-row: 1; }
 	.gf-v2-bottom { grid-column: 2; grid-row: 2; }
 }
+
+/* Donation type: segmented control (spec, Donation type). The radios stay in the DOM for keyboard and screen readers. */
+.gf-v2-segmented {
+	display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px;
+	border-radius: var(--gf-v2-radius-control); background: var(--gf-v2-surface);
+}
+.gf-v2-segment {
+	position: relative; display: flex; align-items: center; justify-content: center; text-align: center;
+	padding: 10px 12px; border-radius: var(--gf-v2-radius-control); cursor: pointer; font-weight: 600; line-height: 1.3;
+	color: var(--gf-v2-muted); transition: background-color 160ms ease, color 160ms ease;
+}
+.gf-v2-segment input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.gf-v2-segment.is-selected { background: var(--gf-v2-paper); color: var(--gf-v2-ink); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+.gf-v2-segment:focus-within { outline: 2px solid var(--gf-v2-accent); outline-offset: 2px; }
+/* Custom amount with a currency prefix (spec: "$ 25"). */
+.gf-v2-amount-input { position: relative; }
+.gf-v2-amount-input .gf-v2-input { padding-left: 28px; }
+.gf-v2-amount-input__prefix { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--gf-v2-muted); pointer-events: none; }
+/* Summary above the CTA and the encryption note below it (spec, Payment). */
+.gf-v2-summary { text-align: center; font-weight: 600; margin: 0; }
+.gf-v2-note { text-align: center; font-size: 13px; color: var(--gf-v2-muted); margin: 0; }
+/* Payment method cards carry an icon. */
+.gf-v2-method__icon { flex: none; color: var(--gf-v2-muted); }
+.giftflow-form-v2 label:has(.gf-v2-method__icon) { display: flex; align-items: center; gap: 10px; }
+/* Mobile sticky header: thumbnail, title and progress stay visible while the form scrolls (spec, mobile). */
+@media (max-width: 767px) {
+	.gf-v2-campaign {
+		position: sticky; top: 0; z-index: 2; grid-template-columns: 56px minmax(0, 1fr); column-gap: 12px; row-gap: 6px;
+		align-items: center; padding: 12px; border-radius: 0 0 var(--gf-v2-radius-card) var(--gf-v2-radius-card);
+		margin: -20px -20px 0;
+		box-shadow: 0 1px 0 var(--gf-v2-line);
+	}
+	.gf-v2-campaign__image { grid-row: 1 / span 3; width: 56px; height: 56px; aspect-ratio: auto; border-radius: var(--gf-v2-radius-control); }
+	.gf-v2-campaign__title { font-size: 16px; grid-column: 2; }
+	.gf-v2-campaign > .gf-v2-progress, .gf-v2-campaign > p { grid-column: 2; }
+	.gf-v2-campaign > p { font-size: 13px; }
+	.gf-v2-modal .gf-v2-layout { padding-top: 0; }
+}
+/* Motion (spec G): inline form fades in with an 8px rise over 240ms; the popup overlay fades over 200ms. */
+@keyframes gf-v2-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes gf-v2-fade { from { opacity: 0; } to { opacity: 1; } }
+.giftflow-form-v2:not(.gf-v2-overlay) .gf-v2-layout { animation: gf-v2-rise 240ms ease-out both; }
+.gf-v2-overlay { animation: gf-v2-fade 200ms ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+	.giftflow-form-v2 .gf-v2-layout, .gf-v2-overlay, .gf-v2-segment { animation: none; transition: none; }
+}

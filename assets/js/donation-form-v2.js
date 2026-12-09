@@ -17,7 +17,15 @@ import {
 	useState,
 } from 'react';
 import * as ReactDOM from 'react-dom';
-import { CircleCheck, CircleAlert, RotateCw, LifeBuoy } from 'lucide-react';
+import {
+	CircleCheck,
+	CircleAlert,
+	RotateCw,
+	LifeBuoy,
+	CreditCard,
+	Wallet,
+	Landmark,
+} from 'lucide-react';
 
 // Mounts through wp.element. createRoot exists from WordPress 6.2; older sites use render (WordPress 6.0 minimum).
 function mountRoot( el, node ) {
@@ -371,6 +379,7 @@ const FIELD_KEYS = [
 	'donor_name',
 	'donor_email',
 	'donor_message',
+	'card_name',
 	'payment_method',
 ];
 
@@ -398,6 +407,7 @@ const ERROR_TEXT = {
 	gateway_no_recurring:
 		'This payment method does not support monthly donations.',
 	card_token_required: 'Enter your card details.',
+	card_name_required: 'Enter the name on your card.',
 };
 
 function errorText( code, config ) {
@@ -410,7 +420,12 @@ function errorText( code, config ) {
 
 function formatMoney( value, config ) {
 	const symbol = config.currency.symbol || '';
-	return `${ symbol }${ Number( value ).toFixed( 2 ) }`;
+	// Thousands separators as in the spec ($1,200.00). Fixed to en-US until locale formatting is in scope.
+	const number = new Intl.NumberFormat( 'en-US', {
+		minimumFractionDigits: 2,
+		maximumFractionDigits: 2,
+	} ).format( Number( value ) || 0 );
+	return `${ symbol }${ number }`;
 }
 
 function clientAmount( raw ) {
@@ -460,6 +475,10 @@ function clientValidate( state, config ) {
 		errors.payment_method = 'gateway_required';
 	}
 
+	if ( state.method === 'stripe' && ! ( state.cardName || '' ).trim() ) {
+		errors.card_name = 'card_name_required';
+	}
+
 	return errors;
 }
 
@@ -477,11 +496,37 @@ function initialState( config ) {
 		type: types[ 0 ] || '',
 		amount: String( preset !== null ? preset : defaultAmount ),
 		name: config.donor.name,
+		cardName: config.donor.name,
 		email: config.donor.email,
 		message: '',
 		anonymous: false,
 		method: config.gateways.length ? config.gateways[ 0 ].id : '',
 	};
+}
+
+// One-line description under the donation type toggle (spec, Donation type).
+const TYPE_DESCRIPTIONS = {
+	'one-time': 'A single gift, quick and secure.',
+	recurring: 'Repeats every month. Cancel anytime.',
+};
+
+// Lucide icon for each payment method on its card.
+const PAYMENT_ICONS = {
+	stripe: CreditCard,
+	paypal: Wallet,
+	direct_bank_transfer: Landmark,
+};
+
+function PaymentIcon( { id } ) {
+	const Icon = PAYMENT_ICONS[ id ];
+	return Icon
+		? h( Icon, {
+				size: 20,
+				strokeWidth: 1.75,
+				'aria-hidden': 'true',
+				className: 'gf-v2-method__icon',
+		  } )
+		: null;
 }
 
 // Recovery tips for the error panel (H12). Same copy as templates/donation-form-error.php.
@@ -921,7 +966,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 						type: 'card',
 						card: cardRef.current,
 						billing_details: {
-							name: state.name.trim(),
+							name: ( state.cardName || state.name ).trim(),
 							email: state.email.trim(),
 						},
 					} );
@@ -1198,11 +1243,11 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 			: null;
 
 	// Bank transfer: the button confirms the donor's choice (H5). Recurring: monthly (H9).
-	let ctaLabel = 'Complete donation';
+	let ctaLabel = 'Complete Donation';
 	if ( state.method === 'direct_bank_transfer' ) {
 		ctaLabel = 'Confirm donation';
 	} else if ( state.type === 'recurring' ) {
-		ctaLabel = 'Complete monthly donation';
+		ctaLabel = 'Start monthly donation';
 	}
 
 	const bankConfig = config.gateways.find(
@@ -1239,12 +1284,51 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 			  )
 			: null;
 
+	const amountHint = `Minimum ${ formatMoney( config.amounts.min, config ) }${
+		config.amounts.max > 0
+			? `, maximum ${ formatMoney( config.amounts.max, config ) }`
+			: ''
+	}.`;
+	const summaryAmount = clientAmount( state.amount );
+	const summaryLine =
+		summaryAmount !== null && summaryAmount > 0
+			? h(
+					'p',
+					{ className: 'gf-v2-summary' },
+					`${
+						state.type === 'recurring' ? 'Monthly' : 'One-time'
+					} donation of ${ formatMoney( summaryAmount, config ) }`
+			  )
+			: null;
+
 	const stripeField =
 		state.method === 'stripe' && stripeKey
 			? h(
 					'div',
 					{ className: 'gf-v2-field' },
-					h( 'label', null, 'Card details' ),
+					h(
+						'label',
+						{ htmlFor: 'gf-v2-card-name' },
+						'Name on card'
+					),
+					h( 'input', {
+						id: 'gf-v2-card-name',
+						type: 'text',
+						name: 'card_name',
+						className: 'gf-v2-input',
+						autoComplete: 'cc-name',
+						'aria-invalid': !! errors.card_name,
+						value: state.cardName,
+						onChange: ( e ) =>
+							update( { cardName: e.target.value } ),
+					} ),
+					errors.card_name &&
+						h(
+							'p',
+							{ className: 'gf-v2-error', role: 'alert' },
+							errorText( errors.card_name, config )
+						),
+					h( 'span', { className: 'gf-v2-label' }, 'Card number' ),
 					h( 'div', {
 						ref: cardMountRef,
 						className: 'gf-v2-stripe-card',
@@ -1343,10 +1427,10 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 		h(
 			'p',
 			{ className: 'gf-v2-muted' },
-			`${ formatMoney( raised, config ) } raised of ${ formatMoney(
+			`${ formatMoney( raised, config ) } raised from ${ formatMoney(
 				goal,
 				config
-			) } goal`
+			) } goal (${ percent.toFixed( 2 ) }%)`
 		)
 	);
 
@@ -1466,20 +1550,38 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 					'fieldset',
 					{ className: 'gf-v2-field' },
 					h( 'legend', null, 'Donation type' ),
-					config.donationTypes.map( ( t ) =>
-						h(
-							'label',
-							{ key: t.value, className: 'gf-v2-radio' },
-							h( 'input', {
-								type: 'radio',
-								name: 'donation_type',
-								value: t.value,
-								checked: state.type === t.value,
-								onChange: () => update( { type: t.value } ),
-							} ),
-							' ',
-							t.label
-						)
+					h(
+						'div',
+						{
+							className: 'gf-v2-segmented',
+							role: 'radiogroup',
+							'aria-label': 'Donation type',
+						},
+						config.donationTypes.map( ( t ) => {
+							const selected = state.type === t.value;
+							return h(
+								'label',
+								{
+									key: t.value,
+									className:
+										'gf-v2-segment' +
+										( selected ? ' is-selected' : '' ),
+								},
+								h( 'input', {
+									type: 'radio',
+									name: 'donation_type',
+									value: t.value,
+									checked: selected,
+									onChange: () => update( { type: t.value } ),
+								} ),
+								t.label
+							);
+						} )
+					),
+					h(
+						'p',
+						{ className: 'gf-v2-muted' },
+						TYPE_DESCRIPTIONS[ state.type ] || ''
 					)
 				),
 
@@ -1493,17 +1595,31 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 					),
 					h( 'div', { className: 'gf-v2-chips' }, amountChips ),
 					config.amounts.allowCustom &&
-						h( 'input', {
-							type: 'text',
-							inputMode: 'decimal',
-							name: 'donation_amount',
-							className: 'gf-v2-input',
-							'aria-label': 'Custom amount',
-							'aria-invalid': !! errors.donation_amount,
-							value: state.amount,
-							onChange: ( e ) =>
-								update( { amount: e.target.value } ),
-						} ),
+						h(
+							'div',
+							{ className: 'gf-v2-amount-input' },
+							h(
+								'span',
+								{
+									className: 'gf-v2-amount-input__prefix',
+									'aria-hidden': 'true',
+								},
+								config.currency.symbol
+							),
+							h( 'input', {
+								type: 'text',
+								inputMode: 'decimal',
+								name: 'donation_amount',
+								className: 'gf-v2-input',
+								'aria-label': 'Custom amount',
+								'aria-invalid': !! errors.donation_amount,
+								value: state.amount,
+								onChange: ( e ) =>
+									update( { amount: e.target.value } ),
+							} )
+						),
+					config.amounts.allowCustom &&
+						h( 'p', { className: 'gf-v2-muted' }, amountHint ),
 					errors.donation_amount &&
 						h(
 							'p',
@@ -1544,7 +1660,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 									} );
 								},
 							} ),
-							' ',
+							h( PaymentIcon, { id: m.id } ),
 							m.title,
 							m.disabled &&
 								m.reason &&
@@ -1575,12 +1691,13 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 					h(
 						'p',
 						{ className: 'gf-v2-muted' },
-						'You will continue to PayPal to complete your donation.'
+						'You will be redirected to PayPal to complete payment.'
 					),
 				paypalField,
 				bankField,
 				slot( 'after_payment_method' ),
 
+				summaryLine,
 				serverError &&
 					h(
 						'div',
@@ -1601,6 +1718,12 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 							submitting ? 'Processing...' : ctaLabel
 					  ),
 
+				state.method === 'stripe' &&
+					h(
+						'p',
+						{ className: 'gf-v2-note' },
+						'Your payment information is encrypted and never stored on our servers.'
+					),
 				slot( 'after_form' )
 			)
 		)
