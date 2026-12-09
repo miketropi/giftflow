@@ -434,13 +434,12 @@ class Donation_Form_V2 extends Base {
 		}
 
 		// A retry of an attempt that already created a subscription gets the same approval link back.
-		// Rewards and P2P go through the one-time path (CheckoutExtension::prepare). This path never runs that step,
-		// so a reward or P2P choice must be refused here, before any donation or PayPal request is made.
-		if ( ! empty( $in['reward_id'] ) || ! empty( $in['p2p_session'] ) ) {
+		// P2P on a monthly PayPal donation is not built. Refuse before anything is created. Rewards go through prepare below.
+		if ( ! empty( $in['p2p_session'] ) ) {
 			wp_send_json_error(
 				array(
-					'code'    => 'paypal_subscription_no_extension',
-					'message' => __( 'Rewards are not available with monthly PayPal yet. Choose one-time PayPal, or remove the reward.', 'giftflow' ),
+					'code'    => 'paypal_subscription_no_p2p',
+					'message' => __( 'Peer-to-peer fundraising is not available with monthly PayPal yet. Choose one-time PayPal.', 'giftflow' ),
 				),
 				422
 			);
@@ -491,17 +490,7 @@ class Donation_Form_V2 extends Base {
 
 		// Same extension points as submit, in the same order.
 		$fields = apply_filters( 'giftflow_donation_form_v2_fields', $fields, self::build_checkout_context( $fields ) );
-		// Monthly PayPal does not carry a reward or P2P yet. Refuse instead of dropping it silently.
-		if ( ! empty( $fields['_checkout_extension'] ) ) {
-			wp_send_json_error(
-				array(
-					'code'    => 'paypal_subscription_no_extension',
-					'message' => __( 'Rewards are not available with monthly PayPal yet. Choose one-time PayPal, or remove the reward.', 'giftflow' ),
-				),
-				422
-			);
-		}
-		unset( $fields['_checkout_extension'] );
+		unset( $fields['_checkout_extension'] ); // Only the prepare step below may set it.
 		$recheck = Donation_Form_V2_Validator::validate( $fields, self::resolve_validation_context( absint( $fields['campaign_id'] ?? 0 ) ) );
 		if ( ! $recheck['valid'] ) {
 			wp_send_json_error(
@@ -526,8 +515,24 @@ class Donation_Form_V2 extends Base {
 			);
 		}
 
+		// Reward step (same prepare as one-time and v1 monthly): first donation only is enforced by the reward owner.
+		$checkout_extension = CheckoutExtension::prepare( $fields, self::build_checkout_context( $fields ) );
+		if ( is_wp_error( $checkout_extension ) ) {
+			wp_send_json_error(
+				array(
+					'code'    => $checkout_extension->get_error_code(),
+					'message' => $checkout_extension->get_error_message(),
+				),
+				422
+			);
+		}
+		if ( ! empty( $checkout_extension ) ) {
+			$fields['_checkout_extension'] = $checkout_extension;
+		}
+
 		$created = $gateway->create_subscription_for_v2( $fields );
 		if ( is_wp_error( $created ) ) {
+			// The gateway releases the reward hold itself when it refuses (see create_subscription_for_v2).
 			wp_send_json_error(
 				array(
 					'code'    => $created->get_error_code(),

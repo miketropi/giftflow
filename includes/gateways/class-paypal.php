@@ -741,16 +741,40 @@ class PayPal_Gateway extends Gateway_Base {
 			'donor_message'      => (string) ( $fields['donor_message'] ?? '' ),
 			'anonymous_donation' => ! empty( $fields['anonymous_donation'] ) ? 'yes' : 'no',
 		);
+		$extension = isset( $fields['_checkout_extension'] ) && is_array( $fields['_checkout_extension'] ) ? $fields['_checkout_extension'] : array();
+		if ( ! empty( $extension ) ) {
+			$donation_data['_checkout_extension'] = $extension;
+		}
+
 		$donation_id = $this->create_donation_record( $donation_data );
 		if ( is_wp_error( $donation_id ) ) {
 			return $donation_id;
 		}
 		$donation_id = (int) $donation_id;
 
+		// Bind the reward before PayPal is called, as v1 does. A refusal here means no subscription.
+		if ( ! empty( $extension ) ) {
+			$bound = \GiftFlow\Services\CheckoutExtension::bind(
+				$extension,
+				array(
+					'donation_id' => $donation_id,
+					'gateway'     => 'paypal',
+				)
+			);
+			if ( is_wp_error( $bound ) ) {
+				update_post_meta( $donation_id, '_status', 'failed' );
+				\GiftFlow\Services\CheckoutExtension::failed( $extension, $bound->get_error_code(), true );
+				return $bound;
+			}
+		}
+
 		$environment = $this->get_active_environment();
 		$client      = $this->client_for_environment( $environment );
 		if ( ! $client ) {
 			update_post_meta( $donation_id, '_status', 'failed' );
+			if ( ! empty( $extension ) ) {
+				\GiftFlow\Services\CheckoutExtension::failed( $extension, 'paypal_not_configured', true );
+			}
 			return new \WP_Error( 'paypal_not_configured', __( 'PayPal is not properly configured.', 'giftflow' ) );
 		}
 		$this->binding()->persist( $donation_id, $environment, $client->app_identity() );
@@ -758,6 +782,9 @@ class PayPal_Gateway extends Gateway_Base {
 		$result = $this->create_paypal_subscription( $plan_id, $donation_data, $donation_id );
 		if ( is_wp_error( $result ) ) {
 			update_post_meta( $donation_id, '_status', 'failed' );
+			if ( ! empty( $extension ) ) {
+				\GiftFlow\Services\CheckoutExtension::failed( $extension, $result->get_error_code(), true );
+			}
 			return $result;
 		}
 
@@ -769,6 +796,21 @@ class PayPal_Gateway extends Gateway_Base {
 		update_post_meta( $donation_id, '_is_subscription_parent', '1' );
 		update_post_meta( $donation_id, '_recurring_number_of_times', $num_of_times );
 		update_post_meta( $donation_id, '_transaction_raw_data', wp_json_encode( $result['raw_response'] ) );
+
+		if ( ! empty( $extension ) ) {
+			$bound = \GiftFlow\Services\CheckoutExtension::bind(
+				$extension,
+				array(
+					'donation_id' => $donation_id,
+					'provider_id' => (string) $result['subscription_id'],
+					'gateway'     => 'paypal',
+				)
+			);
+			if ( is_wp_error( $bound ) ) {
+				// The subscription exists at PayPal already; record it for reconciliation.
+				$this->log_error( 'subscription_bind_failed', $bound->get_error_message(), $donation_id, $bound->get_error_code() );
+			}
+		}
 
 		do_action( 'giftflow_paypal_subscription_created', $donation_id, $result['subscription_id'], $result['raw_response'] );
 
