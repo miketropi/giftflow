@@ -32,8 +32,12 @@ Not verified: approval by a buyer (the owner completes it in sandbox), webhook a
 
 ## Rewards on monthly PayPal (status)
 
-Built: the monthly path runs `CheckoutExtension::prepare` as one-time does, binds the reward before PayPal is called and again with the subscription ID, and releases the hold on refusal or failure. P2P on monthly PayPal is refused before anything is created.
+Built: the monthly path validates the reward before PayPal is called (`CheckoutExtension::validate_binding`, no claim). The claim is made when the first payment completes (`bind_subscription_reward_on_first_payment`, hooked to `giftflow_donation_status_completed` for the subscription parent only, guarded by `_paypal_reward_bound`). Renewals never bind. P2P on monthly PayPal is refused before anything is created.
 
-Verified in the browser as a fresh donor: reward ID and checkout session reach the server, the approval URL is returned, the reward ID is stored on the donation. A second attempt by the same donor returns `giftflow_rewards_already_granted`.
+Hold release: the controller is the only place that releases the reward hold after a refusal (`CheckoutExtension::failed`, once).
 
-Open (important): the reward claim is consumed at bind. Bind happens when the subscription is created, before the donor approves on PayPal. A donor who abandons the approval keeps the claim, and the reward cannot be granted again for that campaign. The fix is to bind only when the subscription is active (webhook or return with `ACTIVE`), as Rewards does for other gateways. Not done yet.
+Verified in the browser as a fresh donor: the reward ID and checkout session reach the server and the approval URL is returned. After the approval request the donation has no bound flag. After the first payment is recorded, the flag is set. An abandoned attempt is blocked only until the reservation TTL expires (Pro `Checkout::expire`).
+
+Open (Pro, owner w2):
+- A late approval after the reservation expired must not bind to a released unit. `bind_component` must check the reservation state and go to reconcile when it is not active.
+- A failed bind after the first payment must schedule reconcile (as `bind_for_component` does), not only log.

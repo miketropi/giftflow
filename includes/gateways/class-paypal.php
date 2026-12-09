@@ -808,7 +808,6 @@ class PayPal_Gateway extends Gateway_Base {
 			);
 			if ( is_wp_error( $valid ) ) {
 				update_post_meta( $donation_id, '_status', 'failed' );
-				\GiftFlow\Services\CheckoutExtension::failed( $extension, $valid->get_error_code(), true );
 				return $valid;
 			}
 		}
@@ -817,9 +816,6 @@ class PayPal_Gateway extends Gateway_Base {
 		$client      = $this->client_for_environment( $environment );
 		if ( ! $client ) {
 			update_post_meta( $donation_id, '_status', 'failed' );
-			if ( ! empty( $extension ) ) {
-				\GiftFlow\Services\CheckoutExtension::failed( $extension, 'paypal_not_configured', true );
-			}
 			return new \WP_Error( 'paypal_not_configured', __( 'PayPal is not properly configured.', 'giftflow' ) );
 		}
 		$this->binding()->persist( $donation_id, $environment, $client->app_identity() );
@@ -827,9 +823,6 @@ class PayPal_Gateway extends Gateway_Base {
 		$result = $this->create_paypal_subscription( $plan_id, $donation_data, $donation_id );
 		if ( is_wp_error( $result ) ) {
 			update_post_meta( $donation_id, '_status', 'failed' );
-			if ( ! empty( $extension ) ) {
-				\GiftFlow\Services\CheckoutExtension::failed( $extension, $result->get_error_code(), true );
-			}
 			return $result;
 		}
 

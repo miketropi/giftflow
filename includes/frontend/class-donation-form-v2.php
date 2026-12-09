@@ -532,7 +532,10 @@ class Donation_Form_V2 extends Base {
 
 		$created = $gateway->create_subscription_for_v2( $fields );
 		if ( is_wp_error( $created ) ) {
-			// The gateway releases the reward hold itself when it refuses (see create_subscription_for_v2).
+			// Single owner of the reward release: every refusal after prepare releases the hold exactly once.
+			if ( ! empty( $checkout_extension ) ) {
+				CheckoutExtension::failed( $checkout_extension, $created->get_error_code(), true );
+			}
 			wp_send_json_error(
 				array(
 					'code'    => $created->get_error_code(),
