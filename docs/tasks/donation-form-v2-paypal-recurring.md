@@ -29,3 +29,11 @@ Not verified: approval by a buyer (the owner completes it in sandbox), webhook a
 ## Open
 
 - Whether recurring PayPal in v2 must show the same H-state (H9) as Stripe. Proposed: yes.
+
+## Rewards on monthly PayPal (status)
+
+Built: the monthly path runs `CheckoutExtension::prepare` as one-time does, binds the reward before PayPal is called and again with the subscription ID, and releases the hold on refusal or failure. P2P on monthly PayPal is refused before anything is created.
+
+Verified in the browser as a fresh donor: reward ID and checkout session reach the server, the approval URL is returned, the reward ID is stored on the donation. A second attempt by the same donor returns `giftflow_rewards_already_granted`.
+
+Open (important): the reward claim is consumed at bind. Bind happens when the subscription is created, before the donor approves on PayPal. A donor who abandons the approval keeps the claim, and the reward cannot be granted again for that campaign. The fix is to bind only when the subscription is active (webhook or return with `ACTIVE`), as Rewards does for other gateways. Not done yet.
