@@ -48,13 +48,16 @@
 /* Methods legend and note sit above the choice cards. */
 .gf-v2-methods-field > legend, .gf-v2-methods-field > p { margin-bottom: 8px; }
 .gf-v2-heading { margin: 0 0 4px; font-size: 26px; line-height: 1.2; font-weight: 600; font-family: inherit; color: var(--gf-v2-ink); }
-.gf-v2-section-title { margin: 0; font-size: 15px; line-height: 1.3; font-weight: 600; font-family: inherit; color: var(--gf-v2-ink); }
+.gf-v2-section-title { margin: 0; font-size: 1rem; line-height: 1.3; font-weight: 600; font-family: inherit; color: var(--gf-v2-ink); }
 .gf-v2-input {
 	width: 100%; box-sizing: border-box; min-height: 41px; padding: 10px 12px;
 	border: 1px solid var(--gf-v2-line); border-radius: var(--gf-v2-radius-control);
 	background: var(--gf-v2-paper); font: inherit;
 }
 .gf-v2-input[aria-invalid="true"] { border-color: var(--gf-v2-danger); }
+/* Signed-in donor: name and email come from the account, so they look locked, not empty. */
+.gf-v2-input[readonly] { background: var(--gf-v2-surface); color: var(--gf-v2-muted); cursor: not-allowed; }
+.gf-v2-input[readonly]:focus-visible { outline: 2px solid var(--gf-v2-accent); outline-offset: 2px; }
 .gf-v2-input:focus-visible, .gf-v2-chip:focus-visible, .gf-v2-btn:focus-visible, .gf-v2-close:focus-visible {
 	outline: 2px solid var(--gf-v2-accent); outline-offset: 2px;
 }
@@ -189,7 +192,7 @@
 	border-radius: var(--gf-v2-radius-control); background: var(--gf-v2-surface);
 }
 .gf-v2-segment {
-	position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; text-align: left;
+	position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: left;
 	gap: 2px; padding: 10px 12px; border-radius: var(--gf-v2-radius-control); cursor: pointer; line-height: 1.3;
 	color: var(--gf-v2-muted); transition: background-color 160ms ease, color 160ms ease;
 }
