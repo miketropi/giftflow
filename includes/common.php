@@ -1511,7 +1511,7 @@ function giftflow_donation_form_validate_recaptcha( $fields ) {
 	$recaptcha_token = isset( $fields['recaptcha_token'] ) ? $fields['recaptcha_token'] : '';
 
 	if ( empty( $recaptcha_token ) ) {
-		wp_send_json_error( array( 'message' => __( 'Internal error: reCAPTCHA Token is empty. Please try again!', 'giftflow' ) ), 403 );
+		wp_send_json_error( array( 'message' => __( 'Internal error: reCAPTCHA Token is empty. Please try again!', 'giftflow' ) ) );
 	}
 
 	// verify recaptcha token.
@@ -1545,7 +1545,7 @@ function giftflow_donation_form_validate_recaptcha( $fields ) {
 
 	// if success and score is greater than 0.5, return true.
 	if ( empty( $result['success'] ) || $score < 0.5 ) {
-		wp_send_json_error( array( 'message' => __( 'Internal error: reCAPTCHA verification failed. Please try again!', 'giftflow' ) ), 403 );
+		wp_send_json_error( array( 'message' => __( 'Internal error: reCAPTCHA verification failed. Please try again!', 'giftflow' ) ) );
 	}
 }
 

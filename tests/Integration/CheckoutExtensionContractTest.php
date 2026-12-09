@@ -282,6 +282,7 @@ final class CheckoutExtensionContractTest extends \WP_UnitTestCase {
 	 * Consumers compile against this constant, so it must stay a positive integer.
 	 */
 	public function test_contract_version_is_published(): void {
-		$this->assertSame( 1, CheckoutExtension::P2P_CONTRACT_VERSION );
+		// Contract 2 adds the bind-component filter and enables reward and P2P on one donation (bfe0535).
+		$this->assertSame( 2, CheckoutExtension::P2P_CONTRACT_VERSION );
 	}
 }

@@ -37,6 +37,7 @@ class Donation_Form_V2 extends Base {
 	const AJAX_CONFIRM     = 'giftflow_donation_form_v2_confirm';
 	const META_SUBMISSION_KEY = '_submission_key';
 	const META_APPROVAL_URL   = '_v2_paypal_approval_url';
+	const META_FINGERPRINT    = '_submission_fingerprint';
 	const AJAX_PAYPAL_SUBSCRIBE = 'giftflow_donation_form_v2_paypal_subscribe';
 	const AJAX_PAYPAL_CREATE  = 'giftflow_donation_form_v2_paypal_create';
 	const AJAX_PAYPAL_CAPTURE = 'giftflow_donation_form_v2_paypal_capture';
@@ -434,10 +435,15 @@ class Donation_Form_V2 extends Base {
 
 		// A retry of an attempt that already created a subscription gets the same approval link back.
 		$submission_key = self::submission_key( $in );
+		$probe          = self::submission_fields( $in );
+		$probe['payment_method'] = 'paypal';
+		$probe['donation_type']  = 'recurring';
+		$fingerprint    = self::submission_fingerprint( $probe );
 		if ( '' !== $submission_key ) {
 			$existing = self::submission_donation_id( $submission_key );
 			$url      = $existing ? (string) get_post_meta( $existing, self::META_APPROVAL_URL, true ) : '';
-			if ( '' !== $url && 'pending' === get_post_meta( $existing, '_status', true ) ) {
+			if ( $existing && '' !== $url && 'pending' === get_post_meta( $existing, '_status', true ) ) {
+				self::refuse_changed_submission( $existing, $fingerprint );
 				wp_send_json_success(
 					array(
 						'approvalUrl' => $url,
@@ -473,6 +479,16 @@ class Donation_Form_V2 extends Base {
 
 		// Same extension points as submit, in the same order.
 		$fields = apply_filters( 'giftflow_donation_form_v2_fields', $fields, self::build_checkout_context( $fields ) );
+		// Monthly PayPal does not carry a reward or P2P yet. Refuse instead of dropping it silently.
+		if ( ! empty( $fields['_checkout_extension'] ) ) {
+			wp_send_json_error(
+				array(
+					'code'    => 'paypal_subscription_no_extension',
+					'message' => __( 'Rewards are not available with monthly PayPal yet. Choose one-time PayPal, or remove the reward.', 'giftflow' ),
+				),
+				422
+			);
+		}
 		unset( $fields['_checkout_extension'] );
 		$recheck = Donation_Form_V2_Validator::validate( $fields, self::resolve_validation_context( absint( $fields['campaign_id'] ?? 0 ) ) );
 		if ( ! $recheck['valid'] ) {
@@ -512,6 +528,7 @@ class Donation_Form_V2 extends Base {
 		$donation_id = (int) $created['donation_id'];
 		if ( '' !== $submission_key ) {
 			update_post_meta( $donation_id, self::META_SUBMISSION_KEY, $submission_key );
+			update_post_meta( $donation_id, self::META_FINGERPRINT, $fingerprint );
 		}
 		update_post_meta( $donation_id, self::META_APPROVAL_URL, $created['approval_url'] );
 
@@ -781,15 +798,31 @@ class Donation_Form_V2 extends Base {
 
 		// A retry of an attempt that already produced a donation (network error after the server answered) gets that donation back.
 		$submission_key = self::submission_key( $in );
+		$fingerprint   = self::submission_fingerprint( $fields );
 		if ( '' !== $submission_key ) {
 			$existing = self::donation_for_submission_key( $submission_key );
 			if ( $existing ) {
+				self::refuse_changed_submission( $existing, $fingerprint );
 				wp_send_json_success(
 					array(
 						'message'        => __( 'Donation processed successfully.', 'giftflow' ),
 						'donation_id'    => $existing,
 						'payment_result' => array(),
 					)
+				);
+			}
+		}
+
+		// The bank reference shown to the donor must still be free. Otherwise the donor reloads for a new one.
+		if ( 'direct_bank_transfer' === ( $fields['payment_method'] ?? '' ) && '' !== (string) ( $fields['reference_number'] ?? '' ) ) {
+			$bank = Gateway_Base::get_gateway( 'direct_bank_transfer' );
+			if ( $bank && method_exists( $bank, 'reference_number_available' ) && ! $bank->reference_number_available( (string) $fields['reference_number'] ) ) {
+				wp_send_json_error(
+					array(
+						'code'    => 'reference_taken',
+						'message' => __( 'This bank reference is no longer available. Reload the page to get a new one.', 'giftflow' ),
+					),
+					409
 				);
 			}
 		}
@@ -809,6 +842,7 @@ class Donation_Form_V2 extends Base {
 
 		if ( '' !== $submission_key ) {
 			update_post_meta( $donation_id, self::META_SUBMISSION_KEY, $submission_key );
+			update_post_meta( $donation_id, self::META_FINGERPRINT, $fingerprint );
 		}
 
 		if ( ! empty( $checkout_extension ) ) {
@@ -1188,6 +1222,46 @@ class Donation_Form_V2 extends Base {
 		return ( ! empty( $checkout_extension['replay_response'] ) && is_array( $checkout_extension['replay_response'] ) )
 			? $checkout_extension['replay_response']
 			: null;
+	}
+
+	/**
+	 * What a submission key must match on a retry: the donor's choices, not the attempt itself.
+	 *
+	 * @param array $fields Field map.
+	 * @return string
+	 */
+	private static function submission_fingerprint( array $fields ) {
+		return hash(
+			'sha256',
+			wp_json_encode(
+				array(
+					(int) ( $fields['campaign_id'] ?? 0 ),
+					(string) ( $fields['donation_amount'] ?? '' ),
+					(string) ( $fields['donation_type'] ?? '' ),
+					(string) ( $fields['payment_method'] ?? '' ),
+					strtolower( (string) ( $fields['donor_email'] ?? '' ) ),
+				)
+			)
+		);
+	}
+
+	/**
+	 * A retry with the same key but different details must not return the first donation.
+	 *
+	 * @param int    $donation_id Donation the key belongs to.
+	 * @param string $fingerprint Fingerprint of the retry.
+	 */
+	private static function refuse_changed_submission( $donation_id, $fingerprint ) {
+		if ( hash_equals( (string) get_post_meta( $donation_id, self::META_FINGERPRINT, true ), (string) $fingerprint ) ) {
+			return;
+		}
+		wp_send_json_error(
+			array(
+				'code'    => 'submission_changed',
+				'message' => __( 'Your details changed after the first attempt. Reload the page and try again.', 'giftflow' ),
+			),
+			409
+		);
 	}
 
 	/**

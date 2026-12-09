@@ -1113,10 +1113,22 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 				state.method === 'paypal' && state.type === 'recurring';
 
 			// One key per attempt. A network failure keeps it, so a retry cannot create a second donation.
-			if ( ! attemptKeyRef.current ) {
-				attemptKeyRef.current = newSubmissionKey();
+			// A new key whenever the donor's choices change, so an edited retry is never matched to the first attempt.
+			const signature = JSON.stringify(
+				Object.keys( body )
+					.filter(
+						( k ) => k !== 'recaptcha_token' && k !== 'return_url'
+					)
+					.sort()
+					.map( ( k ) => [ k, body[ k ] ] )
+			);
+			if (
+				! attemptKeyRef.current ||
+				attemptKeyRef.current.signature !== signature
+			) {
+				attemptKeyRef.current = { key: newSubmissionKey(), signature };
 			}
-			body.submission_key = attemptKeyRef.current;
+			body.submission_key = attemptKeyRef.current.key;
 			const response = await fetch(
 				isPaypalSubscription
 					? config.endpoints.paypalSubscribe

@@ -1811,9 +1811,8 @@ class PayPal_Gateway extends Gateway_Base {
 			exit;
 		}
 
-		if ( empty( $subscription_id ) ) {
-			$subscription_id = get_post_meta( $donation_id, '_paypal_subscription_id', true );
-		}
+		// Only this donation's own subscription. A query parameter could name another donor's subscription.
+		$subscription_id = (string) get_post_meta( $donation_id, '_paypal_subscription_id', true );
 
 		if ( empty( $subscription_id ) ) {
 			$this->log_error( 'subscription_return_no_id', 'No subscription ID found on return', $donation_id );

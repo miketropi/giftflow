@@ -460,7 +460,7 @@ Phase 2 (block) started: `giftflow/donation-form-v2` is registered in `blocks/do
 
 Known behaviour: v2 does not fire v1 hooks (`giftflow_donation_form_before_process_donation`, `giftflow_donation_form_fields`). Only the v2 hooks above run. Listeners on the v1 hooks will not see v2 donations.
 
-Fixed after the review: a logged-in donor's name and email come from the account on the server (m6, checked in the browser: a tampered body is stored with the account values). A reCAPTCHA failure returns HTTP 403 (m7; code change, not yet checked against a live reCAPTCHA).
+Fixed after the review: a logged-in donor's name and email come from the account on the server (m6, checked in the browser: a tampered body is stored with the account values). The reCAPTCHA failure status (m7, HTTP 403) was reverted: the helper is also hooked into the v1 form (`includes/hooks.php`), and v1 JavaScript was not checked for a 403 response. v2 reads the JSON `success` field on any status, so v2 does not need the 403.
 
 Known gaps (follow-ups): The bridge HTML is inserted as HTML; it comes from core, but a filter could add markup (m9). reCAPTCHA follows v1 on transport errors: the check does not reject when Google cannot be reached.
 
@@ -479,12 +479,12 @@ PayPal (sandbox, v2 one-time only):
 - `onApprove` calls `giftflow_donation_form_v2_paypal_capture`, which captures the order (`capture_order_for_v2`), creates the donation, and returns `donation_id`.
 - Verified: the SDK loads, the button renders, the normal submit is hidden for PayPal, and the create endpoint returns a real sandbox `orderID`. Capture rejects unknown orders (402).
 - Not verified: an approved sandbox payment end to end. That needs a sandbox buyer login and is still to do.
-- PayPal recurring stays on v1. The v2 validator rejects recurring for PayPal (`gateway_no_recurring`). The normal submit rejects PayPal with `paypal_use_button`.
-- Reward and P2P checkout extensions are refused for PayPal (`paypal_unsupported`) until the v2 extension exists for it. Pro must not rely on PayPal in v2 until then.
+- PayPal monthly donations use a subscription (`giftflow_donation_form_v2_paypal_subscribe`). The donor is redirected to PayPal (the popup flow was discussed and kept as redirect). The v1 return handler confirms the subscription. Verified: the approval URL is created, a retry with the same submission key returns the same donation, and the return URL accepts the v2 donation. Not verified: buyer approval, webhook activation of the first payment. The normal submit still rejects PayPal with `paypal_use_button`.
+- Reward and P2P checkout extensions: the PayPal create path calls `CheckoutExtension::prepare` (no refusal code exists in code any more; the old `paypal_unsupported` note was out of date). Not verified end to end with a reward or P2P on PayPal; see the Pro checks.
 
 Stripe recurring in v2 is verified (one-time and recurring E2E pass with typed card input; the earlier 'not done' note was out of date).
 
-Not yet done: PayPal recurring in v2, an approved PayPal sandbox payment end to end, PHP integration tests against a real WordPress test database, a live reCAPTCHA round trip (needs real keys on a test site), visual parity with the H-states on the canvas (current CSS is a placeholder).
+Not yet done: an approved PayPal sandbox payment end to end (one-time and monthly), PayPal monthly webhook activation, PHP integration tests against a real WordPress test database, a live reCAPTCHA round trip (needs real keys on a test site), visual parity with the H-states on the canvas (current CSS is a placeholder).
 
 ## 15. Checkout extension with more than one component (design, no code yet)
 

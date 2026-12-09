@@ -247,6 +247,16 @@ class Direct_Bank_Transfer_Gateway extends Gateway_Base {
 	}
 
 	/**
+	 * Whether a reference the donor was shown can still be used.
+	 *
+	 * @param string $reference Reference number.
+	 * @return bool
+	 */
+	public function reference_number_available( $reference ) {
+		return $this->is_valid_reference_number( $reference ) && ! $this->reference_number_exists( $reference );
+	}
+
+	/**
 	 * Whether a reference number matches the format this gateway issues.
 	 *
 	 * @param mixed $reference Reference number.
