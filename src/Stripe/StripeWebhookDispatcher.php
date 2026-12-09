@@ -941,6 +941,9 @@ final class StripeWebhookDispatcher {
 		$is_first_invoice = isset( $invoice->billing_reason ) && 'subscription_create' === $invoice->billing_reason;
 
 		if ( $is_first_invoice ) {
+			// The first charge is one of the N payments, so the cap is checked here too (N = 1 must stop before cycle 2).
+			$this->maybe_cancel_after_n_payments( $parent_donation_id, $this->subscription_id_from_invoice( $invoice ), $environment );
+
 			return array(
 				'donation_id' => $parent_donation_id,
 				'state'       => 'first',
@@ -1037,7 +1040,7 @@ final class StripeWebhookDispatcher {
 			array( 'posts_per_page' => -1 )
 		);
 
-		if ( count( $renewals ) < $number_of_times ) {
+		if ( ! self::payment_cap_reached( count( $renewals ), $number_of_times ) ) {
 			return;
 		}
 
@@ -1052,6 +1055,19 @@ final class StripeWebhookDispatcher {
 		} catch ( ApiErrorException $e ) {
 			$this->log_invoice_error( 'Failed to cancel subscription after N payments.', $parent_donation_id, $environment );
 		}
+	}
+
+	/**
+	 * Whether the N-payment cap is reached once the given renewals are recorded.
+	 *
+	 * The first (parent) payment counts toward N, so N is the total number of charges, the same as PayPal's total_cycles.
+	 *
+	 * @param int $renewals         Completed renewal records (excludes the parent payment).
+	 * @param int $number_of_times  Campaign total payments; 0 means ongoing.
+	 * @return bool
+	 */
+	public static function payment_cap_reached( int $renewals, int $number_of_times ): bool {
+		return $number_of_times > 0 && ( $renewals + 1 ) >= $number_of_times;
 	}
 
 	/**
