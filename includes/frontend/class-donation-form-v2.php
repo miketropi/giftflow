@@ -434,6 +434,18 @@ class Donation_Form_V2 extends Base {
 		}
 
 		// A retry of an attempt that already created a subscription gets the same approval link back.
+		// Rewards and P2P go through the one-time path (CheckoutExtension::prepare). This path never runs that step,
+		// so a reward or P2P choice must be refused here, before any donation or PayPal request is made.
+		if ( ! empty( $in['reward_id'] ) || ! empty( $in['p2p_session'] ) ) {
+			wp_send_json_error(
+				array(
+					'code'    => 'paypal_subscription_no_extension',
+					'message' => __( 'Rewards are not available with monthly PayPal yet. Choose one-time PayPal, or remove the reward.', 'giftflow' ),
+				),
+				422
+			);
+		}
+
 		$submission_key = self::submission_key( $in );
 		$probe          = self::submission_fields( $in );
 		$probe['payment_method'] = 'paypal';
