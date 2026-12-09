@@ -386,7 +386,7 @@ Pro contracts (verified):
 Not covered by the current spec:
 
 - Popup is open when the campaign is closed or its goal is reached.
-- The popup AJAX handler currently checks only `publish`. A closed campaign can still open the popup and fails only on submit (`class-forms.php`).
+- Closed or pending campaigns: the v2 form request (`giftflow_get_campaign_donation_form_v2`) returns 409 `campaign_closed` (checked in code). The goal-reached case is not covered.
 - Reward goes out of stock after it is selected. The README has the `unavailable` state, but the canvas has no matching H-state.
 - Gateway is disabled between page load and submit.
 - Network error after the server has already created the donation. A retry may create a duplicate. Decide on an idempotency key or a defined behavior.
@@ -394,7 +394,11 @@ Not covered by the current spec:
 - Free edition, where Pro is inactive: how reward UI is hidden.
 - Campaign without a goal, or raised amount above the goal.
 
-## 11. Accessibility (not covered yet)
+## 11. Accessibility
+
+Done: focus stays inside the modal and returns to the trigger on close; Escape closes; page scroll is locked while the modal is open; each field error has an id and its input carries `aria-describedby`; the payment method group is linked to its error; the server error banner has `role="alert"`.
+
+Open:
 
 - Focus trap in the popup; return focus to the trigger button on close.
 - Escape closes the modal. The `giftflow:form:close` event with `reason: escape` exists, but the behavior is not described.
@@ -456,7 +460,9 @@ Phase 2 (block) started: `giftflow/donation-form-v2` is registered in `blocks/do
 
 Known behaviour: v2 does not fire v1 hooks (`giftflow_donation_form_before_process_donation`, `giftflow_donation_form_fields`). Only the v2 hooks above run. Listeners on the v1 hooks will not see v2 donations.
 
-Known gaps (follow-ups): a logged-in donor's name and email are read-only in the UI, but the server accepts whatever the body sends (m6). A reCAPTCHA failure returns HTTP 200 with `success: false` (m7). The bridge HTML is inserted as HTML; it comes from core, but a filter could add markup (m9). reCAPTCHA follows v1 on transport errors: the check does not reject when Google cannot be reached.
+Fixed after the review: a logged-in donor's name and email come from the account on the server (m6, checked in the browser: a tampered body is stored with the account values). A reCAPTCHA failure returns HTTP 403 (m7; code change, not yet checked against a live reCAPTCHA).
+
+Known gaps (follow-ups): The bridge HTML is inserted as HTML; it comes from core, but a filter could add markup (m9). reCAPTCHA follows v1 on transport errors: the check does not reject when Google cannot be reached.
 
 Stripe (sandbox, beplus-adons-dev.local, Stripe test keys):
 
@@ -476,7 +482,7 @@ PayPal (sandbox, v2 one-time only):
 - PayPal recurring stays on v1. The v2 validator rejects recurring for PayPal (`gateway_no_recurring`). The normal submit rejects PayPal with `paypal_use_button`.
 - Reward and P2P checkout extensions are refused for PayPal (`paypal_unsupported`) until the v2 extension exists for it. Pro must not rely on PayPal in v2 until then.
 
-Not yet done: PayPal recurring in v2, Stripe recurring in v2, an approved PayPal sandbox payment end to end, PHP integration tests against a real WordPress test database, a live reCAPTCHA round trip (needs real keys on a test site), visual parity with the H-states on the canvas (current CSS is a placeholder).
+Not yet done: PayPal recurring in v2, Stripe recurring in v2 (the status above is out of date for Stripe; re-check before relying on it), an approved PayPal sandbox payment end to end, PHP integration tests against a real WordPress test database, a live reCAPTCHA round trip (needs real keys on a test site), visual parity with the H-states on the canvas (current CSS is a placeholder).
 
 ## 15. Checkout extension with more than one component (design, no code yet)
 

@@ -785,6 +785,8 @@ class Donation_Form_V2 extends Base {
 				'numberOfTimes' => absint( get_post_meta( $campaign_id, '_recurring_number_of_times', true ) ),
 			),
 			'gateways'        => self::gateways_for_config(),
+			// Gateway ids that can take a monthly donation. Bank transfer is not one of them.
+			'recurringGateways' => self::recurring_gateway_ids(),
 			'donor'           => array(
 				'name'     => $user ? (string) $user->display_name : '',
 				'email'    => $user ? (string) $user->user_email : '',
@@ -915,6 +917,7 @@ class Donation_Form_V2 extends Base {
 			'anonymous_donation' => filter_var( $in['anonymous_donation'] ?? false, FILTER_VALIDATE_BOOLEAN ),
 			'payment_method'     => sanitize_key( $str( 'payment_method', 50 ) ),
 			'payment_method_id'  => $payment_id,
+			'reference_number'   => $str( 'reference_number', 32 ),
 			'recaptcha_token'    => $str( 'recaptcha_token', 2048 ),
 		);
 	}
@@ -970,6 +973,13 @@ class Donation_Form_V2 extends Base {
 
 		$fields['recurring_interval']        = '' !== $interval ? $interval : 'monthly';
 		$fields['recurring_number_of_times'] = absint( get_post_meta( $campaign_id, '_recurring_number_of_times', true ) );
+
+		// A logged-in donor's name and email come from the account, whatever the body says (the UI shows them read-only).
+		$user = is_user_logged_in() ? wp_get_current_user() : null;
+		if ( $user && $user->ID ) {
+			$fields['donor_name']  = (string) $user->display_name;
+			$fields['donor_email'] = (string) $user->user_email;
+		}
 
 		return $fields;
 	}
@@ -1287,7 +1297,7 @@ class Donation_Form_V2 extends Base {
 	 * Only non-empty values are sent. The same values appear on the classic bank template, so they are public by design.
 	 *
 	 * @param object $gateway Direct bank transfer gateway.
-	 * @return array{instructions: string, details: array<int, array{label: string, value: string}>}
+	 * @return array{instructions: string, referenceNumber: string, details: array<int, array{label: string, value: string}>}
 	 */
 	private static function bank_details_for_config( $gateway ) {
 		$fields = array(
@@ -1311,8 +1321,9 @@ class Donation_Form_V2 extends Base {
 		}
 
 		return array(
-			'instructions' => trim( (string) $gateway->get_setting( 'instructions' ) ),
-			'details'      => $details,
+			'instructions'    => trim( (string) $gateway->get_setting( 'instructions' ) ),
+			'referenceNumber' => method_exists( $gateway, 'issue_reference_number' ) ? (string) $gateway->issue_reference_number() : '',
+			'details'         => $details,
 		);
 	}
 

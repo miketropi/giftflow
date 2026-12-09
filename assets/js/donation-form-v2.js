@@ -25,6 +25,8 @@ import {
 	CreditCard,
 	Wallet,
 	Landmark,
+	Gift,
+	Repeat,
 } from 'lucide-react';
 
 // Mounts through wp.element. createRoot exists from WordPress 6.2; older sites use render (WordPress 6.0 minimum).
@@ -505,6 +507,57 @@ function initialState( config ) {
 }
 
 // One-line description under the donation type toggle (spec, Donation type).
+// One bank transfer value with its own copy button. Used for every account detail and the reference number.
+function CopyValue( { label, value, reference } ) {
+	const [ copied, setCopied ] = useState( false );
+	const copy = () => {
+		const done = () => {
+			setCopied( true );
+			window.setTimeout( () => setCopied( false ), 2000 );
+		};
+		if ( window.isSecureContext && window.navigator.clipboard ) {
+			window.navigator.clipboard
+				.writeText( value )
+				.then( done, () => {} );
+			return;
+		}
+		// Plain http sites have no async clipboard API. Select a hidden field and use the legacy command.
+		const field = window.document.createElement( 'textarea' );
+		field.value = value;
+		field.setAttribute( 'readonly', '' );
+		field.style.position = 'fixed';
+		field.style.opacity = '0';
+		window.document.body.appendChild( field );
+		field.select();
+		const ok = window.document.execCommand( 'copy' );
+		window.document.body.removeChild( field );
+		if ( ok ) {
+			done();
+		}
+	};
+	return h(
+		'li',
+		{ className: 'gf-v2-bank__row' + ( reference ? ' is-reference' : '' ) },
+		h( 'span', { className: 'gf-v2-bank__label' }, label ),
+		h( 'span', { className: 'gf-v2-bank__value' }, value ),
+		h(
+			'button',
+			{
+				type: 'button',
+				className: 'gf-v2-bank__copy' + ( copied ? ' is-copied' : '' ),
+				onClick: copy,
+				'aria-label': `Copy ${ label }`,
+			},
+			copied ? 'Copied' : 'Copy'
+		)
+	);
+}
+
+const SEGMENT_ICONS = {
+	'one-time': Gift,
+	recurring: Repeat,
+};
+
 const TYPE_DESCRIPTIONS = {
 	'one-time': 'A single gift, quick and secure.',
 	recurring: 'Repeats every month. Cancel anytime.',
@@ -633,7 +686,12 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 				card = stripeRef.current.elements().create( 'card', {
 					hidePostalCode: true,
 					style: {
-						base: { fontSize: '16px', color: '#32325d' },
+						base: {
+							fontSize: '15px',
+							color: window.getComputedStyle(
+								cardMountRef.current
+							).color,
+						},
 						invalid: { color: '#fa755a' },
 					},
 				} );
@@ -673,6 +731,44 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 
 	const update = ( patch ) =>
 		setState( ( prev ) => ( { ...prev, ...patch } ) );
+
+	// An error clears as soon as its field changes and the local rules pass. A field that still
+	// fails keeps its message. Server-only errors clear on the edit; the server checks again on submit.
+	const prevStateRef = useRef( state );
+	useEffect( () => {
+		const before = prevStateRef.current;
+		prevStateRef.current = state;
+		const local = clientValidate( state, config );
+		const fieldOf = {
+			donation_amount: 'amount',
+			donor_name: 'name',
+			donor_email: 'email',
+			donor_message: 'message',
+			payment_method: 'method',
+			card_name: 'cardName',
+		};
+		setErrors( ( prev ) => {
+			let changed = false;
+			const next = {};
+			Object.keys( prev ).forEach( ( key ) => {
+				const field = fieldOf[ key ];
+				const edited = !! field && before[ field ] !== state[ field ];
+				if ( local[ key ] ) {
+					next[ key ] = local[ key ];
+				} else if ( edited ) {
+					changed = true;
+				} else {
+					next[ key ] = prev[ key ];
+				}
+			} );
+			return changed ? next : prev;
+		} );
+	}, [ state, config ] );
+
+	// A payment error belongs to the method that raised it. Clear the banner when the donor switches method.
+	useEffect( () => {
+		setServerError( '' );
+	}, [ state.method ] );
 
 	// Publish the live field map for v1 gateway scripts and extensions.
 	const fields = useMemo(
@@ -886,11 +982,21 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 
 	const methods = useMemo( () => {
 		void filterTick; // Re-run the filters when an extension asks (see REFRESH_EVENT).
-		const list = config.gateways.map( ( g ) => ( {
-			...g,
-			disabled: false,
-			reason: '',
-		} ) );
+		// Monthly donations only use gateways the server lists as recurring-capable (bank transfer is not).
+		const recurringIds = Array.isArray( config.recurringGateways )
+			? config.recurringGateways
+			: null;
+		const list = config.gateways.map( ( g ) => {
+			const blocked =
+				state.type === 'recurring' &&
+				recurringIds !== null &&
+				! recurringIds.includes( g.id );
+			return {
+				...g,
+				disabled: blocked,
+				reason: blocked ? 'Not available for monthly donations.' : '',
+			};
+		} );
 		return runFilters( 'paymentMethods', list, { config, state } );
 	}, [ config, state, filterTick ] );
 
@@ -952,6 +1058,17 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 		setSubmitting( true );
 		try {
 			const body = { ...payload };
+			const bankGateway = config.gateways.find(
+				( g ) => g.id === 'direct_bank_transfer'
+			);
+			if (
+				state.method === 'direct_bank_transfer' &&
+				bankGateway &&
+				bankGateway.bankDetails &&
+				bankGateway.bankDetails.referenceNumber
+			) {
+				body.reference_number = bankGateway.bankDetails.referenceNumber;
+			}
 			if ( config.recaptcha && config.recaptcha.siteKey ) {
 				body.recaptcha_token = await getRecaptchaToken(
 					config.recaptcha.siteKey
@@ -1265,22 +1382,43 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 							{ className: 'gf-v2-muted' },
 							bankInfo.instructions
 						),
-					bankInfo.details.length > 0 &&
+					bankInfo.referenceNumber &&
 						h(
-							'dl',
-							{ className: 'gf-v2-bank__details' },
-							bankInfo.details.flatMap( ( d ) => [
-								h( 'dt', { key: d.label + ':t' }, d.label ),
-								h(
-									'dd',
-									{
-										key: d.label + ':d',
-										className: 'gf-v2-mono',
-									},
-									d.value
-								),
-							] )
+							'p',
+							{ className: 'gf-v2-bank__text' },
+							h( CircleAlert, {
+								size: 16,
+								strokeWidth: 2.25,
+								'aria-hidden': 'true',
+								className: 'gf-v2-bank__text-icon',
+							} ),
+							h(
+								'span',
+								null,
+								'Please include the reference number in your transfer description so we can match your donation.'
+							)
+						),
+					h(
+						'ul',
+						{
+							className: 'gf-v2-bank__list',
+							'aria-label': 'Bank transfer details',
+						},
+						bankInfo.referenceNumber &&
+							h( CopyValue, {
+								key: 'reference',
+								label: 'Reference number',
+								value: bankInfo.referenceNumber,
+								reference: true,
+							} ),
+						bankInfo.details.map( ( d ) =>
+							h( CopyValue, {
+								key: d.label,
+								label: d.label,
+								value: d.value,
+							} )
 						)
+					)
 			  )
 			: null;
 
@@ -1321,6 +1459,11 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 							className: 'gf-v2-input',
 							autoComplete: 'cc-name',
 							'aria-invalid': !! errors.card_name,
+							'aria-describedby': errors.card_name
+								? 'gf-v2-err-' +
+								  config.campaign.id +
+								  '-card_name'
+								: undefined,
 							value: state.cardName,
 							onChange: ( e ) =>
 								update( { cardName: e.target.value } ),
@@ -1328,7 +1471,14 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 						errors.card_name &&
 							h(
 								'p',
-								{ className: 'gf-v2-error', role: 'alert' },
+								{
+									className: 'gf-v2-error',
+									role: 'alert',
+									id:
+										'gf-v2-err-' +
+										config.campaign.id +
+										'-card_name',
+								},
 								errorText( errors.card_name, config )
 							)
 					),
@@ -1337,7 +1487,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 						{ className: 'gf-v2-field' },
 						h(
 							'span',
-							{ className: 'gf-v2-label' },
+							{ className: 'gf-v2-field__label' },
 							'Card number'
 						),
 						h( 'div', {
@@ -1464,13 +1614,20 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 				autoComplete: 'name',
 				readOnly: config.donor.readonly,
 				'aria-invalid': !! errors.donor_name,
+				'aria-describedby': errors.donor_name
+					? 'gf-v2-err-' + config.campaign.id + '-donor_name'
+					: undefined,
 				value: state.name,
 				onChange: ( e ) => update( { name: e.target.value } ),
 			} ),
 			errors.donor_name &&
 				h(
 					'p',
-					{ className: 'gf-v2-error', role: 'alert' },
+					{
+						className: 'gf-v2-error',
+						role: 'alert',
+						id: 'gf-v2-err-' + config.campaign.id + '-donor_name',
+					},
 					errorText( errors.donor_name, config )
 				)
 		),
@@ -1491,13 +1648,20 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 				autoComplete: 'email',
 				readOnly: config.donor.readonly,
 				'aria-invalid': !! errors.donor_email,
+				'aria-describedby': errors.donor_email
+					? 'gf-v2-err-' + config.campaign.id + '-donor_email'
+					: undefined,
 				value: state.email,
 				onChange: ( e ) => update( { email: e.target.value } ),
 			} ),
 			errors.donor_email &&
 				h(
 					'p',
-					{ className: 'gf-v2-error', role: 'alert' },
+					{
+						className: 'gf-v2-error',
+						role: 'alert',
+						id: 'gf-v2-err-' + config.campaign.id + '-donor_email',
+					},
 					errorText( errors.donor_email, config )
 				)
 		),
@@ -1588,14 +1752,29 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 									checked: selected,
 									onChange: () => update( { type: t.value } ),
 								} ),
-								t.label
+								h(
+									'span',
+									{ className: 'gf-v2-segment__head' },
+									h( SEGMENT_ICONS[ t.value ], {
+										size: 16,
+										strokeWidth: 2,
+										'aria-hidden': 'true',
+										className: 'gf-v2-segment__icon',
+									} ),
+									h(
+										'span',
+										{ className: 'gf-v2-segment__label' },
+										t.label
+									)
+								),
+								TYPE_DESCRIPTIONS[ t.value ] &&
+									h(
+										'span',
+										{ className: 'gf-v2-segment__hint' },
+										TYPE_DESCRIPTIONS[ t.value ]
+									)
 							);
 						} )
-					),
-					h(
-						'p',
-						{ className: 'gf-v2-muted' },
-						TYPE_DESCRIPTIONS[ state.type ] || ''
 					)
 				),
 
@@ -1630,6 +1809,11 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 									className: 'gf-v2-input',
 									'aria-label': 'Custom amount',
 									'aria-invalid': !! errors.donation_amount,
+									'aria-describedby': errors.donation_amount
+										? 'gf-v2-err-' +
+										  config.campaign.id +
+										  '-donation_amount'
+										: undefined,
 									value: state.amount,
 									onChange: ( e ) =>
 										update( { amount: e.target.value } ),
@@ -1641,7 +1825,14 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 					errors.donation_amount &&
 						h(
 							'p',
-							{ className: 'gf-v2-error', role: 'alert' },
+							{
+								className: 'gf-v2-error',
+								role: 'alert',
+								id:
+									'gf-v2-err-' +
+									config.campaign.id +
+									'-donation_amount',
+							},
 							errorText( errors.donation_amount, config )
 						)
 				),
@@ -1653,7 +1844,14 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 				{ className: 'gf-v2-bottom', disabled: submitting },
 				h(
 					'fieldset',
-					{ className: 'gf-v2-field gf-v2-methods-field' },
+					{
+						className: 'gf-v2-field gf-v2-methods-field',
+						'aria-describedby': errors.payment_method
+							? 'gf-v2-err-' +
+							  config.campaign.id +
+							  '-payment_method'
+							: undefined,
+					},
 					h( 'legend', null, 'Payment method' ),
 					methods.map( ( m ) =>
 						h(
@@ -1684,15 +1882,39 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 								m.reason &&
 								h(
 									'span',
-									{ className: 'gf-v2-muted' },
-									` (${ m.reason })`
+									{
+										className: 'gf-v2-tip',
+										tabIndex: 0,
+										'aria-describedby': `gf-v2-tip-${ m.id }`,
+									},
+									h( CircleAlert, {
+										size: 14,
+										strokeWidth: 2.25,
+										'aria-hidden': 'true',
+									} ),
+									h(
+										'span',
+										{
+											className: 'gf-v2-tip__bubble',
+											role: 'tooltip',
+											id: `gf-v2-tip-${ m.id }`,
+										},
+										m.reason
+									)
 								)
 						)
 					),
 					errors.payment_method &&
 						h(
 							'p',
-							{ className: 'gf-v2-error', role: 'alert' },
+							{
+								className: 'gf-v2-error',
+								role: 'alert',
+								id:
+									'gf-v2-err-' +
+									config.campaign.id +
+									'-payment_method',
+							},
 							errorText( errors.payment_method, config )
 						),
 					selectedMethod &&
@@ -1824,6 +2046,10 @@ function openModal( config ) {
 
 	document.body.appendChild( overlay );
 
+	// Lock the page behind the modal; restored on close.
+	const bodyOverflow = document.body.style.overflow;
+	document.body.style.overflow = 'hidden';
+
 	const previous = overlay.ownerDocument.activeElement;
 	let unmount = () => {};
 
@@ -1845,6 +2071,7 @@ function openModal( config ) {
 		closed = true;
 		unmount();
 		overlay.remove();
+		document.body.style.overflow = bodyOverflow;
 		document.removeEventListener( 'keydown', onKey );
 		if ( previous && previous.focus ) {
 			previous.focus();

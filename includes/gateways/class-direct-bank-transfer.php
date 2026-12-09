@@ -157,6 +157,16 @@ class Direct_Bank_Transfer_Gateway extends Gateway_Base {
 	}
 
 	/**
+	 * Reference number for a new bank transfer donation. The donor sees it before paying, and the
+	 * gateway keeps it on confirm when it is still well-formed and unused.
+	 *
+	 * @return string
+	 */
+	public function issue_reference_number() {
+		return $this->generate_reference_number();
+	}
+
+	/**
 	 * Process payment
 	 *
 	 * @param array $data Payment data.

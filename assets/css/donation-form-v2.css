@@ -11,6 +11,7 @@
 	--gf-v2-accent: var(--wp--preset--color--primary, #7f4d3e);
 	--gf-v2-success: var(--wp--preset--color--secondary, #039590);
 	--gf-v2-line: color-mix(in srgb, var(--gf-v2-ink) 16%, var(--gf-v2-paper));
+	--gf-v2-line-strong: color-mix(in srgb, var(--gf-v2-ink) 42%, var(--gf-v2-paper));
 	--gf-v2-danger: #b3261e;
 	--gf-v2-radius-modal: 20px;
 	--gf-v2-radius-card: 12px;
@@ -40,8 +41,12 @@
 .gf-v2-field { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
 .gf-v2-chips { margin-bottom: 0; }
 .gf-v2-chips > .gf-v2-amount-input { min-width: 0; }
-.gf-v2-label, .gf-v2-field legend { font-weight: 600; font-size: 14px; padding: 0; }
-.giftflow-form-v2 .gf-v2-field > label { font-size: 13px; font-weight: 500; }
+.gf-v2-label, .gf-v2-field legend { font-weight: 600; font-size: 1rem; padding: 0; }
+.giftflow-form-v2 .gf-v2-field > label,
+.giftflow-form-v2 .gf-v2-field > .gf-v2-field__label { font-size: 13px; font-weight: 500; }
+.giftflow-form-v2 .gf-v2-field > label, .giftflow-form-v2 .gf-v2-field > .gf-v2-field__label { line-height: 1.4; }
+/* Methods legend and note sit above the choice cards. */
+.gf-v2-methods-field > legend, .gf-v2-methods-field > p { margin-bottom: 8px; }
 .gf-v2-heading { margin: 0 0 4px; font-size: 26px; line-height: 1.2; font-weight: 600; font-family: inherit; color: var(--gf-v2-ink); }
 .gf-v2-section-title { margin: 0; font-size: 15px; line-height: 1.3; font-weight: 600; font-family: inherit; color: var(--gf-v2-ink); }
 .gf-v2-input {
@@ -61,9 +66,9 @@
 .gf-v2-chip.is-selected { background: var(--gf-v2-accent); color: var(--gf-v2-paper); border-color: var(--gf-v2-accent); }
 .gf-v2-chip { border-radius: var(--gf-v2-radius-control); }
 .gf-v2-radio, .gf-v2-checkbox { display: flex; align-items: center; gap: 8px; cursor: pointer; }
-.gf-v2-radio.is-disabled { cursor: not-allowed; opacity: 0.55; }
-.gf-v2-muted { color: var(--gf-v2-muted); font-size: 12px; margin: 0; }
-.gf-v2-error { color: var(--gf-v2-danger); font-size: 12px; margin: 0; }
+.gf-v2-radio.is-disabled { cursor: not-allowed; color: var(--gf-v2-muted); background: var(--gf-v2-surface); }
+.gf-v2-muted { color: var(--gf-v2-muted); font-size: .85rem; margin: 0; }
+.gf-v2-error { color: var(--gf-v2-danger); font-size: .85rem; margin: 0; }
 .gf-v2-banner {
 	padding: 12px 14px; border-radius: var(--gf-v2-radius-card);
 	background: color-mix(in srgb, var(--gf-v2-danger) 8%, var(--gf-v2-paper)); color: var(--gf-v2-danger); font-size: 14px;
@@ -77,10 +82,9 @@
 /* Payment and reward choices are cards (spec H3, H6-H8). */
 .gf-v2-radio {
 	min-height: 45px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--gf-v2-line); border-radius: var(--gf-v2-radius-card);
-	background: var(--gf-v2-paper); font-size: 12px; font-weight: 600;
+	background: var(--gf-v2-paper); font-size: .85rem; font-weight: 600;
 }
 .gf-v2-radio:has(input:checked) { border-color: var(--gf-v2-accent); }
-.gf-v2-radio input[type="radio"] { accent-color: var(--gf-v2-accent); }
 .gf-v2-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 .gf-v2-result { display: grid; gap: 12px; text-align: center; padding: 24px; background: var(--gf-v2-surface); border-radius: var(--gf-v2-radius-card); }
 /* Result panels: success (H11) and error (H12). */
@@ -94,13 +98,35 @@
 .gf-v2-tips small { display: block; color: var(--gf-v2-muted); font-size: 13px; }
 .gf-v2-result__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .gf-v2-result__actions .gf-v2-btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
-/* Bank transfer account details (H5): the same values the classic template prints. */
-.gf-v2-bank__details {
-	display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; margin: 0; padding: 12px 14px;
-	border: 1px solid var(--gf-v2-line); border-radius: var(--gf-v2-radius-card); background: var(--gf-v2-paper);
+/* Bank transfer details (H5): a plain list. Every value has its own copy button. */
+.gf-v2-bank { gap: 12px; }
+.gf-v2-bank__row {
+	display: grid; grid-template-columns: 9rem minmax(0, 1fr) auto; align-items: center; gap: 12px;
+	padding: 12px 14px; border-top: 1px solid var(--gf-v2-line);
 }
-.gf-v2-bank__details dt { margin: 0; color: var(--gf-v2-muted); font-size: 13px; }
-.gf-v2-bank__details dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.gf-v2-bank__row:first-child { border-top: 0; }
+.gf-v2-bank__label { font-size: .85rem; color: var(--gf-v2-muted); font-weight: 500; }
+.gf-v2-bank__value { font-size: .95rem; color: var(--gf-v2-ink); font-weight: 600; overflow-wrap: anywhere; }
+.gf-v2-bank__row.is-reference { background: color-mix(in srgb, var(--gf-v2-accent) 7%, var(--gf-v2-paper)); }
+.gf-v2-bank__row.is-reference .gf-v2-bank__value { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; font-size: 1rem; font-weight: 700; letter-spacing: 0.02em; }
+.gf-v2-bank__text {
+	display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px;
+	border-radius: var(--gf-v2-radius-card);
+	background: color-mix(in srgb, var(--gf-v2-accent) 10%, var(--gf-v2-paper));
+	font-size: .9rem; font-weight: 600; line-height: 1.45; color: var(--gf-v2-ink);
+}
+.gf-v2-bank__text-icon { flex: none; margin-top: 2px; color: var(--gf-v2-accent); }
+.gf-v2-bank__copy {
+	border: none; background: none; color: var(--gf-v2-ink); font: inherit; font-size: .85rem !important; font-weight: 600;
+	cursor: pointer; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px;
+}
+.gf-v2-bank__copy:hover { color: var(--gf-v2-accent); }
+.gf-v2-bank__copy:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--gf-v2-accent) 30%, transparent); }
+.gf-v2-bank__copy.is-copied { color: var(--gf-v2-success); }
+@media (max-width: 480px) {
+	.gf-v2-bank__row { grid-template-columns: minmax(0, 1fr) auto; }
+	.gf-v2-bank__label { grid-column: 1 / -1; }
+}
 .gf-v2-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; }
 /* Content is locked while a payment is in progress (H2). Fieldsets keep the grid placement. */
 .gf-v2-side, .gf-v2-top, .gf-v2-bottom, .gf-v2-donor { border: 0; margin: 0; padding: 0; min-width: 0; }
@@ -127,8 +153,8 @@
 
 /* Stripe card field: sits where the other inputs sit. */
 .giftflow-form-v2 .gf-v2-stripe-card {
-	min-height: 44px;
-	padding: 12px 14px;
+	min-height: 43px;
+	padding: 10px 12px;
 	border: 1px solid var(--gf-v2-line);
 	border-radius: var(--gf-v2-radius-control);
 	background: var(--gf-v2-paper);
@@ -159,16 +185,22 @@
 
 /* Donation type: segmented control (spec, Donation type). The radios stay in the DOM for keyboard and screen readers. */
 .gf-v2-segmented {
-	display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px;
+	display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-top: 8px;
 	border-radius: var(--gf-v2-radius-control); background: var(--gf-v2-surface);
 }
 .gf-v2-segment {
-	position: relative; display: flex; align-items: center; justify-content: center; text-align: center;
-	padding: 10px 12px; border-radius: var(--gf-v2-radius-control); cursor: pointer; font-weight: 600; line-height: 1.3;
+	position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; text-align: left;
+	gap: 2px; padding: 10px 12px; border-radius: var(--gf-v2-radius-control); cursor: pointer; line-height: 1.3;
 	color: var(--gf-v2-muted); transition: background-color 160ms ease, color 160ms ease;
 }
+.gf-v2-segment__head { display: flex; align-items: center; gap: 6px; }
+.gf-v2-segment__icon { flex: none; color: currentColor; }
+.gf-v2-segment__label { font-size: 14px; font-weight: 600; color: inherit; }
+.gf-v2-segment__hint { font-size: .85rem; font-weight: 400; color: var(--gf-v2-muted); }
+.gf-v2-segment.is-selected .gf-v2-segment__label { color: var(--gf-v2-ink); }
 .gf-v2-segment input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
 .gf-v2-segment.is-selected { background: var(--gf-v2-paper); color: var(--gf-v2-ink); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+.gf-v2-segment.is-selected .gf-v2-segment__hint { color: var(--gf-v2-muted); }
 .gf-v2-segment:focus-within { outline: 2px solid var(--gf-v2-accent); outline-offset: 2px; }
 /* Custom amount with a currency prefix (spec: "$ 25"). */
 .gf-v2-amount-input { position: relative; }
@@ -176,7 +208,7 @@
 .gf-v2-amount-input__prefix { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--gf-v2-muted); pointer-events: none; }
 /* Summary above the CTA and the encryption note below it (spec, Payment). */
 .gf-v2-summary { font-size: 17px; font-weight: 600; margin: 0; }
-.gf-v2-note { font-size: 12px; color: var(--gf-v2-muted); margin: 6px 0 0; }
+.gf-v2-note { font-size: .85rem; color: var(--gf-v2-muted); margin: 6px 0 0; }
 /* Payment method cards carry an icon. */
 .gf-v2-method__icon { flex: none; color: var(--gf-v2-muted); }
 .giftflow-form-v2 label:has(.gf-v2-method__icon) { display: flex; align-items: center; gap: 10px; }
@@ -227,3 +259,57 @@
 	.gf-v2-footer .gf-v2-btn { width: 100%; }
 	.gf-v2-heading { font-size: 22px; }
 }
+
+/* Custom radio and checkbox controls. The native input stays in the DOM, so focus, keyboard and
+ * screen readers keep working; only its look is replaced. Shared by the Free and Pro reward UI. */
+.gf-v2-radio input[type="radio"],
+.gf-v2-checkbox input[type="checkbox"] {
+	appearance: none; -webkit-appearance: none; flex: none; box-sizing: border-box;
+	display: inline-grid; place-content: center; width: 20px; height: 20px; margin: 0;
+	border: 1.5px solid var(--gf-v2-line-strong); background: var(--gf-v2-paper);
+	transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+.gf-v2-radio input[type="radio"] { border-radius: 50%; }
+.gf-v2-checkbox input[type="checkbox"] { border-radius: 5px; }
+.gf-v2-radio input[type="radio"]::before {
+	content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--gf-v2-accent);
+	transform: scale(0); transition: transform 160ms ease;
+}
+.gf-v2-radio input[type="radio"]:checked { border-color: var(--gf-v2-accent); }
+.gf-v2-radio input[type="radio"]:checked::before { transform: scale(1); }
+.gf-v2-checkbox input[type="checkbox"]::before {
+	content: ""; width: 5px; height: 10px; border: solid var(--gf-v2-paper); border-width: 0 2px 2px 0;
+	transform: translateY(-1px) rotate(45deg) scale(0); transition: transform 160ms ease;
+}
+.gf-v2-checkbox input[type="checkbox"]:checked { background: var(--gf-v2-accent); border-color: var(--gf-v2-accent); }
+.gf-v2-checkbox input[type="checkbox"]:checked::before { transform: translateY(-1px) rotate(45deg) scale(1); }
+.gf-v2-radio input:focus-visible,
+.gf-v2-checkbox input:focus-visible {
+	outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--gf-v2-accent) 30%, transparent);
+}
+.gf-v2-radio input:disabled,
+.gf-v2-checkbox input:disabled { cursor: not-allowed; opacity: 0.5; }
+.gf-v2-checkbox { font-size: 14px; line-height: 1.4; color: var(--gf-v2-ink); }
+
+/* Info icon with a tooltip. Shows on hover or keyboard focus. */
+.gf-v2-tip {
+	position: relative; display: inline-flex; align-items: center; flex: none; margin-left: auto;
+	color: var(--gf-v2-muted); cursor: help; border-radius: 50%; outline: none;
+}
+.gf-v2-tip:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--gf-v2-accent) 30%, transparent); }
+.gf-v2-tip__bubble {
+	position: absolute; bottom: calc(100% + 8px); right: -4px; z-index: 5; width: max-content; max-width: 220px;
+	padding: 8px 10px; border-radius: var(--gf-v2-radius-control); background: var(--gf-v2-ink); color: var(--gf-v2-paper);
+	font-size: .85rem; font-weight: 500; line-height: 1.4; text-align: left; pointer-events: none;
+	opacity: 0; visibility: hidden; transform: translateY(4px);
+	transition: opacity 160ms ease, transform 160ms ease, visibility 160ms ease;
+}
+.gf-v2-tip:hover .gf-v2-tip__bubble,
+.gf-v2-tip:focus .gf-v2-tip__bubble { opacity: 1; visibility: visible; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+	.gf-v2-radio input[type="radio"]::before, .gf-v2-checkbox input[type="checkbox"]::before,
+	.gf-v2-tip__bubble { transition: none; }
+}
+
+/* List items in the form: a little air between lines (bank details, tips, notices). */
+.giftflow-form-v2 li { padding: .3rem 0; }
