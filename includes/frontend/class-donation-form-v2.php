@@ -36,6 +36,8 @@ class Donation_Form_V2 extends Base {
 	const AJAX_SUBMIT      = 'giftflow_donation_form_v2';
 	const AJAX_CONFIRM     = 'giftflow_donation_form_v2_confirm';
 	const META_SUBMISSION_KEY = '_submission_key';
+	const META_APPROVAL_URL   = '_v2_paypal_approval_url';
+	const AJAX_PAYPAL_SUBSCRIBE = 'giftflow_donation_form_v2_paypal_subscribe';
 	const AJAX_PAYPAL_CREATE  = 'giftflow_donation_form_v2_paypal_create';
 	const AJAX_PAYPAL_CAPTURE = 'giftflow_donation_form_v2_paypal_capture';
 	const NONCE_GET_FORM   = 'giftflow_common_nonce';
@@ -71,6 +73,8 @@ class Donation_Form_V2 extends Base {
 		add_action( 'wp_ajax_' . self::AJAX_PAYPAL_CREATE, array( $this, 'ajax_paypal_create' ) );
 		add_action( 'wp_ajax_nopriv_' . self::AJAX_PAYPAL_CREATE, array( $this, 'ajax_paypal_create' ) );
 
+		add_action( 'wp_ajax_' . self::AJAX_PAYPAL_SUBSCRIBE, array( $this, 'ajax_paypal_subscribe' ) );
+		add_action( 'wp_ajax_nopriv_' . self::AJAX_PAYPAL_SUBSCRIBE, array( $this, 'ajax_paypal_subscribe' ) );
 		add_action( 'wp_ajax_' . self::AJAX_PAYPAL_CAPTURE, array( $this, 'ajax_paypal_capture' ) );
 		add_action( 'wp_ajax_nopriv_' . self::AJAX_PAYPAL_CAPTURE, array( $this, 'ajax_paypal_capture' ) );
 
@@ -407,6 +411,116 @@ class Donation_Form_V2 extends Base {
 		}
 
 		wp_send_json_success( array( 'orderID' => (string) $order_id ) );
+	}
+
+	/**
+	 * AJAX: start a PayPal subscription for a monthly donation. Returns the PayPal approval URL.
+	 * The donor is sent to PayPal; the v1 return handler confirms the subscription when PayPal sends them back.
+	 */
+	public function ajax_paypal_subscribe() {
+		self::paypal_check_nonce();
+
+		$raw = file_get_contents( 'php://input', false, null, 0, 65537 ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$in  = false === $raw || strlen( $raw ) > 65536 ? null : json_decode( (string) $raw, true );
+		if ( ! is_array( $in ) ) {
+			wp_send_json_error(
+				array(
+					'code'    => 'invalid_body',
+					'message' => __( 'Invalid donation data.', 'giftflow' ),
+				),
+				400
+			);
+		}
+
+		// A retry of an attempt that already created a subscription gets the same approval link back.
+		$submission_key = self::submission_key( $in );
+		if ( '' !== $submission_key ) {
+			$existing = self::submission_donation_id( $submission_key );
+			$url      = $existing ? (string) get_post_meta( $existing, self::META_APPROVAL_URL, true ) : '';
+			if ( '' !== $url && 'pending' === get_post_meta( $existing, '_status', true ) ) {
+				wp_send_json_success(
+					array(
+						'approvalUrl' => $url,
+						'donation_id' => $existing,
+					)
+				);
+			}
+		}
+
+		$fields                   = self::submission_fields( $in );
+		$fields['payment_method'] = 'paypal';
+		$fields['donation_type']  = 'recurring';
+		$campaign_id              = (int) ( $fields['campaign_id'] ?? 0 );
+		$context                  = self::resolve_validation_context( $campaign_id );
+		$result                   = Donation_Form_V2_Validator::validate( $fields, $context );
+
+		if ( ! $result['valid'] ) {
+			wp_send_json_error(
+				array(
+					'code'    => 'validation_failed',
+					'message' => __( 'Please check the highlighted fields.', 'giftflow' ),
+					'errors'  => $result['errors'],
+				),
+				422
+			);
+		}
+
+		if ( function_exists( 'giftflow_donation_form_validate_recaptcha' ) ) {
+			giftflow_donation_form_validate_recaptcha( $fields ); // Exits with a JSON error on failure.
+		}
+
+		$fields = self::server_owned_fields( $fields, $campaign_id );
+
+		// Same extension points as submit, in the same order.
+		$fields = apply_filters( 'giftflow_donation_form_v2_fields', $fields, self::build_checkout_context( $fields ) );
+		unset( $fields['_checkout_extension'] );
+		$recheck = Donation_Form_V2_Validator::validate( $fields, self::resolve_validation_context( absint( $fields['campaign_id'] ?? 0 ) ) );
+		if ( ! $recheck['valid'] ) {
+			wp_send_json_error(
+				array(
+					'code'    => 'validation_failed',
+					'message' => __( 'Please check the highlighted fields.', 'giftflow' ),
+					'errors'  => $recheck['errors'],
+				),
+				422
+			);
+		}
+		do_action( 'giftflow_donation_form_v2_before_process_donation', $fields );
+
+		$gateway = Gateway_Base::get_gateway( 'paypal' );
+		if ( ! $gateway || ! method_exists( $gateway, 'create_subscription_for_v2' ) ) {
+			wp_send_json_error(
+				array(
+					'code'    => 'gateway_disabled',
+					'message' => __( 'This payment method is not available.', 'giftflow' ),
+				),
+				422
+			);
+		}
+
+		$created = $gateway->create_subscription_for_v2( $fields );
+		if ( is_wp_error( $created ) ) {
+			wp_send_json_error(
+				array(
+					'code'    => $created->get_error_code(),
+					'message' => $created->get_error_message(),
+				),
+				402
+			);
+		}
+
+		$donation_id = (int) $created['donation_id'];
+		if ( '' !== $submission_key ) {
+			update_post_meta( $donation_id, self::META_SUBMISSION_KEY, $submission_key );
+		}
+		update_post_meta( $donation_id, self::META_APPROVAL_URL, $created['approval_url'] );
+
+		wp_send_json_success(
+			array(
+				'approvalUrl' => $created['approval_url'],
+				'donation_id' => $donation_id,
+			)
+		);
 	}
 
 	/**
@@ -818,6 +932,7 @@ class Donation_Form_V2 extends Base {
 				'confirm'    => add_query_arg( 'action', self::AJAX_CONFIRM, admin_url( 'admin-ajax.php' ) ),
 				'paypalCreate'  => add_query_arg( 'action', self::AJAX_PAYPAL_CREATE, admin_url( 'admin-ajax.php' ) ),
 				'paypalCapture' => add_query_arg( 'action', self::AJAX_PAYPAL_CAPTURE, admin_url( 'admin-ajax.php' ) ),
+				'paypalSubscribe' => add_query_arg( 'action', self::AJAX_PAYPAL_SUBSCRIBE, admin_url( 'admin-ajax.php' ) ),
 				'form'       => add_query_arg( 'action', self::AJAX_GET_FORM, admin_url( 'admin-ajax.php' ) ),
 			),
 			// Where "Contact Support" (error panel) points. Empty hides the button. Filterable so sites choose their own contact page.
@@ -1095,6 +1210,28 @@ class Donation_Form_V2 extends Base {
 	 * @return int Donation ID, or 0.
 	 */
 	private static function donation_for_submission_key( $key ) {
+		$id = self::submission_donation_id( $key );
+		if ( ! $id ) {
+			return 0;
+		}
+
+		$status = (string) get_post_meta( $id, '_status', true );
+		$method = (string) get_post_meta( $id, '_payment_method', true );
+
+		if ( 'completed' === $status || ( 'pending' === $status && 'direct_bank_transfer' === $method ) ) {
+			return $id;
+		}
+
+		return 0;
+	}
+
+	/**
+	 * The donation stored with a submission key, or 0.
+	 *
+	 * @param string $key Submission key.
+	 * @return int
+	 */
+	private static function submission_donation_id( $key ) {
 		$ids = get_posts(
 			array(
 				'post_type'        => 'donation',
@@ -1110,19 +1247,7 @@ class Donation_Form_V2 extends Base {
 			)
 		);
 
-		if ( empty( $ids ) ) {
-			return 0;
-		}
-
-		$id     = (int) $ids[0];
-		$status = (string) get_post_meta( $id, '_status', true );
-		$method = (string) get_post_meta( $id, '_payment_method', true );
-
-		if ( 'completed' === $status || ( 'pending' === $status && 'direct_bank_transfer' === $method ) ) {
-			return $id;
-		}
-
-		return 0;
+		return empty( $ids ) ? 0 : (int) $ids[0];
 	}
 
 	/**
@@ -1349,10 +1474,6 @@ class Donation_Form_V2 extends Base {
 		$ids = array();
 
 		foreach ( self::enabled_gateway_map() as $id => $gateway ) {
-			// PayPal subscriptions are not built for v2 yet. They stay on v1.
-			if ( 'paypal' === $id ) {
-				continue;
-			}
 			if ( in_array( 'recurring', (array) $gateway->get_supports(), true ) && '1' === (string) $gateway->get_setting( $id . '_recurring_enabled', '' ) ) {
 				$ids[] = (string) $id;
 			}

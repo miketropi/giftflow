@@ -1,6 +1,10 @@
 # Donation Form v2: PayPal recurring
 
-Status: planned. Decision (owner): build a v2 subscription flow, not keep PayPal on v1.
+Status: phase 1 built (Free). Decision (owner): build a v2 subscription flow, not keep PayPal on v1.
+
+Phase 1 done: `PayPal_Gateway::create_subscription_for_v2()`, `ajax_paypal_subscribe` (validator, reCAPTCHA, server-owned fields, submission key replay), JS redirect for monthly PayPal, `recurring` support on PayPal.
+Verified on beplus-adons-dev (sandbox): recurring PayPal shows "Continue to PayPal" and lands on the sandbox subscription page; retry with the same key returns the same donation and approval link; the v1 return URL accepts the v2 donation and redirects to the thank-you page.
+Not verified: approval by a buyer (the owner completes it in sandbox), webhook activation of the first payment, and the thank-you page showing the v2 success state (the donor lands on the v1 thank-you page for now).
 
 ## What already exists (v1, reuse)
 

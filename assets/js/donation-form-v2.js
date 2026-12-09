@@ -806,7 +806,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 	fieldsRef.current = fields;
 
 	useEffect( () => {
-		if ( state.method !== 'paypal' ) {
+		if ( state.method !== 'paypal' || state.type === 'recurring' ) {
 			return undefined;
 		}
 		let cancelled = false;
@@ -960,7 +960,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 				buttons.close();
 			}
 		};
-	}, [ state.method, config ] );
+	}, [ state.method, state.type, config ] );
 
 	// Focus the first visible field once React has committed it. Opening a modal
 	// focuses inside the dialog, not on the page behind it.
@@ -1108,20 +1108,29 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 				body.return_url = window.location.href;
 			}
 
+			// PayPal monthly donations start a subscription and redirect the donor to PayPal.
+			const isPaypalSubscription =
+				state.method === 'paypal' && state.type === 'recurring';
+
 			// One key per attempt. A network failure keeps it, so a retry cannot create a second donation.
 			if ( ! attemptKeyRef.current ) {
 				attemptKeyRef.current = newSubmissionKey();
 			}
 			body.submission_key = attemptKeyRef.current;
-			const response = await fetch( config.endpoints.submit, {
-				method: 'POST',
-				credentials: 'same-origin',
-				headers: {
-					'Content-Type': 'application/json',
-					'X-Giftflow-Nonce': config.nonces.submit,
-				},
-				body: JSON.stringify( body ),
-			} );
+			const response = await fetch(
+				isPaypalSubscription
+					? config.endpoints.paypalSubscribe
+					: config.endpoints.submit,
+				{
+					method: 'POST',
+					credentials: 'same-origin',
+					headers: {
+						'Content-Type': 'application/json',
+						'X-Giftflow-Nonce': config.nonces.submit,
+					},
+					body: JSON.stringify( body ),
+				}
+			);
 			// Any response ends this attempt. The next click starts a new one.
 			attemptKeyRef.current = null;
 			const json = await response.json();
@@ -1145,6 +1154,11 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 					code: data.code || 'error',
 					message: data.message || '',
 				} );
+				return;
+			}
+
+			if ( isPaypalSubscription ) {
+				window.location.assign( json.data.approvalUrl );
 				return;
 			}
 
@@ -1383,6 +1397,8 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 	let ctaLabel = 'Complete Donation';
 	if ( state.method === 'direct_bank_transfer' ) {
 		ctaLabel = 'Confirm donation';
+	} else if ( state.type === 'recurring' && state.method === 'paypal' ) {
+		ctaLabel = 'Continue to PayPal';
 	} else if ( state.type === 'recurring' ) {
 		ctaLabel = 'Start monthly donation';
 	}
@@ -1525,7 +1541,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 			: null;
 
 	const paypalField =
-		state.method === 'paypal'
+		state.method === 'paypal' && state.type !== 'recurring'
 			? h(
 					'div',
 					{ className: 'gf-v2-field' },
@@ -1985,7 +2001,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 								'Your payment information is encrypted and never stored on our servers.'
 							)
 					),
-					state.method === 'paypal'
+					state.method === 'paypal' && state.type !== 'recurring'
 						? null
 						: h(
 								'button',

@@ -71,6 +71,7 @@ class PayPal_Gateway extends Gateway_Base {
 			array(
 				'webhooks',
 				'refunds',
+				'recurring',
 			),
 			$this
 		);
@@ -697,6 +698,84 @@ class PayPal_Gateway extends Gateway_Base {
 				)
 			);
 		}
+	}
+
+	/**
+	 * Start a PayPal subscription for a v2 monthly donation. Returns the donation ID and the PayPal approval URL.
+	 *
+	 * Reuses the v1 plan and subscription steps. The donation is created first, because the environment binding and the
+	 * v1 return handler need its ID. When PayPal refuses after that, the donation is marked failed so no pending record stays.
+	 *
+	 * @param array $fields Validated v2 fields. Interval comes from the campaign.
+	 * @return array{donation_id: int, approval_url: string}|\WP_Error
+	 */
+	public function create_subscription_for_v2( array $fields ) {
+		$interval = (string) ( $fields['recurring_interval'] ?? '' );
+		if ( ! $this->is_recurring_donation(
+			array(
+				'donation_type'      => 'recurring',
+				'recurring_interval' => $interval,
+			)
+		) ) {
+			return new \WP_Error( 'gateway_no_recurring', __( 'PayPal recurring donations are not enabled.', 'giftflow' ) );
+		}
+
+		$campaign_id  = (int) ( $fields['campaign_id'] ?? 0 );
+		$num_of_times = $campaign_id ? absint( get_post_meta( $campaign_id, '_recurring_number_of_times', true ) ) : 0;
+		$amount       = (float) $fields['donation_amount'];
+		$currency     = strtoupper( $this->get_currency() );
+
+		$plan_id = $this->get_or_create_paypal_plan( $amount, $currency, $interval, $num_of_times );
+		if ( is_wp_error( $plan_id ) ) {
+			return $plan_id;
+		}
+
+		$donation_data = array(
+			'donation_amount'    => $amount,
+			'donor_name'         => (string) $fields['donor_name'],
+			'donor_email'        => (string) $fields['donor_email'],
+			'campaign_id'        => (string) $campaign_id,
+			'payment_method'     => 'paypal',
+			'donation_type'      => 'recurring',
+			'recurring_interval' => $interval,
+			'donor_message'      => (string) ( $fields['donor_message'] ?? '' ),
+			'anonymous_donation' => ! empty( $fields['anonymous_donation'] ) ? 'yes' : 'no',
+		);
+		$donation_id = $this->create_donation_record( $donation_data );
+		if ( is_wp_error( $donation_id ) ) {
+			return $donation_id;
+		}
+		$donation_id = (int) $donation_id;
+
+		$environment = $this->get_active_environment();
+		$client      = $this->client_for_environment( $environment );
+		if ( ! $client ) {
+			update_post_meta( $donation_id, '_status', 'failed' );
+			return new \WP_Error( 'paypal_not_configured', __( 'PayPal is not properly configured.', 'giftflow' ) );
+		}
+		$this->binding()->persist( $donation_id, $environment, $client->app_identity() );
+
+		$result = $this->create_paypal_subscription( $plan_id, $donation_data, $donation_id );
+		if ( is_wp_error( $result ) ) {
+			update_post_meta( $donation_id, '_status', 'failed' );
+			return $result;
+		}
+
+		update_post_meta( $donation_id, '_paypal_subscription_id', $result['subscription_id'] );
+		update_post_meta( $donation_id, '_paypal_plan_id', $plan_id );
+		update_post_meta( $donation_id, '_donation_type', 'recurring' );
+		update_post_meta( $donation_id, '_recurring_interval', $interval );
+		update_post_meta( $donation_id, '_recurring_status', 'pending' );
+		update_post_meta( $donation_id, '_is_subscription_parent', '1' );
+		update_post_meta( $donation_id, '_recurring_number_of_times', $num_of_times );
+		update_post_meta( $donation_id, '_transaction_raw_data', wp_json_encode( $result['raw_response'] ) );
+
+		do_action( 'giftflow_paypal_subscription_created', $donation_id, $result['subscription_id'], $result['raw_response'] );
+
+		return array(
+			'donation_id'  => $donation_id,
+			'approval_url' => (string) $result['approval_url'],
+		);
 	}
 
 	/**
