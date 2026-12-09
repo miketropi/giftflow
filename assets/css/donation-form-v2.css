@@ -142,15 +142,22 @@
 .gf-v2-modal {
 	position: relative; background: var(--gf-v2-paper); border-radius: var(--gf-v2-radius-modal);
 	/* Two columns on desktop (spec A), so the modal is wider than the inline form. */
-	width: min(1000px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 24px; box-sizing: border-box;
+	width: min(1010px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 24px; box-sizing: border-box;
 }
 .gf-v2-close {
-	position: absolute; top: 12px; right: 12px; width: 36px; height: 36px; border: 0; border-radius: 50%;
-	background: transparent; font-size: 22px; cursor: pointer; color: var(--gf-v2-ink);
+	position: absolute; top: 12px; right: 12px; z-index: 3; width: 40px; height: 40px; box-sizing: border-box; padding: 0;
+	display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--gf-v2-line); border-radius: 50%;
+	background: var(--gf-v2-paper); color: var(--gf-v2-ink); font-size: 26px; line-height: 1; cursor: pointer;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); transition: background-color 160ms ease, border-color 160ms ease;
 }
+.gf-v2-close:hover { background: var(--gf-v2-surface); border-color: var(--gf-v2-line-strong); }
+.gf-v2-close:active { background: var(--gf-v2-line); }
 @media (max-width: 767px) {
 	.gf-v2-overlay { align-items: flex-end; padding: 0; }
 	.gf-v2-modal { width: 100%; max-height: 92vh; border-radius: 20px 20px 0 0; padding: 20px; }
+	/* Touch target 44px, and the title keeps clear of the close button over the sticky header. */
+	.gf-v2-close { top: 8px; right: 8px; width: 44px; height: 44px; }
+	.gf-v2-modal .gf-v2-campaign__title { padding-right: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .gf-v2-btn, .gf-v2-chip { transition: none; } }
 
@@ -181,7 +188,7 @@
 .gf-v2-progress > span { display: block; height: 100%; background: var(--gf-v2-accent); border-radius: var(--gf-v2-radius-pill); }
 @media (min-width: 768px) {
 	.gf-v2-layout { display: grid; grid-template-columns: 307px minmax(0, 1fr); column-gap: 0; row-gap: 16px; align-items: start; }
-	.gf-v2-side { display: grid; grid-column: 1; grid-row: 1 / span 2; gap: 20px; position: sticky; top: 24px; align-content: start; align-self: start; }
+	.gf-v2-side { display: grid; grid-column: 1; grid-row: 1 / span 2; gap: 20px; position: sticky; top: 0; align-content: start; align-self: start; }
 	.gf-v2-top { grid-column: 2; grid-row: 1; }
 	.gf-v2-bottom { grid-column: 2; grid-row: 2; }
 }
@@ -255,8 +262,10 @@
 @media (max-width: 767px) {
 	.giftflow-form-v2 input,
 	.giftflow-form-v2 textarea { font-size: 16px; }
-	.gf-v2-methods-field { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+	/* One full-width row per method: the names do not wrap or get cut, and each row is a 52px touch target. */
+	.gf-v2-methods-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 	.gf-v2-methods-field > legend, .gf-v2-methods-field > p { grid-column: 1 / -1; }
+	.gf-v2-methods-field > .gf-v2-radio { min-height: 52px; padding: 12px 14px; font-size: 15px; }
 	.gf-v2-card-row { display: grid; gap: 16px; }
 	.gf-v2-footer { display: grid; gap: 12px; }
 	.gf-v2-footer .gf-v2-btn { width: 100%; }
