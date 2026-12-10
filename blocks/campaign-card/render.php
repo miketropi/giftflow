@@ -107,6 +107,12 @@ if ( $gf_show_presets ) {
 	}
 }
 
+// Donation Form v2 popup: the buttons dispatch giftflow:open-donate-v2. The v1 handler stays when v2 is not registered.
+$gf_use_v2 = class_exists( '\\GiftFlow\\Frontend\\Donation_Form_V2' ) && shortcode_exists( 'giftflow_donation_form_2' );
+if ( $gf_use_v2 && ! $gf_is_disabled && ( $gf_show_button || ( $gf_show_presets && ! empty( $gf_preset_amounts ) ) ) ) {
+	\GiftFlow\Frontend\Donation_Form_V2::enqueue_modal_assets();
+}
+
 // --- Ring progress math ---
 $gf_ring_pct      = 0;
 $gf_ring_offset   = 100;
@@ -307,7 +313,7 @@ if ( '' === $gf_days ) {
 								data-campaign-title="<?php echo esc_attr( $gf_title ); ?>"
 								data-preset-amount="<?php echo esc_attr( $gf_preset['amount'] ); ?>"
 								<?php if ( ! $gf_is_disabled ) : ?>
-									onclick="giftflow.donationButton_Handle(this)"
+									onclick="<?php echo esc_attr( $gf_use_v2 ? 'window.dispatchEvent(new CustomEvent(\'giftflow:open-donate-v2\',{detail:{campaignId:' . (int) $gf_campaign_id . ',amount:' . (float) $gf_preset['amount'] . '}}));return false;' : 'giftflow.donationButton_Handle(this)' ); ?>"
 								<?php endif; ?>
 							>
 								<?php echo wp_kses_post( giftflow_render_currency_formatted_amount( $gf_preset['amount'] ) ); ?>
@@ -332,7 +338,7 @@ if ( '' === $gf_days ) {
 						data-campaign-title="<?php echo esc_attr( $gf_title ); ?>"
 						<?php echo $gf_is_disabled ? 'disabled' : ''; ?>
 						<?php if ( ! $gf_is_disabled ) : ?>
-							onclick="giftflow.donationButton_Handle(this)"
+							onclick="<?php echo esc_attr( $gf_use_v2 ? 'window.dispatchEvent(new CustomEvent(\'giftflow:open-donate-v2\',{detail:{campaignId:' . (int) $gf_campaign_id . '}}));return false;' : 'giftflow.donationButton_Handle(this)' ); ?>"
 						<?php endif; ?>
 					>
 						<span class="giftflow-campaign-card__button-label"><?php echo esc_html( $gf_button_text ); ?></span>

@@ -97,7 +97,17 @@ class Donation_Form_V2 extends Base {
 			return;
 		}
 
-		$this->register_assets();
+		self::enqueue_modal_assets();
+	}
+
+	/**
+	 * Loads the popup scripts and styles, the payment and spam-check scripts, and the trigger's runtime settings.
+	 * Blocks that open the popup from their own buttons call this when they render.
+	 *
+	 * @return void
+	 */
+	public static function enqueue_modal_assets() {
+		self::register_assets();
 		wp_enqueue_script( self::SCRIPT_HANDLE );
 		wp_enqueue_style( self::STYLE_HANDLE );
 		wp_localize_script(
@@ -116,7 +126,7 @@ class Donation_Form_V2 extends Base {
 	/**
 	 * Register (not enqueue) the v2 assets. The shortcode enqueues them when it renders.
 	 */
-	public function register_assets() {
+	public static function register_assets() {
 		wp_register_script(
 			self::SCRIPT_HANDLE,
 			GIFTFLOW_PLUGIN_URL . 'assets/js/donation-form-v2.bundle.js',
