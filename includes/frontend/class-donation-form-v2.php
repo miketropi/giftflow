@@ -129,6 +129,8 @@ class Donation_Form_V2 extends Base {
 				'button_style'   => 'solid',
 				'button_size'    => 'md',
 				'button_full_width' => '0',
+				'button_icon'       => 'none',
+				'button_icon_position' => 'before',
 			),
 			(array) $atts,
 			self::SHORTCODE
@@ -157,6 +159,8 @@ class Donation_Form_V2 extends Base {
 			'button_style'     => self::sanitize_button_style( (string) $atts['button_style'] ),
 			'button_size'      => self::sanitize_button_size( (string) $atts['button_size'] ),
 			'button_full_width' => in_array( (string) $atts['button_full_width'], array( '1', 'true', 'yes' ), true ),
+			'button_icon'      => self::sanitize_button_icon( (string) $atts['button_icon'] ),
+			'button_icon_position' => self::sanitize_icon_position( (string) $atts['button_icon_position'] ),
 		);
 
 		// Register here too: the shortcode can render before or after wp_enqueue_scripts.
@@ -208,6 +212,16 @@ class Donation_Form_V2 extends Base {
 			$classes[] = (string) $args['class'];
 		}
 
+		$icon = self::sanitize_button_icon( (string) ( $args['button_icon'] ?? '' ) );
+		$pos  = self::sanitize_icon_position( (string) ( $args['button_icon_position'] ?? '' ) );
+
+		$content = esc_html( $text );
+		if ( 'none' !== $icon ) {
+			$classes[] = 'gf-v2-trigger--icon-' . $pos;
+			$glyph     = self::button_icon_svg( $icon );
+			$content   = 'before' === $pos ? $glyph . '<span>' . $content . '</span>' : '<span>' . $content . '</span>' . $glyph;
+		}
+
 		$accent = (string) ( $args['accent'] ?? '' );
 
 		return sprintf(
@@ -220,7 +234,7 @@ class Donation_Form_V2 extends Base {
 			esc_attr( $accent ),
 			'' !== $accent ? ' style="' . esc_attr( '--gf-v2-accent:' . $accent ) . '"' : '',
 			$disabled ? ' disabled aria-disabled="true"' : '',
-			esc_html( $text )
+			$content // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Text is escaped above; the glyph is a fixed SVG.
 		);
 	}
 
@@ -1106,6 +1120,47 @@ class Donation_Form_V2 extends Base {
 	 */
 	public static function sanitize_button_size( $value ) {
 		return in_array( $value, array( 'sm', 'md', 'lg' ), true ) ? $value : 'md';
+	}
+
+	/**
+	 * Button icon: none, or one of the fixed icons below.
+	 *
+	 * @param string $value Raw value.
+	 * @return string
+	 */
+	public static function sanitize_button_icon( $value ) {
+		return in_array( $value, array( 'none', 'heart', 'gift', 'arrow', 'lock' ), true ) ? $value : 'none';
+	}
+
+	/**
+	 * Icon position relative to the label: before or after.
+	 *
+	 * @param string $value Raw value.
+	 * @return string
+	 */
+	public static function sanitize_icon_position( $value ) {
+		return 'after' === $value ? 'after' : 'before';
+	}
+
+	/**
+	 * Fixed 24px line icon for the Donate button. Uses currentColor, so it follows the button text colour.
+	 *
+	 * @param string $name One of the icons accepted by sanitize_button_icon().
+	 * @return string SVG markup, or '' for none.
+	 */
+	public static function button_icon_svg( $name ) {
+		$paths = array(
+			'heart' => '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+			'gift'  => '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12M12 8c-1.5-3-5.5-3.5-5.5-1S9 8 12 8zm0 0c1.5-3 5.5-3.5 5.5-1S15 8 12 8z"/>',
+			'arrow' => '<path d="M5 12h14M13 6l6 6-6 6"/>',
+			'lock'  => '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+		);
+
+		if ( ! isset( $paths[ $name ] ) ) {
+			return '';
+		}
+
+		return '<svg class="gf-v2-trigger__icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . $paths[ $name ] . '</svg>';
 	}
 
 	/**

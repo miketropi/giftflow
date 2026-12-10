@@ -353,11 +353,9 @@
 }
 .giftflow-v2-trigger.gf-v2-trigger--solid {
 	background: var(--gf-v2-trigger-accent); color: var(--gf-v2-trigger-on-accent);
-	box-shadow: 0 1px 2px rgba(20, 12, 6, 0.10), 0 6px 16px -6px var(--gf-v2-trigger-accent);
 }
 .giftflow-v2-trigger.gf-v2-trigger--solid:hover:not(:disabled) {
 	background: color-mix(in srgb, var(--gf-v2-trigger-accent) 88%, #000000);
-	box-shadow: 0 2px 4px rgba(20, 12, 6, 0.12), 0 10px 22px -8px var(--gf-v2-trigger-accent);
 }
 .giftflow-v2-trigger.gf-v2-trigger--outline {
 	background: transparent; color: var(--gf-v2-trigger-accent); border-color: var(--gf-v2-trigger-accent);
@@ -372,7 +370,11 @@
 .giftflow-v2-trigger.gf-v2-trigger:focus-visible {
 	outline: 2px solid var(--gf-v2-trigger-accent); outline-offset: 3px;
 }
-.giftflow-v2-trigger.gf-v2-trigger:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+.giftflow-v2-trigger.gf-v2-trigger:disabled { opacity: 0.5; cursor: not-allowed; }
+/* Icon: sits before or after the label, sized to the button. */
+.giftflow-v2-trigger.gf-v2-trigger .gf-v2-trigger__icon { flex: none; display: block; width: 18px; height: 18px; }
+.giftflow-v2-trigger.gf-v2-trigger--sm .gf-v2-trigger__icon { width: 16px; height: 16px; }
+.giftflow-v2-trigger.gf-v2-trigger--lg .gf-v2-trigger__icon { width: 22px; height: 22px; }
 @media (prefers-reduced-motion: reduce) {
 	.giftflow-v2-trigger.gf-v2-trigger { transition: none; }
 	.giftflow-v2-trigger.gf-v2-trigger:active:not(:disabled) { transform: none; }
@@ -384,7 +386,17 @@
 	padding: 20px; border: 1px dashed var(--gf-v2-line-strong); border-radius: var(--gf-v2-radius-card);
 	font-size: 14px; color: var(--gf-v2-muted);
 }
-.gf-v2-preview--button { display: flex; }
+.gf-v2-preview--button { text-align: inherit; }
+/* Block alignment. WordPress adds the align class to the block wrapper; these rules place the content in it.
+   Floats from the core alignleft/alignright classes are cancelled, so the form keeps its own width. */
+/* Extra selector weight: block themes add their own float rule for .alignleft/.alignright children of .wp-site-blocks. */
+.wp-site-blocks > .wp-block-giftflow-donation-form-v2.alignleft, .wp-site-blocks > .wp-block-giftflow-donation-form-v2.alignright, .wp-block-giftflow-donation-form-v2.alignleft.alignleft, .wp-block-giftflow-donation-form-v2.alignright.alignright { float: none; margin-left: 0; margin-right: 0; }
+.wp-block-giftflow-donation-form-v2.alignleft { text-align: left; }
+.wp-block-giftflow-donation-form-v2.aligncenter { text-align: center; }
+.wp-block-giftflow-donation-form-v2.alignright { text-align: right; }
+.wp-block-giftflow-donation-form-v2 > .giftflow-form, .wp-block-giftflow-donation-form-v2 > .gf-v2-preview { text-align: left; }
+.wp-block-giftflow-donation-form-v2.aligncenter > .giftflow-form, .wp-block-giftflow-donation-form-v2.aligncenter > .gf-v2-preview { margin-left: auto; margin-right: auto; }
+.wp-block-giftflow-donation-form-v2.alignright > .giftflow-form, .wp-block-giftflow-donation-form-v2.alignright > .gf-v2-preview { margin-left: auto; margin-right: 0; }
 .gf-v2-preview--skeleton { display: grid; gap: 14px; max-width: 520px; padding: 20px; box-sizing: border-box; border: 1px solid var(--gf-v2-line); border-radius: var(--gf-v2-radius-card); background: var(--gf-v2-paper); }
 .gf-v2-skel {
 	display: block; height: 14px; border-radius: var(--gf-v2-radius-control, 8px);

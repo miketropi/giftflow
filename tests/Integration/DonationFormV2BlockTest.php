@@ -186,4 +186,58 @@ final class DonationFormV2BlockTest extends \WP_UnitTestCase {
 		$this->assertStringContainsString( 'Give now', $modal );
 		$this->assertStringNotContainsString( 'gf-v2-skel', $modal );
 	}
+
+	/**
+	 * Alignment reaches the block wrapper, so left, centre, right, wide and full all apply.
+	 *
+	 * @return void
+	 */
+	public function test_alignment_is_applied_to_the_block_wrapper(): void {
+		$campaign_id = $this->campaign();
+
+		foreach ( array( 'left', 'center', 'right', 'wide', 'full' ) as $align ) {
+			$html = do_blocks(
+				'<!-- wp:giftflow/donation-form-v2 {"campaignId":' . $campaign_id . ',"display":"modal","align":"' . $align . '"} /-->'
+			);
+
+			$this->assertStringContainsString( 'align' . $align, $html, 'align ' . $align );
+			$this->assertStringContainsString( 'wp-block-giftflow-donation-form-v2', $html );
+		}
+	}
+
+	/**
+	 * Icons: fixed set only, placed before or after the label.
+	 *
+	 * @return void
+	 */
+	public function test_icons_are_limited_and_placed_before_or_after_the_label(): void {
+		$this->assertSame( 'lock', Donation_Form_V2::sanitize_button_icon( 'lock' ) );
+		$this->assertSame( 'none', Donation_Form_V2::sanitize_button_icon( '<svg onload=x>' ) );
+		$this->assertSame( 'after', Donation_Form_V2::sanitize_icon_position( 'after' ) );
+		$this->assertSame( 'before', Donation_Form_V2::sanitize_icon_position( 'middle' ) );
+
+		$campaign_id = $this->campaign();
+
+		$before = giftflow_donation_form_v2_block_render(
+			array(
+				'campaignId' => $campaign_id,
+				'display'    => 'modal',
+				'buttonText' => 'Give',
+				'buttonIcon' => 'heart',
+			)
+		);
+		$after  = giftflow_donation_form_v2_block_render(
+			array(
+				'campaignId'         => $campaign_id,
+				'display'            => 'modal',
+				'buttonText'         => 'Give',
+				'buttonIcon'         => 'heart',
+				'buttonIconPosition' => 'after',
+			)
+		);
+
+		$this->assertMatchesRegularExpression( '/>\s*<svg class="gf-v2-trigger__icon".*?<\/svg><span>Give<\/span>/s', $before );
+		$this->assertMatchesRegularExpression( '/<span>Give<\/span><svg class="gf-v2-trigger__icon"/', $after );
+		$this->assertStringContainsString( 'gf-v2-trigger--icon-after', $after );
+	}
 }

@@ -62,7 +62,7 @@ function giftflow_donation_form_v2_block_register() {
 			'render_callback' => 'giftflow_donation_form_v2_block_render',
 			'supports'        => array(
 				'html'  => false,
-				'align' => array( 'wide', 'full' ),
+				'align' => array( 'left', 'center', 'right', 'wide', 'full' ),
 			),
 			'attributes'      => array(
 				'campaignId'      => array(
@@ -92,6 +92,14 @@ function giftflow_donation_form_v2_block_register() {
 				'accent'          => array(
 					'type'    => 'string',
 					'default' => '',
+				),
+				'buttonIcon'      => array(
+					'type'    => 'string',
+					'default' => 'none',
+				),
+				'buttonIconPosition' => array(
+					'type'    => 'string',
+					'default' => 'before',
 				),
 				'defaultAmount'   => array(
 					'type'    => 'number',
@@ -155,27 +163,47 @@ function giftflow_donation_form_v2_block_render( $attributes ) {
 		'button_style'      => \GiftFlow\Frontend\Donation_Form_V2::sanitize_button_style( isset( $attributes['buttonStyle'] ) ? (string) $attributes['buttonStyle'] : '' ),
 		'button_size'       => \GiftFlow\Frontend\Donation_Form_V2::sanitize_button_size( isset( $attributes['buttonSize'] ) ? (string) $attributes['buttonSize'] : '' ),
 		'button_full_width' => ! empty( $attributes['buttonFullWidth'] ),
+		'button_icon'       => \GiftFlow\Frontend\Donation_Form_V2::sanitize_button_icon( isset( $attributes['buttonIcon'] ) ? (string) $attributes['buttonIcon'] : '' ),
+		'button_icon_position' => \GiftFlow\Frontend\Donation_Form_V2::sanitize_icon_position( isset( $attributes['buttonIconPosition'] ) ? (string) $attributes['buttonIconPosition'] : '' ),
 	);
 
 	if ( giftflow_donation_form_v2_block_is_editor_context() ) {
-		return \GiftFlow\Frontend\Donation_Form_V2::editor_preview( $campaign_id, $args );
+		return giftflow_donation_form_v2_block_wrap( \GiftFlow\Frontend\Donation_Form_V2::editor_preview( $campaign_id, $args ) );
 	}
 
 	if ( ! $campaign_id ) {
 		return '';
 	}
 
-	return do_shortcode(
-		sprintf(
-			'[giftflow_donation_form_2 campaign_id="%1$d" display="%2$s" button_text="%3$s" default_amount="%4$s" accent="%5$s" button_style="%6$s" button_size="%7$s" button_full_width="%8$s"]',
-			$campaign_id,
-			esc_attr( $args['display'] ),
-			esc_attr( str_replace( '"', '', $args['button_text'] ) ),
-			esc_attr( (string) $args['default_amount'] ),
-			esc_attr( $args['accent'] ),
-			esc_attr( $args['button_style'] ),
-			esc_attr( $args['button_size'] ),
-			$args['button_full_width'] ? '1' : '0'
+	return giftflow_donation_form_v2_block_wrap(
+		do_shortcode(
+			sprintf(
+				'[giftflow_donation_form_2 campaign_id="%1$d" display="%2$s" button_text="%3$s" default_amount="%4$s" accent="%5$s" button_style="%6$s" button_size="%7$s" button_full_width="%8$s" button_icon="%9$s" button_icon_position="%10$s"]',
+				$campaign_id,
+				esc_attr( $args['display'] ),
+				esc_attr( str_replace( '"', '', $args['button_text'] ) ),
+				esc_attr( (string) $args['default_amount'] ),
+				esc_attr( $args['accent'] ),
+				esc_attr( $args['button_style'] ),
+				esc_attr( $args['button_size'] ),
+				$args['button_full_width'] ? '1' : '0',
+				esc_attr( $args['button_icon'] ),
+				esc_attr( $args['button_icon_position'] )
+			)
 		)
 	);
+}
+
+/**
+ * Wrap the block output so the block's alignment classes (left, center, right, wide, full) apply.
+ *
+ * @param string $html Inner markup.
+ * @return string
+ */
+function giftflow_donation_form_v2_block_wrap( $html ) {
+	if ( '' === $html ) {
+		return '';
+	}
+
+	return '<div ' . get_block_wrapper_attributes() . '>' . $html . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Attributes come from get_block_wrapper_attributes(); the markup is built by the escaped renderer.
 }

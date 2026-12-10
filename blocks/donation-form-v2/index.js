@@ -159,6 +159,8 @@ function Edit( { attributes, setAttributes } ) {
 		buttonStyle,
 		buttonSize,
 		buttonFullWidth,
+		buttonIcon,
+		buttonIconPosition,
 		accent,
 		defaultAmount,
 	} = attributes;
@@ -288,6 +290,65 @@ function Edit( { attributes, setAttributes } ) {
 									setAttributes( { buttonSize: value } )
 								}
 							/>
+							<SelectControl
+								label={ __( 'Button icon', 'giftflow' ) }
+								value={ buttonIcon }
+								options={ [
+									{
+										label: __( 'None', 'giftflow' ),
+										value: 'none',
+									},
+									{
+										label: __( 'Heart', 'giftflow' ),
+										value: 'heart',
+									},
+									{
+										label: __( 'Gift', 'giftflow' ),
+										value: 'gift',
+									},
+									{
+										label: __( 'Arrow', 'giftflow' ),
+										value: 'arrow',
+									},
+									{
+										label: __(
+											'Lock (secure)',
+											'giftflow'
+										),
+										value: 'lock',
+									},
+								] }
+								onChange={ ( value ) =>
+									setAttributes( { buttonIcon: value } )
+								}
+							/>
+							{ 'none' !== buttonIcon && (
+								<SelectControl
+									label={ __( 'Icon position', 'giftflow' ) }
+									value={ buttonIconPosition }
+									options={ [
+										{
+											label: __(
+												'Before the text',
+												'giftflow'
+											),
+											value: 'before',
+										},
+										{
+											label: __(
+												'After the text',
+												'giftflow'
+											),
+											value: 'after',
+										},
+									] }
+									onChange={ ( value ) =>
+										setAttributes( {
+											buttonIconPosition: value,
+										} )
+									}
+								/>
+							) }
 							<ToggleControl
 								label={ __( 'Full width', 'giftflow' ) }
 								checked={ buttonFullWidth }
