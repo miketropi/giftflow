@@ -463,3 +463,67 @@
 	.gf-v2-special__wipe { display: none; }
 	.giftflow-v2-trigger.gf-v2-trigger--chevron { transition: none; }
 }
+
+/* ---- Motion: popup open and close, form micro-interactions ---- */
+@keyframes gf-v2-modal-in { from { opacity: 0; transform: translateY(18px) scale(0.975); } to { opacity: 1; transform: none; } }
+@keyframes gf-v2-sheet-in { from { opacity: 0; transform: translateY(100%); } to { opacity: 1; transform: none; } }
+@keyframes gf-v2-modal-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(14px) scale(0.98); } }
+@keyframes gf-v2-sheet-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(100%); } }
+@keyframes gf-v2-overlay-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes gf-v2-pop { 0% { transform: scale(0.92); } 55% { transform: scale(1.05); } 100% { transform: scale(1); } }
+@keyframes gf-v2-error-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes gf-v2-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+@keyframes gf-v2-success { 0% { opacity: 0; transform: scale(0.4); } 60% { opacity: 1; transform: scale(1.12); } 100% { opacity: 1; transform: scale(1); } }
+
+/* Popup: the panel rises in, and the close reverses it. On small screens it is a sheet from the bottom. */
+.gf-v2-modal { animation: gf-v2-modal-in 340ms cubic-bezier(0.2, 0.8, 0.2, 1) 40ms both; }
+.gf-v2-overlay.is-closing { animation: gf-v2-overlay-out 200ms ease-in forwards; }
+.gf-v2-overlay.is-closing .gf-v2-modal { animation: gf-v2-modal-out 200ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+.gf-v2-close { animation: gf-v2-fade 240ms ease-out 160ms both; }
+.gf-v2-overlay .gf-v2-layout > * { animation: gf-v2-rise 360ms ease-out both; }
+.gf-v2-overlay .gf-v2-layout > :nth-child(2) { animation-delay: 50ms; }
+.gf-v2-overlay .gf-v2-layout > :nth-child(3) { animation-delay: 100ms; }
+.gf-v2-overlay .gf-v2-layout > :nth-child(n + 4) { animation-delay: 150ms; }
+@media (max-width: 767px) {
+	.gf-v2-modal { animation-name: gf-v2-sheet-in; animation-duration: 380ms; }
+	.gf-v2-overlay.is-closing .gf-v2-modal { animation-name: gf-v2-sheet-out; animation-duration: 240ms; }
+}
+
+/* Inputs: a soft accent ring on focus, and the label picks up the accent. */
+.gf-v2-input { transition: border-color 180ms ease, box-shadow 200ms ease, background-color 180ms ease; }
+.gf-v2-input:hover:not(:focus):not([readonly]) { border-color: var(--gf-v2-line-strong); }
+.gf-v2-input:focus { border-color: var(--gf-v2-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gf-v2-accent) 18%, transparent); }
+.gf-v2-input[aria-invalid="true"] { animation: gf-v2-shake 360ms ease-in-out; }
+.gf-v2-field:focus-within > label, .gf-v2-field:focus-within > .gf-v2-field__label { color: var(--gf-v2-accent); transition: color 180ms ease; }
+.gf-v2-field > label, .gf-v2-field > .gf-v2-field__label { transition: color 180ms ease; }
+
+/* Chips and segments: lift on hover, dip on press, pop when selected. */
+.gf-v2-chip { transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, transform 160ms ease, box-shadow 200ms ease; }
+.gf-v2-chip:hover:not(:disabled) { border-color: var(--gf-v2-accent); transform: translateY(-1px); box-shadow: 0 4px 10px -6px var(--gf-v2-accent); }
+.gf-v2-chip:active:not(:disabled) { transform: scale(0.96); }
+.gf-v2-chip.is-selected { animation: gf-v2-pop 300ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.gf-v2-segment { transition: background-color 180ms ease, color 180ms ease, box-shadow 200ms ease, transform 160ms ease; }
+.gf-v2-segment:hover:not(.is-selected) { background: color-mix(in srgb, var(--gf-v2-line) 45%, transparent); }
+.gf-v2-segment:active { transform: scale(0.98); }
+.gf-v2-segment.is-selected { animation: gf-v2-pop 320ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* Buttons: a press, and a soft accent shadow on the primary action. */
+.gf-v2-btn { transition: transform 160ms ease, filter 180ms ease, box-shadow 200ms ease, background-color 180ms ease; }
+.gf-v2-btn:active:not(:disabled) { transform: scale(0.98); }
+.gf-v2-btn--primary:hover:not(:disabled) { box-shadow: 0 8px 18px -10px var(--gf-v2-accent); }
+
+/* Errors slide in under the field. */
+.gf-v2-error { animation: gf-v2-error-in 220ms ease-out both; }
+
+/* Result: the card rises, and the success icon pops. */
+.gf-v2-result { animation: gf-v2-rise 360ms ease-out both; }
+.gf-v2-result--success .gf-v2-result__icon { animation: gf-v2-success 620ms cubic-bezier(0.2, 0.8, 0.2, 1) 120ms both; }
+
+@media (prefers-reduced-motion: reduce) {
+	.gf-v2-modal, .gf-v2-overlay.is-closing, .gf-v2-overlay.is-closing .gf-v2-modal, .gf-v2-close,
+	.gf-v2-overlay .gf-v2-layout > *, .gf-v2-input, .gf-v2-input[aria-invalid="true"], .gf-v2-chip, .gf-v2-chip.is-selected,
+	.gf-v2-segment, .gf-v2-segment.is-selected, .gf-v2-btn, .gf-v2-error, .gf-v2-result, .gf-v2-result--success .gf-v2-result__icon,
+	.gf-v2-field > label, .gf-v2-field > .gf-v2-field__label { animation: none; transition: none; }
+	.gf-v2-overlay.is-closing { opacity: 0; }
+	.gf-v2-chip:hover:not(:disabled), .gf-v2-chip:active:not(:disabled), .gf-v2-segment:active, .gf-v2-btn:active:not(:disabled) { transform: none; }
+}

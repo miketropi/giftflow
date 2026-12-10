@@ -15,6 +15,19 @@ const reduceMotion = window.matchMedia(
 ).matches;
 
 /**
+ * Holds the popup until the click effect has played for a moment. The trigger script waits on
+ * button.gfEffectHold (capped there), so the donor sees the effect before the form opens.
+ *
+ * @param {HTMLElement} button  Trigger button.
+ * @param {number}      seconds Time to hold.
+ */
+function holdPopup( button, seconds ) {
+	button.gfEffectHold = new Promise( ( resolve ) => {
+		gsap.delayedCall( seconds, resolve );
+	} );
+}
+
+/**
  * Press feedback shared by every design: the button dips and springs back.
  *
  * @param {HTMLElement} button Trigger button.
@@ -70,6 +83,7 @@ const designs = {
 		} );
 		button.addEventListener( 'click', () => {
 			press( button );
+			holdPopup( button, 0.5 );
 			gsap.timeline()
 				.to( spin, { timeScale: 7, duration: 0.2, ease: 'power2.out' } )
 				.to( spin, {
@@ -127,6 +141,7 @@ const designs = {
 		// Click: a full spin of the plane and a press.
 		button.addEventListener( 'click', () => {
 			press( button );
+			holdPopup( button, 0.5 );
 			gsap.fromTo(
 				plane,
 				{ rotation: 0 },
@@ -200,6 +215,7 @@ const designs = {
 		// Click: the chevrons burst forward, then carry on with the current state.
 		button.addEventListener( 'click', () => {
 			press( button );
+			holdPopup( button, 0.5 );
 			idle.pause();
 			run.pause();
 			gsap.timeline( {

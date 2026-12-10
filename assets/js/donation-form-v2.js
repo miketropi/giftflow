@@ -2176,14 +2176,46 @@ function openModal( config ) {
 			return;
 		}
 		closed = true;
-		unmount();
-		overlay.remove();
-		document.body.style.overflow = bodyOverflow;
 		document.removeEventListener( 'keydown', onKey );
-		if ( previous && previous.focus ) {
-			previous.focus();
+
+		const finish = () => {
+			unmount();
+			overlay.remove();
+			document.body.style.overflow = bodyOverflow;
+			if ( previous && previous.focus ) {
+				previous.focus();
+			}
+			emitEvent( 'form:close', { reason } );
+		};
+
+		// Play the exit animation first; the form stays mounted until it ends.
+		const reduceMotion =
+			window.matchMedia &&
+			window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
+		if ( reduceMotion ) {
+			finish();
+			return;
 		}
-		emitEvent( 'form:close', { reason } );
+
+		overlay.classList.add( 'is-closing' );
+		let done = false;
+		const once = () => {
+			if ( ! done ) {
+				done = true;
+				finish();
+			}
+		};
+		panel.addEventListener(
+			'animationend',
+			( e ) => {
+				if ( e.target === panel ) {
+					once();
+				}
+			},
+			{ once: true }
+		);
+		// Fallback in case the animation never fires (hidden tab, reduced motion switched on).
+		setTimeout( once, 320 );
 	}
 
 	overlay.addEventListener( 'click', ( e ) => {
