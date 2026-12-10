@@ -97,6 +97,10 @@ function giftflow_donation_form_v2_block_register() {
 					'type'    => 'string',
 					'default' => 'none',
 				),
+				'buttonVariant' => array(
+					'type'    => 'string',
+					'default' => 'classic',
+				),
 				'buttonIconPosition' => array(
 					'type'    => 'string',
 					'default' => 'before',
@@ -165,6 +169,7 @@ function giftflow_donation_form_v2_block_render( $attributes ) {
 		'button_full_width' => ! empty( $attributes['buttonFullWidth'] ),
 		'button_icon'       => \GiftFlow\Frontend\Donation_Form_V2::sanitize_button_icon( isset( $attributes['buttonIcon'] ) ? (string) $attributes['buttonIcon'] : '' ),
 		'button_icon_position' => \GiftFlow\Frontend\Donation_Form_V2::sanitize_icon_position( isset( $attributes['buttonIconPosition'] ) ? (string) $attributes['buttonIconPosition'] : '' ),
+		'button_variant'       => \GiftFlow\Frontend\Donation_Form_V2::sanitize_button_variant( isset( $attributes['buttonVariant'] ) ? (string) $attributes['buttonVariant'] : '' ),
 	);
 
 	if ( giftflow_donation_form_v2_block_is_editor_context() ) {
@@ -178,7 +183,7 @@ function giftflow_donation_form_v2_block_render( $attributes ) {
 	return giftflow_donation_form_v2_block_wrap(
 		do_shortcode(
 			sprintf(
-				'[giftflow_donation_form_2 campaign_id="%1$d" display="%2$s" button_text="%3$s" default_amount="%4$s" accent="%5$s" button_style="%6$s" button_size="%7$s" button_full_width="%8$s" button_icon="%9$s" button_icon_position="%10$s"]',
+				'[giftflow_donation_form_2 campaign_id="%1$d" display="%2$s" button_text="%3$s" default_amount="%4$s" accent="%5$s" button_style="%6$s" button_size="%7$s" button_full_width="%8$s" button_icon="%9$s" button_icon_position="%10$s" button_variant="%11$s"]',
 				$campaign_id,
 				esc_attr( $args['display'] ),
 				esc_attr( str_replace( '"', '', $args['button_text'] ) ),
@@ -188,7 +193,8 @@ function giftflow_donation_form_v2_block_render( $attributes ) {
 				esc_attr( $args['button_size'] ),
 				$args['button_full_width'] ? '1' : '0',
 				esc_attr( $args['button_icon'] ),
-				esc_attr( $args['button_icon_position'] )
+				esc_attr( $args['button_icon_position'] ),
+				esc_attr( $args['button_variant'] )
 			)
 		)
 	);

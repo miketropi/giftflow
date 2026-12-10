@@ -22,6 +22,7 @@ module.exports = {
 		'donation-form-v2': path.resolve( __dirname, 'assets/js/donation-form-v2.js' ),
 		'donation-form-v2-trigger': path.resolve( __dirname, 'assets/js/donation-form-v2-trigger.js' ),
 		'donation-form-v2-block': path.resolve( __dirname, 'blocks/donation-form-v2/index.js' ),
+		'donation-form-v2-special': path.resolve( __dirname, 'assets/js/donation-form-v2-special.js' ),
 	},
 	output: {
 		path: path.resolve( __dirname, 'assets/js' ),

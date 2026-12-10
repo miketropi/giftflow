@@ -161,6 +161,7 @@ function Edit( { attributes, setAttributes } ) {
 		buttonFullWidth,
 		buttonIcon,
 		buttonIconPosition,
+		buttonVariant,
 		accent,
 		defaultAmount,
 	} = attributes;
@@ -253,109 +254,187 @@ function Edit( { attributes, setAttributes } ) {
 								}
 							/>
 							<SelectControl
-								label={ __( 'Button style', 'giftflow' ) }
-								value={ buttonStyle }
+								label={ __( 'Button design', 'giftflow' ) }
+								value={ buttonVariant }
 								options={ [
 									{
-										label: __( 'Solid', 'giftflow' ),
-										value: 'solid',
+										label: __( 'Classic', 'giftflow' ),
+										value: 'classic',
 									},
 									{
-										label: __( 'Outline', 'giftflow' ),
-										value: 'outline',
+										label: __( 'Heartbeat', 'giftflow' ),
+										value: 'heartbeat',
+									},
+									{
+										label: __( 'Shine', 'giftflow' ),
+										value: 'shine',
+									},
+									{
+										label: __( 'Ticket', 'giftflow' ),
+										value: 'ticket',
+									},
+									{
+										label: __( 'Coin', 'giftflow' ),
+										value: 'coin',
 									},
 								] }
+								help={ __(
+									'Special designs use the accent colour and their own motion. Only the button text can be changed.',
+									'giftflow'
+								) }
 								onChange={ ( value ) =>
-									setAttributes( { buttonStyle: value } )
+									setAttributes( { buttonVariant: value } )
 								}
 							/>
-							<SelectControl
-								label={ __( 'Button size', 'giftflow' ) }
-								value={ buttonSize }
-								options={ [
-									{
-										label: __( 'Small', 'giftflow' ),
-										value: 'sm',
-									},
-									{
-										label: __( 'Medium', 'giftflow' ),
-										value: 'md',
-									},
-									{
-										label: __( 'Large', 'giftflow' ),
-										value: 'lg',
-									},
-								] }
-								onChange={ ( value ) =>
-									setAttributes( { buttonSize: value } )
-								}
-							/>
-							<SelectControl
-								label={ __( 'Button icon', 'giftflow' ) }
-								value={ buttonIcon }
-								options={ [
-									{
-										label: __( 'None', 'giftflow' ),
-										value: 'none',
-									},
-									{
-										label: __( 'Heart', 'giftflow' ),
-										value: 'heart',
-									},
-									{
-										label: __( 'Gift', 'giftflow' ),
-										value: 'gift',
-									},
-									{
-										label: __( 'Arrow', 'giftflow' ),
-										value: 'arrow',
-									},
-									{
-										label: __(
-											'Lock (secure)',
+							{ 'classic' === buttonVariant && (
+								<>
+									<SelectControl
+										label={ __(
+											'Button style',
 											'giftflow'
-										),
-										value: 'lock',
-									},
-								] }
-								onChange={ ( value ) =>
-									setAttributes( { buttonIcon: value } )
-								}
-							/>
-							{ 'none' !== buttonIcon && (
-								<SelectControl
-									label={ __( 'Icon position', 'giftflow' ) }
-									value={ buttonIconPosition }
-									options={ [
-										{
-											label: __(
-												'Before the text',
+										) }
+										value={ buttonStyle }
+										options={ [
+											{
+												label: __(
+													'Solid',
+													'giftflow'
+												),
+												value: 'solid',
+											},
+											{
+												label: __(
+													'Outline',
+													'giftflow'
+												),
+												value: 'outline',
+											},
+										] }
+										onChange={ ( value ) =>
+											setAttributes( {
+												buttonStyle: value,
+											} )
+										}
+									/>
+									<SelectControl
+										label={ __(
+											'Button size',
+											'giftflow'
+										) }
+										value={ buttonSize }
+										options={ [
+											{
+												label: __(
+													'Small',
+													'giftflow'
+												),
+												value: 'sm',
+											},
+											{
+												label: __(
+													'Medium',
+													'giftflow'
+												),
+												value: 'md',
+											},
+											{
+												label: __(
+													'Large',
+													'giftflow'
+												),
+												value: 'lg',
+											},
+										] }
+										onChange={ ( value ) =>
+											setAttributes( {
+												buttonSize: value,
+											} )
+										}
+									/>
+									<SelectControl
+										label={ __(
+											'Button icon',
+											'giftflow'
+										) }
+										value={ buttonIcon }
+										options={ [
+											{
+												label: __( 'None', 'giftflow' ),
+												value: 'none',
+											},
+											{
+												label: __(
+													'Heart',
+													'giftflow'
+												),
+												value: 'heart',
+											},
+											{
+												label: __( 'Gift', 'giftflow' ),
+												value: 'gift',
+											},
+											{
+												label: __(
+													'Arrow',
+													'giftflow'
+												),
+												value: 'arrow',
+											},
+											{
+												label: __(
+													'Lock (secure)',
+													'giftflow'
+												),
+												value: 'lock',
+											},
+										] }
+										onChange={ ( value ) =>
+											setAttributes( {
+												buttonIcon: value,
+											} )
+										}
+									/>
+									{ 'none' !== buttonIcon && (
+										<SelectControl
+											label={ __(
+												'Icon position',
 												'giftflow'
-											),
-											value: 'before',
-										},
-										{
-											label: __(
-												'After the text',
-												'giftflow'
-											),
-											value: 'after',
-										},
-									] }
-									onChange={ ( value ) =>
-										setAttributes( {
-											buttonIconPosition: value,
-										} )
-									}
-								/>
+											) }
+											value={ buttonIconPosition }
+											options={ [
+												{
+													label: __(
+														'Before the text',
+														'giftflow'
+													),
+													value: 'before',
+												},
+												{
+													label: __(
+														'After the text',
+														'giftflow'
+													),
+													value: 'after',
+												},
+											] }
+											onChange={ ( value ) =>
+												setAttributes( {
+													buttonIconPosition: value,
+												} )
+											}
+										/>
+									) }
+									<ToggleControl
+										label={ __( 'Full width', 'giftflow' ) }
+										checked={ buttonFullWidth }
+										onChange={ ( value ) =>
+											setAttributes( {
+												buttonFullWidth: value,
+											} )
+										}
+									/>
+								</>
 							) }
-							<ToggleControl
-								label={ __( 'Full width', 'giftflow' ) }
-								checked={ buttonFullWidth }
-								onChange={ ( value ) =>
-									setAttributes( { buttonFullWidth: value } )
-								}
-							/>
 						</>
 					) }
 				</PanelBody>

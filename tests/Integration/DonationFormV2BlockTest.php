@@ -240,4 +240,58 @@ final class DonationFormV2BlockTest extends \WP_UnitTestCase {
 		$this->assertMatchesRegularExpression( '/<span>Give<\/span><svg class="gf-v2-trigger__icon"/', $after );
 		$this->assertStringContainsString( 'gf-v2-trigger--icon-after', $after );
 	}
+
+	/**
+	 * Special designs: own markup and classes, classic options ignored, label kept, script enqueued only then.
+	 *
+	 * @return void
+	 */
+	public function test_special_design_replaces_classic_markup_and_enqueues_motion(): void {
+		$campaign_id = $this->campaign();
+
+		$this->assertSame( 'shine', Donation_Form_V2::sanitize_button_variant( 'shine' ) );
+		$this->assertSame( 'classic', Donation_Form_V2::sanitize_button_variant( '<script>' ) );
+
+		$html = giftflow_donation_form_v2_block_render(
+			array(
+				'campaignId'   => $campaign_id,
+				'display'      => 'modal',
+				'buttonText'   => 'Give <b>now</b>',
+				'buttonVariant' => 'ticket',
+				'buttonStyle'  => 'outline',
+				'buttonIcon'   => 'heart',
+			)
+		);
+
+		$this->assertStringContainsString( 'gf-v2-trigger--special', $html );
+		$this->assertStringContainsString( 'gf-v2-trigger--ticket', $html );
+		$this->assertStringContainsString( 'data-variant="ticket"', $html );
+		$this->assertStringNotContainsString( 'gf-v2-trigger--outline', $html );
+		$this->assertStringNotContainsString( 'gf-v2-trigger--icon-', $html );
+		$this->assertStringContainsString( 'gf-v2-special__tear', $html );
+		$this->assertStringContainsString( 'Give &lt;b&gt;now&lt;/b&gt;', $html, 'label is escaped' );
+		$this->assertTrue( wp_script_is( 'giftflow-donation-form-v2-special', 'enqueued' ) );
+	}
+
+	/**
+	 * Classic stays the default, and an unknown design falls back to it.
+	 *
+	 * @return void
+	 */
+	public function test_classic_and_unknown_designs_keep_the_classic_button(): void {
+		$campaign_id = $this->campaign();
+		wp_dequeue_script( 'giftflow-donation-form-v2-special' );
+
+		$html = giftflow_donation_form_v2_block_render(
+			array(
+				'campaignId'    => $campaign_id,
+				'display'       => 'modal',
+				'buttonVariant' => 'fireworks',
+			)
+		);
+
+		$this->assertStringContainsString( 'gf-v2-trigger--solid', $html );
+		$this->assertStringNotContainsString( 'gf-v2-trigger--special', $html );
+		$this->assertFalse( wp_script_is( 'giftflow-donation-form-v2-special', 'enqueued' ) );
+	}
 }

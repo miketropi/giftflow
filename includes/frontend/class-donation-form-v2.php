@@ -46,6 +46,7 @@ class Donation_Form_V2 extends Base {
 	const SUBMIT_HEADER    = 'HTTP_X_GIFTFLOW_NONCE';
 	const SCRIPT_HANDLE    = 'giftflow-donation-form-v2';
 	const TRIGGER_HANDLE   = 'giftflow-donation-form-v2-trigger';
+	const SPECIAL_HANDLE = 'giftflow-donation-form-v2-special';
 	const STYLE_HANDLE     = 'giftflow-donation-form-v2';
 
 	/**
@@ -108,6 +109,15 @@ class Donation_Form_V2 extends Base {
 			GIFTFLOW_VERSION,
 			true
 		);
+
+		// Motion for the special button designs (GSAP is bundled here). Loaded only when a special button renders.
+		wp_register_script(
+			self::SPECIAL_HANDLE,
+			GIFTFLOW_PLUGIN_URL . 'assets/js/donation-form-v2-special.bundle.js',
+			array(),
+			GIFTFLOW_VERSION,
+			true
+		);
 	}
 
 	/**
@@ -131,6 +141,7 @@ class Donation_Form_V2 extends Base {
 				'button_full_width' => '0',
 				'button_icon'       => 'none',
 				'button_icon_position' => 'before',
+				'button_variant'       => 'classic',
 			),
 			(array) $atts,
 			self::SHORTCODE
@@ -161,6 +172,7 @@ class Donation_Form_V2 extends Base {
 			'button_full_width' => in_array( (string) $atts['button_full_width'], array( '1', 'true', 'yes' ), true ),
 			'button_icon'      => self::sanitize_button_icon( (string) $atts['button_icon'] ),
 			'button_icon_position' => self::sanitize_icon_position( (string) $atts['button_icon_position'] ),
+			'button_variant'   => self::sanitize_button_variant( (string) $atts['button_variant'] ),
 		);
 
 		// Register here too: the shortcode can render before or after wp_enqueue_scripts.
@@ -180,6 +192,9 @@ class Donation_Form_V2 extends Base {
 				)
 			);
 			wp_enqueue_script( self::TRIGGER_HANDLE );
+			if ( 'classic' !== $args['button_variant'] ) {
+				wp_enqueue_script( self::SPECIAL_HANDLE );
+			}
 			return $this->render_trigger( $campaign_id, (string) $atts['button_text'], $args );
 		}
 
@@ -197,6 +212,11 @@ class Donation_Form_V2 extends Base {
 	private static function render_trigger( $campaign_id, $text, array $args ) {
 		$state    = self::campaign_state( $campaign_id );
 		$disabled = ! $state['open'];
+
+		$variant = self::sanitize_button_variant( (string) ( $args['button_variant'] ?? '' ) );
+		if ( 'classic' !== $variant ) {
+			return self::render_special_trigger( $campaign_id, $text, $args, $variant, $disabled );
+		}
 
 		$classes = array(
 			'donation-btn',
@@ -236,6 +256,69 @@ class Donation_Form_V2 extends Base {
 			$disabled ? ' disabled aria-disabled="true"' : '',
 			$content // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Text is escaped above; the glyph is a fixed SVG.
 		);
+	}
+
+	/**
+	 * Render a special button design. It ignores the classic style, size, icon and full-width options.
+	 *
+	 * @param int    $campaign_id Campaign ID.
+	 * @param string $text        Button label.
+	 * @param array  $args        Display arguments.
+	 * @param string $variant     Special design slug.
+	 * @param bool   $disabled    Whether the campaign is closed.
+	 * @return string
+	 */
+	private static function render_special_trigger( $campaign_id, $text, array $args, $variant, $disabled ) {
+		$classes = array(
+			'donation-btn',
+			'giftflow-v2-trigger',
+			'gf-v2-trigger',
+			'gf-v2-trigger--special',
+			'gf-v2-trigger--' . $variant,
+		);
+		if ( ! empty( $args['class'] ) ) {
+			$classes[] = (string) $args['class'];
+		}
+
+		$accent = (string) ( $args['accent'] ?? '' );
+
+		return sprintf(
+			'<button type="button" class="%1$s" aria-haspopup="dialog" data-variant="%2$s" data-campaign-id="%3$d" data-campaign-title="%4$s" data-preset-amount="%5$s" data-fundraiser-id="%6$d" data-accent="%7$s"%8$s%9$s>%10$s</button>',
+			esc_attr( implode( ' ', $classes ) ),
+			esc_attr( $variant ),
+			(int) $campaign_id,
+			esc_attr( get_the_title( $campaign_id ) ),
+			esc_attr( (string) ( $args['default_amount'] ?? 0 ) ),
+			absint( $args['fundraiser_id'] ?? 0 ),
+			esc_attr( $accent ),
+			'' !== $accent ? ' style="' . esc_attr( '--gf-v2-accent:' . $accent ) . '"' : '',
+			$disabled ? ' disabled aria-disabled="true"' : '',
+			self::special_content( $variant, $text ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Label is escaped in special_content(); SVGs are fixed markup.
+		);
+	}
+
+	/**
+	 * Inner markup for a special design: the decorative element(s) plus the label.
+	 *
+	 * @param string $variant Special design slug.
+	 * @param string $text    Button label.
+	 * @return string
+	 */
+	private static function special_content( $variant, $text ) {
+		$label = '<span class="gf-v2-special__label">' . esc_html( $text ) . '</span>';
+
+		switch ( $variant ) {
+			case 'heartbeat':
+				return '<svg class="gf-v2-special__heart" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.3 2.6 4.5 6.3 4.5c2.2 0 3.6 1.2 4.4 2.5.8-1.3 2.2-2.5 4.4-2.5 3.7 0 5.4 3.8 3.9 7.3C19.5 16.4 12 21 12 21z"/></svg>' . $label;
+			case 'shine':
+				return '<span class="gf-v2-special__shine" aria-hidden="true"></span>' . $label;
+			case 'ticket':
+				return '<svg class="gf-v2-special__ticket" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="gf-v2-special__tear" aria-hidden="true"></span>' . $label;
+			case 'coin':
+				return $label . '<svg class="gf-v2-special__coin" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10.5" fill="#e8b53b" stroke="#a87812" stroke-width="1.5"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#c99422" stroke-width="1.2"/></svg>';
+		}
+
+		return $label;
 	}
 
 	/**
@@ -1120,6 +1203,16 @@ class Donation_Form_V2 extends Base {
 	 */
 	public static function sanitize_button_size( $value ) {
 		return in_array( $value, array( 'sm', 'md', 'lg' ), true ) ? $value : 'md';
+	}
+
+	/**
+	 * Button design: classic (the style, size and icon options) or one of the special designs.
+	 *
+	 * @param string $value Raw value.
+	 * @return string
+	 */
+	public static function sanitize_button_variant( $value ) {
+		return in_array( $value, array( 'classic', 'heartbeat', 'shine', 'ticket', 'coin' ), true ) ? $value : 'classic';
 	}
 
 	/**

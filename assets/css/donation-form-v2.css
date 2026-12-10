@@ -408,3 +408,36 @@
 .gf-v2-skel__amounts .gf-v2-skel { height: 40px; }
 .gf-v2-skel--field { height: 40px; }
 .gf-v2-skel--cta { height: 44px; width: 100%; background: var(--gf-v2-line, #e5e5e5); }
+
+/* Special button designs. Own look and motion (GSAP in donation-form-v2-special.bundle.js); the accent colour still applies. */
+.giftflow-v2-trigger.gf-v2-trigger--special {
+	position: relative; isolation: isolate; gap: 10px; min-height: 48px; padding: 0 24px;
+	border: 0; background: var(--gf-v2-trigger-accent); color: var(--gf-v2-trigger-on-accent);
+	box-shadow: none; overflow: visible; transition: none; will-change: transform;
+}
+.giftflow-v2-trigger.gf-v2-trigger--special:active:not(:disabled) { transform: none; }
+.giftflow-v2-trigger.gf-v2-trigger--special.gf-v2-trigger--heartbeat { border-radius: 999px; }
+.giftflow-v2-trigger.gf-v2-trigger--special.gf-v2-trigger--coin { border-radius: 999px; }
+.giftflow-v2-trigger.gf-v2-trigger--special.gf-v2-trigger--shine { border-radius: 10px; overflow: hidden; }
+.giftflow-v2-trigger.gf-v2-trigger--special.gf-v2-trigger--ticket {
+	border-radius: 6px; padding: 0 22px 0 16px; gap: 12px;
+	-webkit-mask: radial-gradient(circle 9px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 9px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
+	mask: radial-gradient(circle 9px at 0 50%, #0000 98%, #000) left / 51% 100% no-repeat, radial-gradient(circle 9px at 100% 50%, #0000 98%, #000) right / 51% 100% no-repeat;
+}
+.gf-v2-special__label { position: relative; z-index: 1; }
+.gf-v2-special__heart { flex: none; width: 18px; height: 18px; fill: currentColor; }
+.gf-v2-special__ticket { flex: none; width: 20px; height: 20px; }
+.gf-v2-special__tear { flex: none; width: 0; height: 22px; border-left: 2px dashed currentColor; opacity: 0.55; }
+.gf-v2-special__shine {
+	position: absolute; top: -20%; bottom: -20%; left: 0; width: 40%; z-index: 0; pointer-events: none;
+	transform: translateX(-160%);
+	background: linear-gradient(105deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.45) 50%, rgba(255, 255, 255, 0) 100%);
+}
+.gf-v2-special__coin {
+	position: absolute; left: 50%; top: -22px; width: 30px; height: 30px; margin-left: -15px; z-index: 2;
+	opacity: 0; pointer-events: none; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.25));
+}
+@media (prefers-reduced-motion: reduce) {
+	.gf-v2-special__shine, .gf-v2-special__coin { display: none; }
+	.giftflow-v2-trigger.gf-v2-trigger--special { will-change: auto; }
+}
