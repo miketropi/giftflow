@@ -2072,29 +2072,29 @@ function mountInline( container ) {
 }
 
 /**
- * Keep Tab and Shift+Tab inside the modal panel.
+ * Keep Tab and Shift+Tab inside the modal (panel and close button).
  *
  * @param {KeyboardEvent} e
- * @param {Element}       panel
+ * @param {Element}       scope
  */
-function trapFocus( e, panel ) {
+function trapFocus( e, scope ) {
 	const items = Array.from(
-		panel.querySelectorAll(
+		scope.querySelectorAll(
 			'button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), a[href]'
 		)
-	).filter( ( el ) => el.offsetParent !== null || el === e.target );
+	).filter( ( el ) => el.getClientRects().length > 0 || el === e.target );
 	if ( ! items.length ) {
 		return;
 	}
 	const first = items[ 0 ];
 	const last = items[ items.length - 1 ];
-	const active = panel.ownerDocument.activeElement;
-	if ( e.shiftKey && ( active === first || ! panel.contains( active ) ) ) {
+	const active = scope.ownerDocument.activeElement;
+	if ( e.shiftKey && ( active === first || ! scope.contains( active ) ) ) {
 		e.preventDefault();
 		last.focus();
 	} else if (
 		! e.shiftKey &&
-		( active === last || ! panel.contains( active ) )
+		( active === last || ! scope.contains( active ) )
 	) {
 		e.preventDefault();
 		first.focus();
@@ -2112,6 +2112,14 @@ function openModal( config ) {
 	const panel = document.createElement( 'div' );
 	panel.className = 'gf-v2-modal';
 	overlay.appendChild( panel );
+
+	// Close button sits on the overlay, outside the panel, so it stays put while the form scrolls.
+	const closeButton = overlay.ownerDocument.createElement( 'button' );
+	closeButton.type = 'button';
+	closeButton.className = 'gf-v2-close';
+	closeButton.setAttribute( 'aria-label', 'Close' );
+	closeButton.textContent = '×';
+	overlay.insertBefore( closeButton, panel );
 
 	// Bridge inputs sit outside the React root, like inline mode, so React never removes them.
 	panel.insertAdjacentHTML( 'beforeend', config.bridgeHtml || '' );
@@ -2135,7 +2143,7 @@ function openModal( config ) {
 			return;
 		}
 		if ( e.key === 'Tab' ) {
-			trapFocus( e, panel );
+			trapFocus( e, overlay );
 		}
 	};
 
@@ -2161,29 +2169,17 @@ function openModal( config ) {
 		}
 	} );
 
+	closeButton.addEventListener( 'click', () => close( 'x' ) );
+
 	// Mount after close() exists, so the form receives the real handler.
 	unmount = mountRoot(
 		mountNode,
-		h(
-			Fragment,
-			null,
-			h(
-				'button',
-				{
-					type: 'button',
-					className: 'gf-v2-close',
-					'aria-label': 'Close',
-					onClick: () => close( 'x' ),
-				},
-				'×'
-			),
-			h( DonationForm, {
-				config,
-				rootEl: panel,
-				onClose: close,
-				autoFocus: true,
-			} )
-		)
+		h( DonationForm, {
+			config,
+			rootEl: panel,
+			onClose: close,
+			autoFocus: true,
+		} )
 	);
 
 	document.addEventListener( 'keydown', onKey );
