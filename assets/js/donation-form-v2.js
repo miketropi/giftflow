@@ -1827,6 +1827,23 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 				h( 'h2', { className: 'gf-v2-heading' }, 'Make a donation' ),
 				slot( 'before_form' ),
 
+				// Only one type is accepted and it is recurring: say so, since there is no type switch.
+				( config.donationTypes || [] ).length === 1 &&
+				config.donationTypes[ 0 ].value === 'recurring' &&
+				h(
+					'p',
+					{ className: 'gf-v2-type-note', role: 'note' },
+					h( SEGMENT_ICONS.recurring, {
+						size: 16,
+						strokeWidth: 2,
+						'aria-hidden': 'true',
+					} ),
+					h(
+						'span',
+						null,
+						`This campaign accepts recurring donations only. Your gift repeats ${ recurringAdverb( config ) } until you cancel.`
+					)
+				),
 				( config.donationTypes || [] ).length > 1 &&
 				h(
 					'fieldset',

@@ -206,6 +206,12 @@
 	.gf-v2-main { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; gap: 16px; min-width: 0; height: 100%; }
 }
 
+/* Note shown when the campaign accepts only recurring donations (no type switch). */
+.gf-v2-type-note {
+	display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px;
+	border-radius: var(--gf-v2-radius-control); background: var(--gf-v2-surface); color: var(--gf-v2-ink); font-size: 14px; line-height: 1.4;
+}
+.gf-v2-type-note svg { flex: none; margin-top: 2px; color: var(--gf-v2-accent); }
 /* Donation type: segmented control (spec, Donation type). The radios stay in the DOM for keyboard and screen readers. */
 .gf-v2-segmented {
 	display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-top: 8px;
