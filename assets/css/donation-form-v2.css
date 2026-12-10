@@ -435,10 +435,7 @@
 /* Chevron: outline pill; a glow ring and running chevrons on hover. */
 .giftflow-v2-trigger.gf-v2-trigger--chevron {
 	background: transparent; color: var(--gf-v2-trigger-accent); border-color: var(--gf-v2-trigger-accent);
-	overflow: visible; transition: box-shadow 220ms ease;
-}
-.giftflow-v2-trigger.gf-v2-trigger--chevron:hover:not(:disabled) {
-	box-shadow: 0 0 0 4px color-mix(in srgb, var(--gf-v2-trigger-accent) 18%, transparent);
+	overflow: visible;
 }
 .gf-v2-special__chevs { display: inline-flex; align-items: center; margin-left: 2px; }
 .gf-v2-special__chev { width: 12px; height: 12px; flex: none; }
@@ -453,6 +450,11 @@
 }
 .giftflow-v2-trigger.gf-v2-trigger--wipe .gf-v2-special__label { transition: color 200ms ease; }
 .giftflow-v2-trigger.gf-v2-trigger--wipe.is-swept .gf-v2-special__label { color: var(--gf-v2-trigger-on-accent); }
+.gf-v2-special__glint {
+	position: absolute; top: -20%; bottom: -20%; left: 0; width: 34%; z-index: 0; pointer-events: none;
+	transform: translateX(-160%);
+	background: linear-gradient(105deg, transparent 0%, color-mix(in srgb, var(--gf-v2-trigger-accent) 32%, transparent) 50%, transparent 100%);
+}
 .gf-v2-special__done {
 	position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center;
 	color: var(--gf-v2-trigger-on-accent); opacity: 0; pointer-events: none;
@@ -490,27 +492,24 @@
 }
 
 /* Inputs: a soft accent ring on focus, and the label picks up the accent. */
-.gf-v2-input { transition: border-color 180ms ease, box-shadow 200ms ease, background-color 180ms ease; }
+.gf-v2-input { transition: border-color 180ms ease, background-color 180ms ease; }
 .gf-v2-input:hover:not(:focus):not([readonly]) { border-color: var(--gf-v2-line-strong); }
-.gf-v2-input:focus { border-color: var(--gf-v2-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gf-v2-accent) 18%, transparent); }
+.gf-v2-input:focus { border-color: var(--gf-v2-accent); }
 .gf-v2-input[aria-invalid="true"] { animation: gf-v2-shake 360ms ease-in-out; }
-.gf-v2-field:focus-within > label, .gf-v2-field:focus-within > .gf-v2-field__label { color: var(--gf-v2-accent); transition: color 180ms ease; }
-.gf-v2-field > label, .gf-v2-field > .gf-v2-field__label { transition: color 180ms ease; }
 
 /* Chips and segments: lift on hover, dip on press, pop when selected. */
-.gf-v2-chip { transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, transform 160ms ease, box-shadow 200ms ease; }
-.gf-v2-chip:hover:not(:disabled) { border-color: var(--gf-v2-accent); transform: translateY(-1px); box-shadow: 0 4px 10px -6px var(--gf-v2-accent); }
+.gf-v2-chip { transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, transform 160ms ease; }
+.gf-v2-chip:hover:not(:disabled) { border-color: var(--gf-v2-accent); transform: translateY(-1px); }
 .gf-v2-chip:active:not(:disabled) { transform: scale(0.96); }
 .gf-v2-chip.is-selected { animation: gf-v2-pop 300ms cubic-bezier(0.2, 0.8, 0.2, 1); }
-.gf-v2-segment { transition: background-color 180ms ease, color 180ms ease, box-shadow 200ms ease, transform 160ms ease; }
+.gf-v2-segment { transition: background-color 180ms ease, color 180ms ease, transform 160ms ease; }
 .gf-v2-segment:hover:not(.is-selected) { background: color-mix(in srgb, var(--gf-v2-line) 45%, transparent); }
 .gf-v2-segment:active { transform: scale(0.98); }
 .gf-v2-segment.is-selected { animation: gf-v2-pop 320ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 
 /* Buttons: a press, and a soft accent shadow on the primary action. */
-.gf-v2-btn { transition: transform 160ms ease, filter 180ms ease, box-shadow 200ms ease, background-color 180ms ease; }
+.gf-v2-btn { transition: transform 160ms ease, filter 180ms ease, background-color 180ms ease; }
 .gf-v2-btn:active:not(:disabled) { transform: scale(0.98); }
-.gf-v2-btn--primary:hover:not(:disabled) { box-shadow: 0 8px 18px -10px var(--gf-v2-accent); }
 
 /* Errors slide in under the field. */
 .gf-v2-error { animation: gf-v2-error-in 220ms ease-out both; }

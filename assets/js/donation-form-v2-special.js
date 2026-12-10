@@ -242,18 +242,42 @@ const designs = {
 		if ( ! wipe || ! label || ! done ) {
 			return;
 		}
+		const glint = button.querySelector( '.gf-v2-special__glint' );
 
 		gsap.set( wipe, { opacity: 1, xPercent: -105, skewX: -12 } );
 		gsap.set( done, { yPercent: 120, opacity: 0 } );
 
-		// Idle: the button breathes slightly. It pauses while hovered or clicked.
+		// Idle: an accent glint crosses the button every few seconds, and the button breathes slightly.
+		// Both pause while the button is hovered or clicked.
+		const glintLoop = glint
+			? gsap
+					.timeline( { repeat: -1, repeatDelay: 2.4 } )
+					.fromTo(
+						glint,
+						{ xPercent: -160 },
+						{ xPercent: 300, duration: 1.1, ease: 'power2.inOut' }
+					)
+			: null;
 		const breathe = gsap.to( button, {
-			scale: 1.015,
+			scale: 1.02,
 			duration: 1.6,
 			ease: 'sine.inOut',
 			yoyo: true,
 			repeat: -1,
 		} );
+		const idle = ( on ) => {
+			if ( on ) {
+				breathe.play();
+				if ( glintLoop ) {
+					glintLoop.play();
+				}
+			} else {
+				breathe.pause();
+				if ( glintLoop ) {
+					glintLoop.pause();
+				}
+			}
+		};
 
 		// Hover: a light accent preview fills the button; it retreats on leave.
 		let preview = null;
@@ -263,7 +287,7 @@ const designs = {
 				return;
 			}
 			hovered = true;
-			breathe.pause();
+			idle( false );
 			preview = gsap.to( wipe, {
 				xPercent: 0,
 				opacity: 0.16,
@@ -285,7 +309,7 @@ const designs = {
 				duration: 0.4,
 				ease: 'power2.inOut',
 			} );
-			breathe.play();
+			idle( true );
 		} );
 
 		let release = null;
@@ -297,7 +321,7 @@ const designs = {
 				onComplete: () => {
 					button.dataset.gfWiping = '';
 					if ( ! hovered ) {
-						breathe.play();
+						idle( true );
 					}
 				},
 			} )
@@ -366,7 +390,7 @@ const designs = {
 				return;
 			}
 			button.dataset.gfWiping = '1';
-			breathe.pause();
+			idle( false );
 			if ( preview ) {
 				preview.kill();
 			}
