@@ -246,6 +246,46 @@ final class DonationFormV2BlockTest extends \WP_UnitTestCase {
 	 *
 	 * @return void
 	 */
+	/**
+	 * Border radius is limited to the known values and only styles the classic button.
+	 */
+	public function test_border_radius_is_limited_and_applied_to_the_classic_button(): void {
+		$campaign_id = $this->campaign();
+
+		$this->assertSame( 'pill', Donation_Form_V2::sanitize_button_radius( 'pill' ) );
+		$this->assertSame( 'soft', Donation_Form_V2::sanitize_button_radius( '999px; background:red' ) );
+
+		$html = giftflow_donation_form_v2_block_render(
+			array(
+				'campaignId'   => $campaign_id,
+				'display'      => 'modal',
+				'buttonRadius' => 'rounded',
+			)
+		);
+		$this->assertStringContainsString( 'gf-v2-trigger--radius-rounded', $html );
+
+		$default = giftflow_donation_form_v2_block_render(
+			array(
+				'campaignId' => $campaign_id,
+				'display'    => 'modal',
+			)
+		);
+		$this->assertStringContainsString( 'gf-v2-trigger--radius-soft', $default );
+
+		$special = giftflow_donation_form_v2_block_render(
+			array(
+				'campaignId'     => $campaign_id,
+				'display'        => 'modal',
+				'buttonVariant'  => 'glow',
+				'buttonRadius'   => 'square',
+			)
+		);
+		$this->assertStringNotContainsString( 'radius-', $special );
+	}
+
+	/**
+	 * A special design replaces the classic markup and enqueues the motion script.
+	 */
 	public function test_special_design_replaces_classic_markup_and_enqueues_motion(): void {
 		$campaign_id = $this->campaign();
 

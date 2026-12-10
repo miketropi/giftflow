@@ -162,6 +162,7 @@ function Edit( { attributes, setAttributes } ) {
 		buttonIcon,
 		buttonIconPosition,
 		buttonVariant,
+		buttonRadius,
 		accent,
 		defaultAmount,
 	} = attributes;
@@ -348,6 +349,45 @@ function Edit( { attributes, setAttributes } ) {
 										onChange={ ( value ) =>
 											setAttributes( {
 												buttonSize: value,
+											} )
+										}
+									/>
+									<SelectControl
+										label={ __(
+											'Border radius',
+											'giftflow'
+										) }
+										value={ buttonRadius }
+										options={ [
+											{
+												label: __(
+													'Square',
+													'giftflow'
+												),
+												value: 'square',
+											},
+											{
+												label: __(
+													'Soft (default)',
+													'giftflow'
+												),
+												value: 'soft',
+											},
+											{
+												label: __(
+													'Rounded',
+													'giftflow'
+												),
+												value: 'rounded',
+											},
+											{
+												label: __( 'Pill', 'giftflow' ),
+												value: 'pill',
+											},
+										] }
+										onChange={ ( value ) =>
+											setAttributes( {
+												buttonRadius: value,
 											} )
 										}
 									/>

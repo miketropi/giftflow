@@ -521,3 +521,9 @@
 	.gf-v2-overlay.is-closing { opacity: 0; }
 	.gf-v2-chip:hover:not(:disabled), .gf-v2-chip:active:not(:disabled), .gf-v2-segment:active, .gf-v2-btn:active:not(:disabled) { transform: none; }
 }
+
+/* Classic button border radius (the block's Border radius option). Special designs keep their own shape. */
+.giftflow-v2-trigger.gf-v2-trigger--radius-square { border-radius: 0; }
+.giftflow-v2-trigger.gf-v2-trigger--radius-soft { border-radius: 8px; }
+.giftflow-v2-trigger.gf-v2-trigger--radius-rounded { border-radius: 16px; }
+.giftflow-v2-trigger.gf-v2-trigger--radius-pill { border-radius: 999px; }

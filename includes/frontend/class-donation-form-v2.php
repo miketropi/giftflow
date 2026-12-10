@@ -142,6 +142,7 @@ class Donation_Form_V2 extends Base {
 				'button_icon'       => 'none',
 				'button_icon_position' => 'before',
 				'button_variant'       => 'classic',
+				'button_radius'        => 'soft',
 			),
 			(array) $atts,
 			self::SHORTCODE
@@ -173,6 +174,7 @@ class Donation_Form_V2 extends Base {
 			'button_icon'      => self::sanitize_button_icon( (string) $atts['button_icon'] ),
 			'button_icon_position' => self::sanitize_icon_position( (string) $atts['button_icon_position'] ),
 			'button_variant'   => self::sanitize_button_variant( (string) $atts['button_variant'] ),
+			'button_radius'    => self::sanitize_button_radius( (string) $atts['button_radius'] ),
 		);
 
 		// Register here too: the shortcode can render before or after wp_enqueue_scripts.
@@ -224,6 +226,7 @@ class Donation_Form_V2 extends Base {
 			'gf-v2-trigger',
 			'gf-v2-trigger--' . self::sanitize_button_style( (string) ( $args['button_style'] ?? '' ) ),
 			'gf-v2-trigger--' . self::sanitize_button_size( (string) ( $args['button_size'] ?? '' ) ),
+			'gf-v2-trigger--radius-' . self::sanitize_button_radius( (string) ( $args['button_radius'] ?? '' ) ),
 		);
 		if ( ! empty( $args['button_full_width'] ) ) {
 			$classes[] = 'gf-v2-trigger--block';
@@ -1195,6 +1198,16 @@ class Donation_Form_V2 extends Base {
 	 */
 	public static function sanitize_button_style( $value ) {
 		return in_array( $value, array( 'solid', 'outline' ), true ) ? $value : 'solid';
+	}
+
+	/**
+	 * Border radius for the classic button: square, soft (default), rounded or pill.
+	 *
+	 * @param string $value Raw value.
+	 * @return string
+	 */
+	public static function sanitize_button_radius( $value ) {
+		return in_array( $value, array( 'square', 'soft', 'rounded', 'pill' ), true ) ? $value : 'soft';
 	}
 
 	/**
