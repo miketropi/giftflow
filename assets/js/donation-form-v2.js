@@ -2032,7 +2032,10 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 						serverError
 					),
 
-				h(
+
+				slot( 'after_form' )
+			),
+h(
 					'div',
 					{ className: 'gf-v2-footer' },
 					h(
@@ -2058,9 +2061,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 								},
 								submitting ? 'Processing...' : ctaLabel
 						  )
-				),
-				slot( 'after_form' )
-			)
+				)
 			)
 		)
 	);
