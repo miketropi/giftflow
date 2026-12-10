@@ -1803,11 +1803,15 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 				)
 			),
 			h(
+				'div',
+				{ className: 'gf-v2-main' },
+			h(
 				'fieldset',
 				{ className: 'gf-v2-top', disabled: submitting },
 				h( 'h2', { className: 'gf-v2-heading' }, 'Make a donation' ),
 				slot( 'before_form' ),
 
+				( config.donationTypes || [] ).length > 1 &&
 				h(
 					'fieldset',
 					{ className: 'gf-v2-field' },
@@ -2056,6 +2060,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 						  )
 				),
 				slot( 'after_form' )
+			)
 			)
 		)
 	);

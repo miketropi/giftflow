@@ -184,6 +184,8 @@
    Mobile: one column in that order. Desktop (768px and up): campaign and donor information on the left, the donation on the right. */
 .gf-v2-layout { display: flex; flex-direction: column; gap: 20px; }
 .gf-v2-side { display: contents; }
+/* Mobile: the wrapper is transparent so top and bottom keep their order in the column. */
+.gf-v2-main { display: contents; }
 /* Mobile order: campaign, type/amount/reward, donor information, payment and CTA (spec B). */
 .gf-v2-campaign { order: 1; }
 .gf-v2-top { order: 2; }
@@ -197,9 +199,9 @@
 .gf-v2-progress > span { display: block; height: 100%; background: var(--gf-v2-accent); border-radius: var(--gf-v2-radius-pill); }
 @media (min-width: 768px) {
 	.gf-v2-layout { display: grid; grid-template-columns: 307px minmax(0, 1fr); column-gap: 0; row-gap: 16px; align-items: start; align-content: start; }
-	.gf-v2-side { display: grid; grid-column: 1; grid-row: 1 / span 2; gap: 20px; position: sticky; top: 0; align-content: start; align-self: start; }
-	.gf-v2-top { grid-column: 2; grid-row: 1; }
-	.gf-v2-bottom { grid-column: 2; grid-row: 2; }
+	.gf-v2-side { display: grid; grid-column: 1; grid-row: 1; gap: 20px; position: sticky; top: 0; align-content: start; align-self: start; }
+	/* One right-hand item: its height never stretches the left column's rows. */
+	.gf-v2-main { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 }
 
 /* Donation type: segmented control (spec, Donation type). The radios stay in the DOM for keyboard and screen readers. */
