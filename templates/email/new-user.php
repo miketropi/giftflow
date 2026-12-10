@@ -166,7 +166,7 @@ $accent_color = '#0b57d0';
 		<?php esc_html_e( 'Now that your account is set up, here\'s what you can do:', 'giftflow' ); ?>
 	</p>
 	<ul style="margin: 0; padding-left: 1.2rem; opacity: .8; font-size: 0.9rem; line-height: 1.5;">
-		<li><?php esc_html_e( 'Log in to your account using the credentials above', 'giftflow' ); ?></li>
+		<li><?php esc_html_e( 'Set your password using the link above, then log in to your account', 'giftflow' ); ?></li>
 		<li><?php esc_html_e( 'Update your profile information', 'giftflow' ); ?></li>
 		<li><?php esc_html_e( 'Explore our donation campaigns', 'giftflow' ); ?></li>
 		<li><?php esc_html_e( 'Make your donation', 'giftflow' ); ?></li>
