@@ -2051,3 +2051,46 @@ function giftflow_donation_form_v2_validate( array $data ) {
 
 	return $data;
 }
+
+/**
+ * Donate button that opens the Donation Form v2 popup.
+ *
+ * Used by the single campaign template and the Pro blocks. Returns an empty string when
+ * the v2 shortcode is not registered, so callers can fall back to giftflow_donation_button_block_render().
+ *
+ * Accepted keys in $args: buttonText, fullWidth (bool), accent (hex or theme preset),
+ * defaultAmount (number), fundraiserId (int).
+ *
+ * @param int   $campaign_id Campaign post ID.
+ * @param array $args        Button options.
+ * @return string Markup wrapped in .giftflow-donation-button, or ''.
+ */
+function giftflow_donation_form_v2_button_html( $campaign_id, array $args = array() ) {
+	$campaign_id = absint( $campaign_id );
+	if ( ! $campaign_id || ! shortcode_exists( 'giftflow_donation_form_2' ) ) {
+		return '';
+	}
+
+	$atts = array(
+		'campaign_id'       => $campaign_id,
+		'display'           => 'modal',
+		'button_text'       => (string) ( $args['buttonText'] ?? __( 'Donate Now', 'giftflow' ) ),
+		'button_full_width' => ! empty( $args['fullWidth'] ) ? '1' : '0',
+		'accent'            => (string) ( $args['accent'] ?? '' ),
+		'default_amount'    => (string) ( $args['defaultAmount'] ?? '' ),
+		'fundraiser_id'     => absint( $args['fundraiserId'] ?? 0 ),
+	);
+
+	$pairs = array();
+	foreach ( $atts as $name => $value ) {
+		// Empty values and a zero fundraiser are left out, so the shortcode uses its own defaults.
+		if ( '' === (string) $value || ( 'fundraiser_id' === $name && 0 === $value ) ) {
+			continue;
+		}
+		$pairs[] = $name . '="' . esc_attr( (string) $value ) . '"';
+	}
+
+	return '<div class="giftflow-donation-button" data-campaign-id="' . esc_attr( (string) $campaign_id ) . '">'
+		. do_shortcode( '[giftflow_donation_form_2 ' . implode( ' ', $pairs ) . ']' )
+		. '</div>';
+}

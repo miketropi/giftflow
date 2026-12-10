@@ -202,9 +202,25 @@ function giftflow_template_single_campaign_donation_button( int $campaign_id ): 
 		'buttonText'      => esc_html__( 'Donate Now', 'giftflow' ),
 	);
 	$attrs = apply_filters( 'giftflow_single_campaign_donation_button_attributes', $attrs, $campaign_id );
+
+	// Donation Form v2 popup. The v1 button renderer stays as the fallback when v2 is not available.
+	$v2_button = giftflow_donation_form_v2_button_html(
+		$campaign_id,
+		array(
+			'buttonText' => (string) ( $attrs['buttonText'] ?? '' ),
+			'fullWidth'  => ! empty( $attrs['fullWidth'] ),
+			'accent'     => (string) ( $attrs['backgroundColor'] ?? '' ),
+		)
+	);
+
 	echo '<div class="giftflow-single-campaign__donate">';
-	// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-	echo giftflow_donation_button_block_render( $attrs, '', null );
+	if ( '' !== $v2_button ) {
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the v2 helper escapes its own output.
+		echo $v2_button;
+	} else {
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo giftflow_donation_button_block_render( $attrs, '', null );
+	}
 	echo '</div>';
 }
 
