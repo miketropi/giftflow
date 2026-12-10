@@ -1637,9 +1637,25 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 	const goal = Number( config.campaign.goal ) || 0;
 	const raised = Number( config.campaign.raised ) || 0;
 	const percent = goal > 0 ? Math.min( 100, ( raised / goal ) * 100 ) : 0;
+	// Desktop uses the cover image as the card background (CSS); mobile keeps the thumbnail.
+	const campaignImage = config.campaign.image
+		? String( config.campaign.image )
+		: '';
 	const campaignPanel = h(
 		'div',
-		{ className: 'gf-v2-campaign' },
+		{
+			className:
+				'gf-v2-campaign' +
+				( campaignImage ? ' gf-v2-campaign--has-image' : '' ),
+			style: campaignImage
+				? {
+						'--gf-v2-campaign-image': `url("${ campaignImage.replace(
+							/["\\()\s'<>]/g,
+							( c ) => '%' + c.charCodeAt( 0 ).toString( 16 ).padStart( 2, '0' )
+						) }")`,
+				  }
+				: undefined,
+		},
 		config.campaign.image
 			? h( 'img', {
 					className: 'gf-v2-campaign__image',
@@ -1665,7 +1681,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 		),
 		h(
 			'p',
-			{ className: 'gf-v2-muted' },
+			{ className: 'gf-v2-muted gf-v2-campaign__stats' },
 			`${ formatMoney( raised, config ) } raised from ${ formatMoney(
 				goal,
 				config
