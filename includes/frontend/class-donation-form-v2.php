@@ -1122,28 +1122,24 @@ class Donation_Form_V2 extends Base {
 			return '<div class="gf-v2-preview gf-v2-preview--empty">' . esc_html__( 'Choose a campaign in the block settings. Leave it on Automatic to use the campaign this page belongs to.', 'giftflow' ) . '</div>';
 		}
 
-		$title = get_the_title( $campaign_id );
-		$image = get_the_post_thumbnail_url( $campaign_id, 'medium' );
-		$head  = '<div class="gf-v2-preview__head">'
-			. ( $image ? '<img class="gf-v2-preview__image" src="' . esc_url( $image ) . '" alt="" />' : '' )
-			. '<div><p class="gf-v2-preview__label">' . esc_html__( 'Donation form', 'giftflow' ) . '</p>'
-			. '<h3 class="gf-v2-preview__title">' . esc_html( $title ) . '</h3></div></div>';
-
+		// Button template: only the button. Inline template: a skeleton of the form, no content.
 		if ( 'modal' === ( $args['display'] ?? 'inline' ) ) {
-			$body = '<p class="gf-v2-preview__note">' . esc_html__( 'Donate button. Opens the form in a popup on the published page.', 'giftflow' ) . '</p>'
-				. self::render_trigger( $campaign_id, (string) ( $args['button_text'] ?? __( 'Donate Now', 'giftflow' ) ), $args );
-		} else {
-			$chips = '';
-			foreach ( array_slice( self::preset_amounts( $campaign_id ), 0, 4 ) as $amount ) {
-				$chips .= '<span class="gf-v2-preview__chip">' . wp_kses_post( giftflow_render_currency_formatted_amount( $amount ) ) . '</span>';
-			}
-			$accent = (string) ( $args['accent'] ?? '' );
-			$body   = '<div class="gf-v2-preview__chips">' . $chips . '</div>'
-				. '<p class="gf-v2-preview__note">' . esc_html__( 'The live form appears here on the published page.', 'giftflow' ) . '</p>'
-				. '<span class="gf-v2-preview__cta" style="' . esc_attr( '' !== $accent ? '--gf-v2-accent:' . $accent : '' ) . '">' . esc_html__( 'Donate', 'giftflow' ) . '</span>';
+			return '<div class="giftflow-form-v2 gf-v2-preview gf-v2-preview--button">'
+				. self::render_trigger( $campaign_id, (string) ( $args['button_text'] ?? __( 'Donate Now', 'giftflow' ) ), $args )
+				. '</div>';
 		}
 
-		return '<div class="giftflow-form-v2 gf-v2-preview">' . $head . $body . '</div>';
+		$accent = (string) ( $args['accent'] ?? '' );
+		$style  = '' !== $accent ? ' style="' . esc_attr( '--gf-v2-accent:' . $accent ) . '"' : '';
+
+		return '<div class="giftflow-form-v2 gf-v2-preview gf-v2-preview--skeleton" aria-hidden="true"' . $style . '>'
+			. '<span class="gf-v2-skel gf-v2-skel--title"></span>'
+			. '<span class="gf-v2-skel gf-v2-skel--line"></span>'
+			. '<div class="gf-v2-skel__amounts"><span class="gf-v2-skel"></span><span class="gf-v2-skel"></span><span class="gf-v2-skel"></span><span class="gf-v2-skel"></span></div>'
+			. '<span class="gf-v2-skel gf-v2-skel--field"></span>'
+			. '<span class="gf-v2-skel gf-v2-skel--field"></span>'
+			. '<span class="gf-v2-skel gf-v2-skel--cta"></span>'
+			. '</div>';
 	}
 
 	/**

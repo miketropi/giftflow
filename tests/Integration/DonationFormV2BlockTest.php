@@ -161,17 +161,29 @@ final class DonationFormV2BlockTest extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * The editor preview says what to do when no campaign is chosen, and names the campaign otherwise.
+	 * The editor preview: a hint when no campaign is chosen, a skeleton for the inline template,
+	 * and only the button for the button template.
 	 *
 	 * @return void
 	 */
-	public function test_editor_preview_explains_an_empty_block_and_names_the_campaign(): void {
+	public function test_editor_preview_is_a_skeleton_inline_and_only_the_button_for_modal(): void {
 		$this->assertStringContainsString( 'gf-v2-preview--empty', Donation_Form_V2::editor_preview( 0, array() ) );
 
 		$campaign_id = $this->campaign( 'Books for schools' );
-		$preview     = Donation_Form_V2::editor_preview( $campaign_id, array( 'display' => 'inline' ) );
 
-		$this->assertStringContainsString( 'Books for schools', $preview );
-		$this->assertStringNotContainsString( 'gf-v2-preview--empty', $preview );
+		$inline = Donation_Form_V2::editor_preview( $campaign_id, array( 'display' => 'inline' ) );
+		$this->assertStringContainsString( 'gf-v2-preview--skeleton', $inline );
+		$this->assertStringNotContainsString( 'Books for schools', $inline );
+
+		$modal = Donation_Form_V2::editor_preview(
+			$campaign_id,
+			array(
+				'display'     => 'modal',
+				'button_text' => 'Give now',
+			)
+		);
+		$this->assertStringContainsString( 'gf-v2-trigger', $modal );
+		$this->assertStringContainsString( 'Give now', $modal );
+		$this->assertStringNotContainsString( 'gf-v2-skel', $modal );
 	}
 }

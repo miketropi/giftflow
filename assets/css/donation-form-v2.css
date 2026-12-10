@@ -378,23 +378,21 @@
 	.giftflow-v2-trigger.gf-v2-trigger:active:not(:disabled) { transform: none; }
 }
 
-/* Block editor preview (static; the live form renders on the page). */
-.gf-v2-preview {
-	box-sizing: border-box; padding: 20px; border: 1px solid var(--gf-v2-line); border-radius: var(--gf-v2-radius-card);
-	background: var(--gf-v2-paper); color: var(--gf-v2-ink);
+/* Block editor preview (static). Inline: a skeleton of the form. Button: only the button. */
+.gf-v2-preview { box-sizing: border-box; }
+.gf-v2-preview--empty {
+	padding: 20px; border: 1px dashed var(--gf-v2-line-strong); border-radius: var(--gf-v2-radius-card);
+	font-size: 14px; color: var(--gf-v2-muted);
 }
-.gf-v2-preview--empty { font-size: 14px; color: var(--gf-v2-muted); border-style: dashed; }
-.gf-v2-preview__head { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
-.gf-v2-preview__image { width: 64px; height: 64px; border-radius: var(--gf-v2-radius-control); object-fit: cover; flex: none; }
-.gf-v2-preview__label { margin: 0 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--gf-v2-muted); }
-.gf-v2-preview__title { margin: 0; font-size: 18px; line-height: 1.25; }
-.gf-v2-preview__chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-.gf-v2-preview__chip {
-	padding: 8px 14px; border: 1px solid var(--gf-v2-line-strong); border-radius: var(--gf-v2-radius-control); font-weight: 600; font-size: 14px;
+.gf-v2-preview--button { display: flex; }
+.gf-v2-preview--skeleton { display: grid; gap: 14px; max-width: 520px; padding: 20px; box-sizing: border-box; border: 1px solid var(--gf-v2-line); border-radius: var(--gf-v2-radius-card); background: var(--gf-v2-paper); }
+.gf-v2-skel {
+	display: block; height: 14px; border-radius: var(--gf-v2-radius-control, 8px);
+	background: var(--gf-v2-surface, #f4f4f4);
 }
-.gf-v2-preview__note { margin: 0 0 12px; font-size: 13px; color: var(--gf-v2-muted); }
-.gf-v2-preview__cta {
-	display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 22px;
-	border-radius: var(--gf-v2-radius-control); background: var(--gf-v2-accent, var(--wp--preset--color--primary, #7f4d3e));
-	color: var(--wp--preset--color--base, #ffffff); font-weight: 600;
-}
+.gf-v2-skel--title { width: 55%; height: 22px; }
+.gf-v2-skel--line { width: 35%; }
+.gf-v2-skel__amounts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.gf-v2-skel__amounts .gf-v2-skel { height: 40px; }
+.gf-v2-skel--field { height: 40px; }
+.gf-v2-skel--cta { height: 44px; width: 100%; background: var(--gf-v2-line, #e5e5e5); }
