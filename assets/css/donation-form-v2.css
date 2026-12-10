@@ -138,11 +138,15 @@
 .gf-v2-overlay {
 	position: fixed; inset: 0; background: rgba(20, 12, 6, 0.55);
 	display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 99999;
+	/* The overlay scrolls, not the panel: the panel keeps its natural height, so the page-level scrollbar sits at the edge of the screen. */
+	overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
 }
 .gf-v2-modal {
 	position: relative; background: var(--gf-v2-paper); border-radius: var(--gf-v2-radius-modal);
 	/* Two columns on desktop (spec A), so the modal is wider than the inline form. */
-	width: min(1010px, 100%); max-height: calc(100vh - 32px); overflow: auto; padding: 24px; box-sizing: border-box;
+	width: min(1010px, 100%); padding: 24px; box-sizing: border-box;
+	/* Auto margins centre the panel while it fits and fall back to the top edge when it overflows, so nothing is clipped. */
+	margin: auto;
 }
 .gf-v2-close {
 	position: absolute; top: 12px; right: 12px; z-index: 3; width: 40px; height: 40px; box-sizing: border-box; padding: 0;
@@ -153,8 +157,9 @@
 .gf-v2-close:hover { background: var(--gf-v2-surface); border-color: var(--gf-v2-line-strong); }
 .gf-v2-close:active { background: var(--gf-v2-line); }
 @media (max-width: 767px) {
-	.gf-v2-overlay { align-items: flex-end; padding: 0; }
-	.gf-v2-modal { width: 100%; max-height: 92vh; border-radius: 20px 20px 0 0; padding: 20px; }
+	/* Bottom sheet: the sheet leaves a strip of backdrop at the top so it reads as a sheet, and the overlay scrolls when the form is long. */
+	.gf-v2-overlay { align-items: flex-end; padding: 8vh 0 0; }
+	.gf-v2-modal { width: 100%; border-radius: 20px 20px 0 0; padding: 20px; }
 	/* Touch target 44px, and the title keeps clear of the close button over the sticky header. */
 	.gf-v2-close { top: 8px; right: 8px; width: 44px; height: 44px; }
 	.gf-v2-modal .gf-v2-campaign__title { padding-right: 44px; }
