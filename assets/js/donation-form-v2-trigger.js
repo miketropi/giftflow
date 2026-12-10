@@ -59,6 +59,15 @@
 				return;
 			}
 
+			// A special design can hold the popup until its own effect has played (wipe: until "Thanks!" shows).
+			// Capped, so a stalled effect never blocks the donor.
+			if ( button.gfEffectHold ) {
+				await Promise.race( [
+					button.gfEffectHold,
+					new Promise( ( resolve ) => setTimeout( resolve, 1500 ) ),
+				] );
+			}
+
 			window.GiftFlowDonationFormV2.openModal( json.data.config );
 		} catch ( e ) {
 			showError( button, 'Network error. Please try again.' );

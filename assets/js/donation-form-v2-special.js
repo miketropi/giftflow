@@ -126,6 +126,8 @@ const designs = {
 		gsap.set( done, { yPercent: 120, opacity: 0 } );
 
 		// Accent sweep across the button, the label becomes the thank-you, then everything resets.
+		let release = null;
+
 		const sequence = gsap
 			.timeline( {
 				paused: true,
@@ -188,13 +190,18 @@ const designs = {
 				'<0.1'
 			)
 			.call( () => button.classList.remove( 'is-swept' ), null, '<0.2' )
-			.set( wipe, { xPercent: -105 } );
+			.set( wipe, { xPercent: -105 } )
+			// Thanks! has been on screen for about 0.3s: let the popup open now.
+			.call( () => release && release(), null, 1.2 );
 
 		button.addEventListener( 'click', () => {
 			if ( button.dataset.gfWiping ) {
 				return;
 			}
 			button.dataset.gfWiping = '1';
+			button.gfEffectHold = new Promise( ( resolve ) => {
+				release = resolve;
+			} );
 			sequence.restart();
 		} );
 	},
