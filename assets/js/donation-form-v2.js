@@ -495,7 +495,7 @@ function initialState( config ) {
 	const preset = presets.includes( defaultAmount ) ? defaultAmount : null;
 
 	return {
-		type: types[ 0 ] || '',
+		type: config.initialType || types[ 0 ] || '',
 		amount: String( preset !== null ? preset : defaultAmount ),
 		name: config.donor.name,
 		cardName: config.donor.name,

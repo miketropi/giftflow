@@ -81,6 +81,36 @@ class Donation_Form_V2 extends Base {
 		add_action( 'wp_ajax_nopriv_' . self::AJAX_PAYPAL_CAPTURE, array( $this, 'ajax_paypal_capture' ) );
 
 		add_action( 'wp_enqueue_scripts', array( $this, 'register_assets' ) );
+		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_everywhere' ), 20 );
+	}
+
+	/**
+	 * Loads the popup on every front-end page, so third-party code can open it with the
+	 * giftflow:open-donate-v2 event without a block or shortcode on the page.
+	 *
+	 * Off by default. Enable with: add_filter( 'giftflow_donation_form_v2_load_everywhere', '__return_true' );
+	 *
+	 * @return void
+	 */
+	public function enqueue_everywhere() {
+		if ( ! apply_filters( 'giftflow_donation_form_v2_load_everywhere', false ) ) {
+			return;
+		}
+
+		$this->register_assets();
+		wp_enqueue_script( self::SCRIPT_HANDLE );
+		wp_enqueue_style( self::STYLE_HANDLE );
+		wp_localize_script(
+			self::TRIGGER_HANDLE,
+			'giftflowDonationFormV2',
+			array(
+				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+				'nonce'   => wp_create_nonce( self::NONCE_GET_FORM ),
+			)
+		);
+		wp_enqueue_script( self::TRIGGER_HANDLE );
+		self::enqueue_recaptcha();
+		self::enqueue_stripe();
 	}
 
 	/**
@@ -388,6 +418,9 @@ class Donation_Form_V2 extends Base {
 		$default_amount = isset( $_REQUEST['default_amount'] ) ? (float) sanitize_text_field( wp_unslash( $_REQUEST['default_amount'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$fundraiser_id  = isset( $_REQUEST['fundraiser_id'] ) ? absint( wp_unslash( $_REQUEST['fundraiser_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$accent         = isset( $_REQUEST['accent'] ) ? self::sanitize_accent( sanitize_text_field( wp_unslash( $_REQUEST['accent'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$donation_type  = isset( $_REQUEST['donation_type'] ) ? sanitize_key( wp_unslash( $_REQUEST['donation_type'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$donor_name     = isset( $_REQUEST['donor_name'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['donor_name'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$donor_email    = isset( $_REQUEST['donor_email'] ) ? sanitize_email( wp_unslash( $_REQUEST['donor_email'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
 		wp_send_json_success(
 			array(
@@ -399,6 +432,9 @@ class Donation_Form_V2 extends Base {
 						'class'          => '',
 						'fundraiser_id'  => $fundraiser_id,
 						'accent'         => $accent,
+						'donation_type' => $donation_type,
+						'donor_name'     => $donor_name,
+						'donor_email'    => $donor_email,
 					)
 				),
 			)
@@ -1074,6 +1110,16 @@ class Donation_Form_V2 extends Base {
 
 		$user = is_user_logged_in() ? wp_get_current_user() : null;
 
+		$donation_types = self::donation_types( $campaign_id );
+		$requested_type = (string) ( $args['donation_type'] ?? '' );
+		$initial_type   = $donation_types[0]['value'] ?? '';
+		foreach ( $donation_types as $type ) {
+			if ( isset( $type['value'] ) && $type['value'] === $requested_type ) {
+				$initial_type = $requested_type;
+				break;
+			}
+		}
+
 		$config = array(
 			'contractVersion' => self::CONTRACT_VERSION,
 			'campaign'        => array(
@@ -1098,7 +1144,8 @@ class Donation_Form_V2 extends Base {
 				'max'         => self::max_amount(),
 				'step'        => (float) apply_filters( 'giftflow_donation_form_v2_amount_step', 0.01 ),
 			),
-			'donationTypes'   => self::donation_types( $campaign_id ),
+			'donationTypes'   => $donation_types,
+			'initialType'     => $initial_type,
 			'recurring'       => array(
 				'interval'      => self::campaign_interval( $campaign_id ),
 				'label'         => self::interval_label( self::campaign_interval( $campaign_id ) ),
@@ -1109,8 +1156,8 @@ class Donation_Form_V2 extends Base {
 			// Gateway ids that can take a monthly donation. Bank transfer is not one of them.
 			'recurringGateways' => self::recurring_gateway_ids(),
 			'donor'           => array(
-				'name'     => $user ? (string) $user->display_name : '',
-				'email'    => $user ? (string) $user->user_email : '',
+				'name'     => $user ? (string) $user->display_name : (string) ( $args['donor_name'] ?? '' ),
+				'email'    => $user ? (string) $user->user_email : (string) ( $args['donor_email'] ?? '' ),
 				'readonly' => (bool) $user,
 			),
 			'display'         => isset( $args['display'] ) ? (string) $args['display'] : 'inline',

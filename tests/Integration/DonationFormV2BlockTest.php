@@ -247,6 +247,52 @@ final class DonationFormV2BlockTest extends \WP_UnitTestCase {
 	 * @return void
 	 */
 	/**
+	 * The popup config starts on the requested donation type when it is offered, and on the first type otherwise.
+	 * Guests can pre-fill the donor; logged-in visitors always use their own account details.
+	 *
+	 * @return void
+	 */
+	public function test_config_honours_the_requested_type_and_donor_for_guests_only(): void {
+		$campaign_id = $this->campaign();
+		update_post_meta( $campaign_id, '_one_time', 1 );
+
+		$config = Donation_Form_V2::build_config(
+			$campaign_id,
+			array(
+				'donation_type' => 'one-time',
+				'donor_name'    => 'Ada Donor',
+				'donor_email'   => 'ada@example.com',
+			)
+		);
+		$this->assertSame( 'one-time', $config['initialType'] );
+		$this->assertSame( 'Ada Donor', $config['donor']['name'] );
+		$this->assertSame( 'ada@example.com', $config['donor']['email'] );
+
+		$fallback = Donation_Form_V2::build_config( $campaign_id, array( 'donation_type' => 'recurring' ) );
+		$this->assertSame( 'one-time', $fallback['initialType'] );
+
+		$user_id = $this->factory->user->create(
+			array(
+				'display_name' => 'Logged In',
+				'user_email'   => 'member@example.com',
+			)
+		);
+		wp_set_current_user( $user_id );
+		$member = Donation_Form_V2::build_config(
+			$campaign_id,
+			array(
+				'donor_name' => 'Ignored',
+				'donor_email' => 'ignored@example.com',
+			)
+		);
+		wp_set_current_user( 0 );
+
+		$this->assertSame( 'Logged In', $member['donor']['name'] );
+		$this->assertSame( 'member@example.com', $member['donor']['email'] );
+		$this->assertTrue( $member['donor']['readonly'] );
+	}
+
+	/**
 	 * Border radius is limited to the known values and only styles the classic button.
 	 */
 	public function test_border_radius_is_limited_and_applied_to_the_classic_button(): void {
