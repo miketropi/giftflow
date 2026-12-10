@@ -196,7 +196,7 @@
 .gf-v2-progress { height: 8px; border-radius: var(--gf-v2-radius-pill); background: color-mix(in srgb, var(--gf-v2-ink) 12%, var(--gf-v2-paper)); overflow: hidden; }
 .gf-v2-progress > span { display: block; height: 100%; background: var(--gf-v2-accent); border-radius: var(--gf-v2-radius-pill); }
 @media (min-width: 768px) {
-	.gf-v2-layout { display: grid; grid-template-columns: 307px minmax(0, 1fr); column-gap: 0; row-gap: 16px; align-items: start; }
+	.gf-v2-layout { display: grid; grid-template-columns: 307px minmax(0, 1fr); column-gap: 0; row-gap: 16px; align-items: start; align-content: start; }
 	.gf-v2-side { display: grid; grid-column: 1; grid-row: 1 / span 2; gap: 20px; position: sticky; top: 0; align-content: start; align-self: start; }
 	.gf-v2-top { grid-column: 2; grid-row: 1; }
 	.gf-v2-bottom { grid-column: 2; grid-row: 2; }
