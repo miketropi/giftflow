@@ -187,7 +187,7 @@ class Donation_Form_V2 extends Base {
 		$disabled = ! $state['open'];
 
 		return sprintf(
-			'<button type="button" class="donation-btn giftflow-v2-trigger %1$s" data-campaign-id="%2$d" data-campaign-title="%3$s" data-preset-amount="%4$s" data-fundraiser-id="%7$d"%5$s>%6$s</button>',
+			'<button type="button" class="donation-btn giftflow-v2-trigger %1$s" aria-haspopup="dialog" data-campaign-id="%2$d" data-campaign-title="%3$s" data-preset-amount="%4$s" data-fundraiser-id="%7$d"%5$s>%6$s</button>',
 			esc_attr( $args['class'] ),
 			esc_attr( (string) $campaign_id ),
 			esc_attr( get_the_title( $campaign_id ) ),
