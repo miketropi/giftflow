@@ -316,7 +316,7 @@ class Donation_Form_V2 extends Base {
 				$chev = '<svg class="gf-v2-special__chev" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 				return $label . '<span class="gf-v2-special__chevs" aria-hidden="true">' . $chev . $chev . $chev . '</span>';
 			case 'wipe':
-				return '<span class="gf-v2-special__clip" aria-hidden="true"><span class="gf-v2-special__wipe"></span></span><span class="gf-v2-special__ping" aria-hidden="true"></span>' . $label
+				return '<span class="gf-v2-special__wipe" aria-hidden="true"></span>' . $label
 					. '<span class="gf-v2-special__done" aria-hidden="true">' . esc_html__( 'Thanks!', 'giftflow' ) . '</span>';
 		}
 

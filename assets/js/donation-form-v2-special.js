@@ -45,6 +45,25 @@ function press( button ) {
 	);
 }
 
+/**
+ * Splits a label into one inline span per letter. Spaces stay as non-breaking spaces.
+ *
+ * @param {HTMLElement} el Label element.
+ * @return {HTMLElement[]} Letter spans.
+ */
+function splitLetters( el ) {
+	const text = el.textContent;
+	el.textContent = '';
+
+	return Array.from( text ).map( ( ch ) => {
+		const span = document.createElement( 'span' );
+		span.className = 'gf-v2-char';
+		span.textContent = ch === ' ' ? '\u00a0' : ch;
+		el.appendChild( span );
+		return span;
+	} );
+}
+
 const designs = {
 	glow( button ) {
 		const ring = button.querySelector( '.gf-v2-special__ring' );
@@ -242,33 +261,32 @@ const designs = {
 		if ( ! wipe || ! label || ! done ) {
 			return;
 		}
-		const ping = button.querySelector( '.gf-v2-special__ping' );
-
 		gsap.set( wipe, { opacity: 1, xPercent: -105, skewX: -12 } );
 		gsap.set( done, { yPercent: 120, opacity: 0 } );
 
-		// Idle: a thin accent ring opens from the edge of the button and fades, every few seconds.
-		// It pauses while the button is hovered or clicked.
-		const pingLoop = ping
+		// Idle: the letters of the label rise in a wave, left to right, every few seconds.
+		// The text is split into letters once. Each letter is a normal inline span, so the label reads as one word.
+		const letters = splitLetters( label );
+		const wave = letters.length
 			? gsap.timeline( { repeat: -1, repeatDelay: 2.2 } ).fromTo(
-					ping,
-					{ scale: 1.04, opacity: 0.9 },
+					letters,
+					{ y: 0 },
 					{
-						scale: 1.2,
-						opacity: 0,
-						duration: 1.5,
+						y: -3,
+						duration: 0.22,
 						ease: 'power2.out',
+						stagger: { each: 0.045, yoyo: true, repeat: 1 },
 					}
 			  )
 			: null;
 		const idle = ( on ) => {
-			if ( ! pingLoop ) {
+			if ( ! wave ) {
 				return;
 			}
 			if ( on ) {
-				pingLoop.play();
+				wave.play();
 			} else {
-				pingLoop.pause();
+				wave.pause();
 			}
 		};
 
