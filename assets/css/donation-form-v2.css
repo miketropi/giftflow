@@ -416,6 +416,8 @@
 	background: var(--gf-v2-trigger-accent); color: var(--gf-v2-trigger-on-accent);
 }
 .giftflow-v2-trigger.gf-v2-trigger--special:active:not(:disabled) { transform: none; }
+/* While the form request runs the button is disabled, but the effect should stay at full strength. */
+.giftflow-v2-trigger.gf-v2-trigger--special[aria-busy="true"]:disabled { opacity: 1; }
 .gf-v2-special__label { position: relative; z-index: 1; display: inline-block; }
 
 /* Glow: dark pill with a rotating multi-colour border on hover. */
