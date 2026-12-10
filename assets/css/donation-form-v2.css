@@ -152,19 +152,23 @@
 .gf-v2-close {
 	position: fixed; top: 12px; right: 12px; z-index: 3; width: 40px; height: 40px; box-sizing: border-box; padding: 0;
 	display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--gf-v2-line); border-radius: 50%;
-	background: var(--gf-v2-paper); color: var(--gf-v2-ink); font-size: 26px; line-height: 1; cursor: pointer;
-	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); transition: background-color 160ms ease, border-color 160ms ease;
+	background: var(--gf-v2-paper); color: var(--gf-v2-ink); cursor: pointer;
+	box-shadow: 0 2px 6px rgba(20, 12, 6, 0.12), 0 1px 2px rgba(20, 12, 6, 0.08);
+	transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
-.gf-v2-close:hover { background: var(--gf-v2-surface); border-color: var(--gf-v2-line-strong); }
-.gf-v2-close:active { background: var(--gf-v2-line); }
+.gf-v2-close svg { display: block; width: 16px; height: 16px; pointer-events: none; }
+.gf-v2-close:hover { background: var(--gf-v2-surface); border-color: var(--gf-v2-line-strong); box-shadow: 0 4px 12px rgba(20, 12, 6, 0.16), 0 1px 2px rgba(20, 12, 6, 0.08); }
+.gf-v2-close:active { background: var(--gf-v2-line); transform: scale(0.94); }
+.gf-v2-close:focus-visible { outline: 2px solid var(--gf-v2-accent); outline-offset: 2px; }
 @media (max-width: 767px) {
 	/* Bottom sheet: a strip of backdrop stays above it, tall enough for the close button; the overlay scrolls when the form is long. */
 	.gf-v2-overlay { align-items: flex-end; padding: max(8vh, 60px) 0 0; }
 	.gf-v2-modal { width: 100%; border-radius: 20px 20px 0 0; padding: 20px; }
 	/* Touch target 44px, sitting in the backdrop strip above the sheet. */
 	.gf-v2-close { top: 8px; right: 8px; width: 44px; height: 44px; }
+	.gf-v2-close svg { width: 18px; height: 18px; }
 }
-@media (prefers-reduced-motion: reduce) { .gf-v2-btn, .gf-v2-chip { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .gf-v2-btn, .gf-v2-chip, .gf-v2-close { transition: none; } .gf-v2-close:active { transform: none; } }
 
 /* Stripe card field: sits where the other inputs sit. */
 .giftflow-form-v2 .gf-v2-stripe-card {

@@ -2118,7 +2118,25 @@ function openModal( config ) {
 	closeButton.type = 'button';
 	closeButton.className = 'gf-v2-close';
 	closeButton.setAttribute( 'aria-label', 'Close' );
-	closeButton.textContent = '×';
+	// Inline SVG glyph: centred by geometry, not by the font's line box.
+	const closeIcon = overlay.ownerDocument.createElementNS(
+		'http://www.w3.org/2000/svg',
+		'svg'
+	);
+	closeIcon.setAttribute( 'viewBox', '0 0 16 16' );
+	closeIcon.setAttribute( 'aria-hidden', 'true' );
+	closeIcon.setAttribute( 'focusable', 'false' );
+	const closePath = overlay.ownerDocument.createElementNS(
+		'http://www.w3.org/2000/svg',
+		'path'
+	);
+	closePath.setAttribute( 'd', 'M3.5 3.5l9 9M12.5 3.5l-9 9' );
+	closePath.setAttribute( 'fill', 'none' );
+	closePath.setAttribute( 'stroke', 'currentColor' );
+	closePath.setAttribute( 'stroke-width', '1.75' );
+	closePath.setAttribute( 'stroke-linecap', 'round' );
+	closeIcon.appendChild( closePath );
+	closeButton.appendChild( closeIcon );
 	overlay.insertBefore( closeButton, panel );
 
 	// Bridge inputs sit outside the React root, like inline mode, so React never removes them.
