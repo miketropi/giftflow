@@ -262,20 +262,20 @@ function Edit( { attributes, setAttributes } ) {
 										value: 'classic',
 									},
 									{
-										label: __( 'Heartbeat', 'giftflow' ),
-										value: 'heartbeat',
+										label: __( 'Glow', 'giftflow' ),
+										value: 'glow',
 									},
 									{
-										label: __( 'Shine', 'giftflow' ),
-										value: 'shine',
+										label: __( 'Fly', 'giftflow' ),
+										value: 'fly',
 									},
 									{
-										label: __( 'Ticket', 'giftflow' ),
-										value: 'ticket',
+										label: __( 'Chevron', 'giftflow' ),
+										value: 'chevron',
 									},
 									{
-										label: __( 'Coin', 'giftflow' ),
-										value: 'coin',
+										label: __( 'Wipe', 'giftflow' ),
+										value: 'wipe',
 									},
 								] }
 								help={ __(

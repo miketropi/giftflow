@@ -308,14 +308,16 @@ class Donation_Form_V2 extends Base {
 		$label = '<span class="gf-v2-special__label">' . esc_html( $text ) . '</span>';
 
 		switch ( $variant ) {
-			case 'heartbeat':
-				return '<svg class="gf-v2-special__heart" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.3 2.6 4.5 6.3 4.5c2.2 0 3.6 1.2 4.4 2.5.8-1.3 2.2-2.5 4.4-2.5 3.7 0 5.4 3.8 3.9 7.3C19.5 16.4 12 21 12 21z"/></svg>' . $label;
-			case 'shine':
-				return '<span class="gf-v2-special__shine" aria-hidden="true"></span>' . $label;
-			case 'ticket':
-				return '<svg class="gf-v2-special__ticket" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span class="gf-v2-special__tear" aria-hidden="true"></span>' . $label;
-			case 'coin':
-				return $label . '<svg class="gf-v2-special__coin" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10.5" fill="#e8b53b" stroke="#a87812" stroke-width="1.5"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#c99422" stroke-width="1.2"/></svg>';
+			case 'glow':
+				return '<span class="gf-v2-special__ring" aria-hidden="true"></span><span class="gf-v2-special__core" aria-hidden="true"></span>' . $label;
+			case 'fly':
+				return '<svg class="gf-v2-special__plane" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>' . $label;
+			case 'chevron':
+				$chev = '<svg class="gf-v2-special__chev" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M4 2l4 4-4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+				return $label . '<span class="gf-v2-special__chevs" aria-hidden="true">' . $chev . $chev . $chev . '</span>';
+			case 'wipe':
+				return '<span class="gf-v2-special__wipe" aria-hidden="true"></span>' . $label
+					. '<span class="gf-v2-special__done" aria-hidden="true">' . esc_html__( 'Thanks!', 'giftflow' ) . '</span>';
 		}
 
 		return $label;
@@ -1212,7 +1214,7 @@ class Donation_Form_V2 extends Base {
 	 * @return string
 	 */
 	public static function sanitize_button_variant( $value ) {
-		return in_array( $value, array( 'classic', 'heartbeat', 'shine', 'ticket', 'coin' ), true ) ? $value : 'classic';
+		return in_array( $value, array( 'classic', 'glow', 'fly', 'chevron', 'wipe' ), true ) ? $value : 'classic';
 	}
 
 	/**

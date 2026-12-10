@@ -1,9 +1,10 @@
 /**
  * Donation Form v2: motion for the special button designs.
  *
- * Heartbeat, shine, ticket and coin. GSAP drives the motion. The trigger script
- * (donation-form-v2-trigger.js) still opens the popup on click. With reduced
- * motion enabled, no tween runs and the button keeps its static look.
+ * Glow, fly, chevron and wipe, after the reference: a rotating gradient border, a paper plane
+ * that flies out and back, chevrons that run on hover, and a sweep that swaps the label for a
+ * thank-you on click. GSAP drives the motion. The trigger script (donation-form-v2-trigger.js)
+ * still opens the popup. With reduced motion, no tween runs and each design keeps its static look.
  *
  * @package
  */
@@ -14,163 +15,177 @@ const reduceMotion = window.matchMedia(
 ).matches;
 
 const designs = {
-	heartbeat( button ) {
-		const heart = button.querySelector( '.gf-v2-special__heart' );
-
-		// Idle: a double beat, then a pause.
-		if ( heart ) {
-			gsap.timeline( { repeat: -1, repeatDelay: 0.9 } )
-				.to( heart, {
-					scale: 1.22,
-					duration: 0.14,
-					ease: 'power2.out',
-				} )
-				.to( heart, { scale: 1, duration: 0.16, ease: 'power2.in' } )
-				.to( heart, {
-					scale: 1.12,
-					duration: 0.12,
-					ease: 'power2.out',
-				} )
-				.to( heart, {
-					scale: 1,
-					duration: 0.45,
-					ease: 'elastic.out(1, 0.4)',
-				} );
+	glow( button ) {
+		const ring = button.querySelector( '.gf-v2-special__ring' );
+		if ( ! ring ) {
+			return;
 		}
 
+		// Centre the oversized gradient on the button, then spin it; the core hides everything but the rim.
+		gsap.set( ring, { xPercent: -50, yPercent: -50, autoAlpha: 0 } );
+		const spin = gsap.to( ring, {
+			rotation: 360,
+			duration: 2.4,
+			ease: 'none',
+			repeat: -1,
+			paused: true,
+		} );
+
 		button.addEventListener( 'mouseenter', () => {
-			gsap.to( button, { y: -3, duration: 0.35, ease: 'power3.out' } );
-		} );
-		button.addEventListener( 'mouseleave', () => {
-			gsap.to( button, {
-				y: 0,
-				scale: 1,
-				duration: 0.35,
-				ease: 'power3.out',
-			} );
-		} );
-		button.addEventListener( 'pointerdown', () => {
-			gsap.to( button, {
-				scale: 0.94,
-				duration: 0.12,
+			spin.play();
+			gsap.to( ring, {
+				autoAlpha: 1,
+				duration: 0.3,
 				ease: 'power2.out',
 			} );
 		} );
-		button.addEventListener( 'pointerup', () => {
-			gsap.to( button, {
-				scale: 1,
-				duration: 0.5,
-				ease: 'elastic.out(1, 0.5)',
-			} );
-			if ( heart ) {
-				// Rotation only, so the idle beat on scale keeps running.
-				gsap.fromTo(
-					heart,
-					{ rotation: -18 },
-					{ rotation: 0, duration: 0.7, ease: 'elastic.out(1, 0.3)' }
-				);
-			}
-		} );
-	},
-
-	shine( button ) {
-		const sheen = button.querySelector( '.gf-v2-special__shine' );
-		if ( ! sheen ) {
-			return;
-		}
-
-		// One sweep, repeated while idle. A hover restarts it.
-		const sweep = gsap
-			.timeline( { repeat: -1, repeatDelay: 2.6 } )
-			.fromTo(
-				sheen,
-				{ xPercent: -160 },
-				{ xPercent: 280, duration: 0.9, ease: 'power2.inOut' }
-			);
-
-		button.addEventListener( 'mouseenter', () => sweep.restart() );
-		button.addEventListener( 'click', () => {
-			gsap.fromTo(
-				button,
-				{ scale: 0.96 },
-				{ scale: 1, duration: 0.5, ease: 'back.out(2.5)' }
-			);
-		} );
-	},
-
-	ticket( button ) {
-		const stub = button.querySelector( '.gf-v2-special__ticket' );
-
-		button.addEventListener( 'mouseenter', () => {
-			gsap.to( button, {
-				rotation: -1.5,
-				y: -2,
-				duration: 0.35,
-				ease: 'power3.out',
-			} );
-		} );
 		button.addEventListener( 'mouseleave', () => {
-			gsap.to( button, {
-				rotation: 0,
-				y: 0,
-				duration: 0.45,
-				ease: 'elastic.out(1, 0.5)',
+			gsap.to( ring, {
+				autoAlpha: 0,
+				duration: 0.3,
+				ease: 'power2.out',
+				onComplete: () => spin.pause(),
 			} );
-		} );
-		button.addEventListener( 'click', () => {
-			// Stamp: the button compresses, then springs back; the stub tears a little.
-			gsap.fromTo(
-				button,
-				{ scale: 0.94 },
-				{ scale: 1, duration: 0.6, ease: 'elastic.out(1, 0.4)' }
-			);
-			if ( stub ) {
-				gsap.fromTo(
-					stub,
-					{ x: 0 },
-					{
-						x: 4,
-						duration: 0.12,
-						yoyo: true,
-						repeat: 3,
-						ease: 'power1.inOut',
-					}
-				);
-			}
 		} );
 	},
 
-	coin( button ) {
-		const coin = button.querySelector( '.gf-v2-special__coin' );
-		if ( ! coin ) {
+	fly( button ) {
+		const plane = button.querySelector( '.gf-v2-special__plane' );
+		if ( ! plane ) {
+			return;
+		}
+		const label = button.querySelector( '.gf-v2-special__label' );
+
+		// The label slides right, the plane flies out, then returns from the left.
+		const fly = gsap
+			.timeline( { paused: true } )
+			.to(
+				label,
+				{ x: 16, opacity: 0.2, duration: 0.3, ease: 'power2.in' },
+				0
+			)
+			.to(
+				plane,
+				{ x: 110, opacity: 0, duration: 0.3, ease: 'power2.in' },
+				0
+			)
+			.set( plane, { x: -26 } )
+			.to( plane, {
+				x: 0,
+				opacity: 1,
+				duration: 0.45,
+				ease: 'power3.out',
+			} )
+			.to(
+				label,
+				{ x: 0, opacity: 1, duration: 0.3, ease: 'power2.out' },
+				'<0.15'
+			);
+
+		button.addEventListener( 'mouseenter', () => fly.restart() );
+	},
+
+	chevron( button ) {
+		const chevs = button.querySelectorAll( '.gf-v2-special__chev' );
+		if ( ! chevs.length ) {
 			return;
 		}
 
-		gsap.set( coin, { autoAlpha: 0, y: -40 } );
+		// Chevrons run left to right in a loop while hovered.
+		const run = gsap.fromTo(
+			chevs,
+			{ opacity: 0.2, x: -3 },
+			{
+				opacity: 1,
+				x: 3,
+				duration: 0.35,
+				stagger: 0.12,
+				repeat: -1,
+				yoyo: true,
+				ease: 'power1.inOut',
+				paused: true,
+			}
+		);
+
+		button.addEventListener( 'mouseenter', () => run.play() );
+		button.addEventListener( 'mouseleave', () => {
+			run.pause();
+			gsap.to( chevs, { opacity: 1, x: 0, duration: 0.2 } );
+		} );
+	},
+
+	wipe( button ) {
+		const wipe = button.querySelector( '.gf-v2-special__wipe' );
+		const label = button.querySelector( '.gf-v2-special__label' );
+		const done = button.querySelector( '.gf-v2-special__done' );
+		if ( ! wipe || ! label || ! done ) {
+			return;
+		}
+
+		gsap.set( wipe, { opacity: 1, xPercent: -105, skewX: -12 } );
+		gsap.set( done, { yPercent: 120, opacity: 0 } );
+
+		// Accent sweep across the button, the label becomes the thank-you, then everything resets.
+		const sequence = gsap
+			.timeline( {
+				paused: true,
+				onComplete: () => {
+					button.dataset.gfWiping = '';
+				},
+			} )
+			.fromTo(
+				wipe,
+				{ xPercent: -105 },
+				{ xPercent: 0, duration: 0.45, ease: 'power2.inOut' }
+			)
+			.call( () => button.classList.add( 'is-swept' ), null, 0.3 )
+			.to(
+				label,
+				{
+					yPercent: -120,
+					opacity: 0,
+					duration: 0.3,
+					ease: 'power2.in',
+				},
+				0.45
+			)
+			.to(
+				done,
+				{
+					yPercent: 0,
+					opacity: 1,
+					duration: 0.35,
+					ease: 'back.out(2)',
+				},
+				0.55
+			)
+			.to( {}, { duration: 1.4 } )
+			.to( done, {
+				yPercent: -120,
+				opacity: 0,
+				duration: 0.25,
+				ease: 'power2.in',
+			} )
+			.to(
+				label,
+				{ yPercent: 0, opacity: 1, duration: 0.3, ease: 'power2.out' },
+				'<0.1'
+			)
+			.fromTo(
+				wipe,
+				{ xPercent: 0 },
+				{ xPercent: 105, duration: 0.4, ease: 'power2.inOut' },
+				'<0.1'
+			)
+			.call( () => button.classList.remove( 'is-swept' ), null, '<0.2' )
+			.set( wipe, { xPercent: -105 } );
 
 		button.addEventListener( 'click', () => {
-			// The coin drops onto the button, spins, bounces, then sinks in and fades.
-			gsap.timeline()
-				.set( coin, { autoAlpha: 1, y: -46, rotationY: 0 } )
-				.to( coin, { y: 0, duration: 0.5, ease: 'bounce.out' } )
-				.to( coin, { rotationY: 720, duration: 0.5, ease: 'none' }, 0 )
-				.to(
-					button,
-					{
-						scaleY: 0.92,
-						duration: 0.08,
-						yoyo: true,
-						repeat: 1,
-						transformOrigin: '50% 100%',
-					},
-					0.5
-				)
-				.to(
-					coin,
-					{ y: -12, autoAlpha: 0, duration: 0.35, ease: 'power2.in' },
-					'+=0.2'
-				)
-				.set( coin, { y: -40, rotationY: 0 } );
+			if ( button.dataset.gfWiping ) {
+				return;
+			}
+			button.dataset.gfWiping = '1';
+			sequence.restart();
 		} );
 	},
 };

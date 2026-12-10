@@ -249,7 +249,7 @@ final class DonationFormV2BlockTest extends \WP_UnitTestCase {
 	public function test_special_design_replaces_classic_markup_and_enqueues_motion(): void {
 		$campaign_id = $this->campaign();
 
-		$this->assertSame( 'shine', Donation_Form_V2::sanitize_button_variant( 'shine' ) );
+		$this->assertSame( 'fly', Donation_Form_V2::sanitize_button_variant( 'fly' ) );
 		$this->assertSame( 'classic', Donation_Form_V2::sanitize_button_variant( '<script>' ) );
 
 		$html = giftflow_donation_form_v2_block_render(
@@ -257,18 +257,18 @@ final class DonationFormV2BlockTest extends \WP_UnitTestCase {
 				'campaignId'   => $campaign_id,
 				'display'      => 'modal',
 				'buttonText'   => 'Give <b>now</b>',
-				'buttonVariant' => 'ticket',
+				'buttonVariant' => 'chevron',
 				'buttonStyle'  => 'outline',
 				'buttonIcon'   => 'heart',
 			)
 		);
 
 		$this->assertStringContainsString( 'gf-v2-trigger--special', $html );
-		$this->assertStringContainsString( 'gf-v2-trigger--ticket', $html );
-		$this->assertStringContainsString( 'data-variant="ticket"', $html );
+		$this->assertStringContainsString( 'gf-v2-trigger--chevron', $html );
+		$this->assertStringContainsString( 'data-variant="chevron"', $html );
 		$this->assertStringNotContainsString( 'gf-v2-trigger--outline', $html );
 		$this->assertStringNotContainsString( 'gf-v2-trigger--icon-', $html );
-		$this->assertStringContainsString( 'gf-v2-special__tear', $html );
+		$this->assertStringContainsString( 'gf-v2-special__chevs', $html );
 		$this->assertStringContainsString( 'Give &lt;b&gt;now&lt;/b&gt;', $html, 'label is escaped' );
 		$this->assertTrue( wp_script_is( 'giftflow-donation-form-v2-special', 'enqueued' ) );
 	}
