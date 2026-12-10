@@ -136,7 +136,12 @@ const designs = {
 			.fromTo(
 				wipe,
 				{ xPercent: -105 },
-				{ xPercent: 0, duration: 0.45, ease: 'power2.inOut' }
+				{
+					xPercent: 0,
+					duration: 0.45,
+					ease: 'power2.inOut',
+					immediateRender: false,
+				}
 			)
 			.call( () => button.classList.add( 'is-swept' ), null, 0.3 )
 			.to(
@@ -174,7 +179,12 @@ const designs = {
 			.fromTo(
 				wipe,
 				{ xPercent: 0 },
-				{ xPercent: 105, duration: 0.4, ease: 'power2.inOut' },
+				{
+					xPercent: 105,
+					duration: 0.4,
+					ease: 'power2.inOut',
+					immediateRender: false,
+				},
 				'<0.1'
 			)
 			.call( () => button.classList.remove( 'is-swept' ), null, '<0.2' )
