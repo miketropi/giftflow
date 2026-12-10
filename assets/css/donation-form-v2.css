@@ -444,17 +444,20 @@
 .giftflow-v2-trigger.gf-v2-trigger--wipe {
 	background: var(--wp--preset--color--base, #ffffff); color: var(--gf-v2-trigger-accent); border-color: var(--gf-v2-trigger-accent);
 }
+.giftflow-v2-trigger.gf-v2-trigger--wipe { overflow: visible; }
+/* The sweep is clipped to the pill here, so the idle ring can extend past the edge. */
+.gf-v2-special__clip { position: absolute; inset: 0; z-index: 0; overflow: hidden; border-radius: inherit; pointer-events: none; }
 .gf-v2-special__wipe {
-	position: absolute; top: -10%; bottom: -10%; left: -6%; right: -6%; z-index: 0; pointer-events: none; opacity: 0;
+	position: absolute; top: -10%; bottom: -10%; left: -6%; right: -6%; pointer-events: none; opacity: 0;
 	background: var(--gf-v2-trigger-accent);
 }
 .giftflow-v2-trigger.gf-v2-trigger--wipe .gf-v2-special__label { transition: color 200ms ease; }
 .giftflow-v2-trigger.gf-v2-trigger--wipe.is-swept .gf-v2-special__label { color: var(--gf-v2-trigger-on-accent); }
-.gf-v2-special__glint {
-	position: absolute; top: -20%; bottom: -20%; left: 0; width: 34%; z-index: 0; pointer-events: none;
-	transform: translateX(-160%);
-	background: linear-gradient(105deg, transparent 0%, color-mix(in srgb, var(--gf-v2-trigger-accent) 32%, transparent) 50%, transparent 100%);
+.gf-v2-special__ping {
+	position: absolute; inset: 0; z-index: 0; border-radius: inherit; pointer-events: none;
+	border: 1.5px solid var(--gf-v2-trigger-accent); opacity: 0;
 }
+@media (prefers-reduced-motion: reduce) { .gf-v2-special__ping { display: none; } }
 .gf-v2-special__done {
 	position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center;
 	color: var(--gf-v2-trigger-on-accent); opacity: 0; pointer-events: none;

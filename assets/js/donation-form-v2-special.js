@@ -242,40 +242,33 @@ const designs = {
 		if ( ! wipe || ! label || ! done ) {
 			return;
 		}
-		const glint = button.querySelector( '.gf-v2-special__glint' );
+		const ping = button.querySelector( '.gf-v2-special__ping' );
 
 		gsap.set( wipe, { opacity: 1, xPercent: -105, skewX: -12 } );
 		gsap.set( done, { yPercent: 120, opacity: 0 } );
 
-		// Idle: an accent glint crosses the button every few seconds, and the button breathes slightly.
-		// Both pause while the button is hovered or clicked.
-		const glintLoop = glint
-			? gsap
-					.timeline( { repeat: -1, repeatDelay: 2.4 } )
-					.fromTo(
-						glint,
-						{ xPercent: -160 },
-						{ xPercent: 300, duration: 1.1, ease: 'power2.inOut' }
-					)
+		// Idle: a thin accent ring opens from the edge of the button and fades, every few seconds.
+		// It pauses while the button is hovered or clicked.
+		const pingLoop = ping
+			? gsap.timeline( { repeat: -1, repeatDelay: 2.2 } ).fromTo(
+					ping,
+					{ scale: 1.04, opacity: 0.9 },
+					{
+						scale: 1.2,
+						opacity: 0,
+						duration: 1.5,
+						ease: 'power2.out',
+					}
+			  )
 			: null;
-		const breathe = gsap.to( button, {
-			scale: 1.02,
-			duration: 1.6,
-			ease: 'sine.inOut',
-			yoyo: true,
-			repeat: -1,
-		} );
 		const idle = ( on ) => {
+			if ( ! pingLoop ) {
+				return;
+			}
 			if ( on ) {
-				breathe.play();
-				if ( glintLoop ) {
-					glintLoop.play();
-				}
+				pingLoop.play();
 			} else {
-				breathe.pause();
-				if ( glintLoop ) {
-					glintLoop.pause();
-				}
+				pingLoop.pause();
 			}
 		};
 
