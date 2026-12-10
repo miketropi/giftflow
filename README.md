@@ -123,6 +123,10 @@ To rebuild assets locally:
 `npm run dev` - Watch for changes and rebuild automatically during development
 `npm run build` - Build for production (minified)
 
+= Developer Documentation =
+
+* [Open the Donation Form v2 popup from your code](docs/donation-form-v2-open-event.md): the `giftflow:open-donate-v2` event, its options, and setup. A shareable copy is at [claude.ai](https://claude.ai/artifact/WYSSMXeGwxVYcZUbTEP1Fa).
+
 == Frequently Asked Questions ==
 
 = Does GiftFlow support recurring donations? =
