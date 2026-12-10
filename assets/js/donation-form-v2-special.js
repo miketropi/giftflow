@@ -268,14 +268,14 @@ const designs = {
 		// The text is split into letters once. Each letter is a normal inline span, so the label reads as one word.
 		const letters = splitLetters( label );
 		const wave = letters.length
-			? gsap.timeline( { repeat: -1, repeatDelay: 2.2 } ).fromTo(
+			? gsap.timeline( { repeat: -1, repeatDelay: 2.6 } ).fromTo(
 					letters,
 					{ y: 0 },
 					{
-						y: -3,
-						duration: 0.22,
-						ease: 'power2.out',
-						stagger: { each: 0.045, yoyo: true, repeat: 1 },
+						y: -2.5,
+						duration: 0.55,
+						ease: 'sine.inOut',
+						stagger: { each: 0.07, yoyo: true, repeat: 1 },
 					}
 			  )
 			: null;
