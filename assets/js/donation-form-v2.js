@@ -987,11 +987,19 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 		if ( ! autoFocus || ! rootEl ) {
 			return;
 		}
+		// On narrow screens the form is a bottom sheet: focusing a field would scroll
+		// the sheet past its heading and open the on-screen keyboard, so skip it there.
+		if (
+			window.matchMedia &&
+			window.matchMedia( '(max-width: 767px)' ).matches
+		) {
+			return;
+		}
 		const first = rootEl.querySelector(
 			'input:not([type=hidden]), select, textarea'
 		);
 		if ( first ) {
-			first.focus();
+			first.focus( { preventScroll: true } );
 		}
 		// Run once, on mount.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
