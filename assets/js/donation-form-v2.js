@@ -2109,6 +2109,11 @@ function openModal( config ) {
 	overlay.setAttribute( 'aria-modal', 'true' );
 	overlay.setAttribute( 'aria-label', config.campaign.title );
 
+	// The block's accent colour applies to the whole popup, not just the trigger.
+	if ( config.accent ) {
+		overlay.style.setProperty( '--gf-v2-accent', config.accent );
+	}
+
 	const panel = document.createElement( 'div' );
 	panel.className = 'gf-v2-modal';
 	overlay.appendChild( panel );

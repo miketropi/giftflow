@@ -125,6 +125,10 @@ class Donation_Form_V2 extends Base {
 				'default_amount' => 0,
 				'class'          => '',
 				'fundraiser_id'  => 0,
+				'accent'         => '',
+				'button_style'   => 'solid',
+				'button_size'    => 'md',
+				'button_full_width' => '0',
 			),
 			(array) $atts,
 			self::SHORTCODE
@@ -145,10 +149,14 @@ class Donation_Form_V2 extends Base {
 
 		$display = 'modal' === $atts['display'] ? 'modal' : 'inline';
 		$args    = array(
-			'display'        => $display,
-			'default_amount' => (float) $atts['default_amount'],
-			'class'          => sanitize_html_class( (string) $atts['class'] ),
-			'fundraiser_id'  => absint( $atts['fundraiser_id'] ),
+			'display'          => $display,
+			'default_amount'   => (float) $atts['default_amount'],
+			'class'            => sanitize_html_class( (string) $atts['class'] ),
+			'fundraiser_id'    => absint( $atts['fundraiser_id'] ),
+			'accent'           => self::sanitize_accent( (string) $atts['accent'] ),
+			'button_style'     => self::sanitize_button_style( (string) $atts['button_style'] ),
+			'button_size'      => self::sanitize_button_size( (string) $atts['button_size'] ),
+			'button_full_width' => in_array( (string) $atts['button_full_width'], array( '1', 'true', 'yes' ), true ),
 		);
 
 		// Register here too: the shortcode can render before or after wp_enqueue_scripts.
@@ -182,19 +190,37 @@ class Donation_Form_V2 extends Base {
 	 * @param array  $args        Display arguments.
 	 * @return string
 	 */
-	private function render_trigger( $campaign_id, $text, array $args ) {
+	private static function render_trigger( $campaign_id, $text, array $args ) {
 		$state    = self::campaign_state( $campaign_id );
 		$disabled = ! $state['open'];
 
+		$classes = array(
+			'donation-btn',
+			'giftflow-v2-trigger',
+			'gf-v2-trigger',
+			'gf-v2-trigger--' . self::sanitize_button_style( (string) ( $args['button_style'] ?? '' ) ),
+			'gf-v2-trigger--' . self::sanitize_button_size( (string) ( $args['button_size'] ?? '' ) ),
+		);
+		if ( ! empty( $args['button_full_width'] ) ) {
+			$classes[] = 'gf-v2-trigger--block';
+		}
+		if ( ! empty( $args['class'] ) ) {
+			$classes[] = (string) $args['class'];
+		}
+
+		$accent = (string) ( $args['accent'] ?? '' );
+
 		return sprintf(
-			'<button type="button" class="donation-btn giftflow-v2-trigger %1$s" aria-haspopup="dialog" data-campaign-id="%2$d" data-campaign-title="%3$s" data-preset-amount="%4$s" data-fundraiser-id="%7$d"%5$s>%6$s</button>',
-			esc_attr( $args['class'] ),
-			esc_attr( (string) $campaign_id ),
+			'<button type="button" class="%1$s" aria-haspopup="dialog" data-campaign-id="%2$d" data-campaign-title="%3$s" data-preset-amount="%4$s" data-fundraiser-id="%5$d" data-accent="%6$s"%7$s%8$s>%9$s</button>',
+			esc_attr( implode( ' ', $classes ) ),
+			(int) $campaign_id,
 			esc_attr( get_the_title( $campaign_id ) ),
-			esc_attr( (string) $args['default_amount'] ),
+			esc_attr( (string) ( $args['default_amount'] ?? 0 ) ),
+			absint( $args['fundraiser_id'] ?? 0 ),
+			esc_attr( $accent ),
+			'' !== $accent ? ' style="' . esc_attr( '--gf-v2-accent:' . $accent ) . '"' : '',
 			$disabled ? ' disabled aria-disabled="true"' : '',
-			esc_html( $text ),
-			absint( $args['fundraiser_id'] ?? 0 )
+			esc_html( $text )
 		);
 	}
 
@@ -212,12 +238,15 @@ class Donation_Form_V2 extends Base {
 
 		do_action( 'giftflow_donation_form_v2_before_form', $args );
 
+		$accent = (string) ( $args['accent'] ?? '' );
+
 		printf(
-			'<div class="giftflow-form giftflow-form-v2 %1$s" data-campaign-id="%2$d" data-config="%3$s"><div class="gf-v2-root"></div>%4$s</div>',
+			'<div class="giftflow-form giftflow-form-v2 %1$s" data-campaign-id="%2$d" data-config="%3$s"%5$s><div class="gf-v2-root"></div>%4$s</div>',
 			esc_attr( $args['class'] ),
 			esc_attr( (string) $campaign_id ),
 			esc_attr( (string) wp_json_encode( $config ) ),
-			self::bridge_markup_html( $args ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static markup built from literals.
+			self::bridge_markup_html( $args ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static markup built from literals.
+			'' !== $accent ? ' style="' . esc_attr( '--gf-v2-accent:' . $accent ) . '"' : ''
 		);
 
 		do_action( 'giftflow_donation_form_v2_after_form', $args );
@@ -256,6 +285,7 @@ class Donation_Form_V2 extends Base {
 
 		$default_amount = isset( $_REQUEST['default_amount'] ) ? (float) sanitize_text_field( wp_unslash( $_REQUEST['default_amount'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$fundraiser_id  = isset( $_REQUEST['fundraiser_id'] ) ? absint( wp_unslash( $_REQUEST['fundraiser_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$accent         = isset( $_REQUEST['accent'] ) ? self::sanitize_accent( sanitize_text_field( wp_unslash( $_REQUEST['accent'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
 		wp_send_json_success(
 			array(
@@ -266,6 +296,7 @@ class Donation_Form_V2 extends Base {
 						'default_amount' => $default_amount,
 						'class'          => '',
 						'fundraiser_id'  => $fundraiser_id,
+						'accent'         => $accent,
 					)
 				),
 			)
@@ -981,6 +1012,7 @@ class Donation_Form_V2 extends Base {
 				'readonly' => (bool) $user,
 			),
 			'display'         => isset( $args['display'] ) ? (string) $args['display'] : 'inline',
+			'accent'          => self::sanitize_accent( (string) ( $args['accent'] ?? '' ) ),
 			'endpoints'       => array(
 				'submit'     => add_query_arg( 'action', self::AJAX_SUBMIT, admin_url( 'admin-ajax.php' ) ),
 				'confirm'    => add_query_arg( 'action', self::AJAX_CONFIRM, admin_url( 'admin-ajax.php' ) ),
@@ -1030,6 +1062,88 @@ class Donation_Form_V2 extends Base {
 
 		return '<input type="hidden" name="donation_amount" value="" data-giftflow-v2-bridge="amount">'
 			. '<input type="hidden" name="payment_method" value="" data-giftflow-v2-bridge="method">';
+	}
+
+	/**
+	 * Accent colour: a hex colour, a theme preset slug, or a var() reference to a preset. Anything else is dropped.
+	 *
+	 * @param string $value Raw value from the shortcode, block or request.
+	 * @return string Safe CSS value, or '' for the plugin default.
+	 */
+	public static function sanitize_accent( $value ) {
+		$value = trim( (string) $value );
+
+		if ( preg_match( '/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i', $value ) ) {
+			return strtolower( $value );
+		}
+
+		if ( preg_match( '/^var\(--wp--preset--color--([a-z0-9-]+)\)$/', $value, $m ) ) {
+			return 'var(--wp--preset--color--' . $m[1] . ')';
+		}
+
+		if ( preg_match( '/^[a-z0-9-]+$/', $value ) ) {
+			return 'var(--wp--preset--color--' . $value . ')';
+		}
+
+		return '';
+	}
+
+	/**
+	 * Button style: solid (filled with the accent) or outline.
+	 *
+	 * @param string $value Raw value.
+	 * @return string
+	 */
+	public static function sanitize_button_style( $value ) {
+		return in_array( $value, array( 'solid', 'outline' ), true ) ? $value : 'solid';
+	}
+
+	/**
+	 * Button size: sm, md or lg.
+	 *
+	 * @param string $value Raw value.
+	 * @return string
+	 */
+	public static function sanitize_button_size( $value ) {
+		return in_array( $value, array( 'sm', 'md', 'lg' ), true ) ? $value : 'md';
+	}
+
+	/**
+	 * Static preview for the block editor. The live form needs the front-end script, which the editor does not run.
+	 *
+	 * @param int   $campaign_id Campaign ID, 0 when none could be resolved.
+	 * @param array $args        Display arguments, as for render_trigger() and render_container().
+	 * @return string
+	 */
+	public static function editor_preview( $campaign_id, array $args ) {
+		$campaign_id = absint( $campaign_id );
+
+		if ( ! $campaign_id || 'campaign' !== get_post_type( $campaign_id ) ) {
+			return '<div class="gf-v2-preview gf-v2-preview--empty">' . esc_html__( 'Choose a campaign in the block settings. Leave it on Automatic to use the campaign this page belongs to.', 'giftflow' ) . '</div>';
+		}
+
+		$title = get_the_title( $campaign_id );
+		$image = get_the_post_thumbnail_url( $campaign_id, 'medium' );
+		$head  = '<div class="gf-v2-preview__head">'
+			. ( $image ? '<img class="gf-v2-preview__image" src="' . esc_url( $image ) . '" alt="" />' : '' )
+			. '<div><p class="gf-v2-preview__label">' . esc_html__( 'Donation form', 'giftflow' ) . '</p>'
+			. '<h3 class="gf-v2-preview__title">' . esc_html( $title ) . '</h3></div></div>';
+
+		if ( 'modal' === ( $args['display'] ?? 'inline' ) ) {
+			$body = '<p class="gf-v2-preview__note">' . esc_html__( 'Donate button. Opens the form in a popup on the published page.', 'giftflow' ) . '</p>'
+				. self::render_trigger( $campaign_id, (string) ( $args['button_text'] ?? __( 'Donate Now', 'giftflow' ) ), $args );
+		} else {
+			$chips = '';
+			foreach ( array_slice( self::preset_amounts( $campaign_id ), 0, 4 ) as $amount ) {
+				$chips .= '<span class="gf-v2-preview__chip">' . wp_kses_post( giftflow_render_currency_formatted_amount( $amount ) ) . '</span>';
+			}
+			$accent = (string) ( $args['accent'] ?? '' );
+			$body   = '<div class="gf-v2-preview__chips">' . $chips . '</div>'
+				. '<p class="gf-v2-preview__note">' . esc_html__( 'The live form appears here on the published page.', 'giftflow' ) . '</p>'
+				. '<span class="gf-v2-preview__cta" style="' . esc_attr( '' !== $accent ? '--gf-v2-accent:' . $accent : '' ) . '">' . esc_html__( 'Donate', 'giftflow' ) . '</span>';
+		}
+
+		return '<div class="giftflow-form-v2 gf-v2-preview">' . $head . $body . '</div>';
 	}
 
 	/**

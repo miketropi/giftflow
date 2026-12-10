@@ -336,3 +336,65 @@
 .giftflow-form-v2 li { padding: .3rem 0; }
 /* Campaign at or above its goal: donations stay open, this line says so. */
 .gf-v2-goal-note { margin: 0; font-size: .85rem; font-weight: 600; color: var(--gf-v2-success); }
+
+/*
+ * Donate button (display="modal"). Solid or outline, three sizes, optional full width.
+ * The accent comes from --gf-v2-accent (set on the button from the block, else the theme preset).
+ */
+.giftflow-v2-trigger.gf-v2-trigger {
+	--gf-v2-trigger-accent: var(--gf-v2-accent, var(--wp--preset--color--primary, #7f4d3e));
+	--gf-v2-trigger-on-accent: var(--wp--preset--color--base, #ffffff);
+	display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+	box-sizing: border-box; max-width: 100%; min-height: 44px; margin: 0; padding: 0 22px;
+	border: 1px solid transparent; border-radius: var(--gf-v2-radius-control, 8px);
+	font: inherit; font-size: 16px; font-weight: 600; line-height: 1.2; letter-spacing: 0.01em; text-align: center;
+	text-decoration: none; cursor: pointer; white-space: normal;
+	transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+.giftflow-v2-trigger.gf-v2-trigger--solid {
+	background: var(--gf-v2-trigger-accent); color: var(--gf-v2-trigger-on-accent);
+	box-shadow: 0 1px 2px rgba(20, 12, 6, 0.10), 0 6px 16px -6px var(--gf-v2-trigger-accent);
+}
+.giftflow-v2-trigger.gf-v2-trigger--solid:hover:not(:disabled) {
+	background: color-mix(in srgb, var(--gf-v2-trigger-accent) 88%, #000000);
+	box-shadow: 0 2px 4px rgba(20, 12, 6, 0.12), 0 10px 22px -8px var(--gf-v2-trigger-accent);
+}
+.giftflow-v2-trigger.gf-v2-trigger--outline {
+	background: transparent; color: var(--gf-v2-trigger-accent); border-color: var(--gf-v2-trigger-accent);
+}
+.giftflow-v2-trigger.gf-v2-trigger--outline:hover:not(:disabled) {
+	background: color-mix(in srgb, var(--gf-v2-trigger-accent) 10%, transparent);
+}
+.giftflow-v2-trigger.gf-v2-trigger--sm { min-height: 36px; padding: 0 16px; font-size: 14px; }
+.giftflow-v2-trigger.gf-v2-trigger--lg { min-height: 52px; padding: 0 28px; font-size: 18px; }
+.giftflow-v2-trigger.gf-v2-trigger--block { display: flex; width: 100%; }
+.giftflow-v2-trigger.gf-v2-trigger:active:not(:disabled) { transform: scale(0.98); }
+.giftflow-v2-trigger.gf-v2-trigger:focus-visible {
+	outline: 2px solid var(--gf-v2-trigger-accent); outline-offset: 3px;
+}
+.giftflow-v2-trigger.gf-v2-trigger:disabled { opacity: 0.5; cursor: not-allowed; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) {
+	.giftflow-v2-trigger.gf-v2-trigger { transition: none; }
+	.giftflow-v2-trigger.gf-v2-trigger:active:not(:disabled) { transform: none; }
+}
+
+/* Block editor preview (static; the live form renders on the page). */
+.gf-v2-preview {
+	box-sizing: border-box; padding: 20px; border: 1px solid var(--gf-v2-line); border-radius: var(--gf-v2-radius-card);
+	background: var(--gf-v2-paper); color: var(--gf-v2-ink);
+}
+.gf-v2-preview--empty { font-size: 14px; color: var(--gf-v2-muted); border-style: dashed; }
+.gf-v2-preview__head { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+.gf-v2-preview__image { width: 64px; height: 64px; border-radius: var(--gf-v2-radius-control); object-fit: cover; flex: none; }
+.gf-v2-preview__label { margin: 0 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--gf-v2-muted); }
+.gf-v2-preview__title { margin: 0; font-size: 18px; line-height: 1.25; }
+.gf-v2-preview__chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.gf-v2-preview__chip {
+	padding: 8px 14px; border: 1px solid var(--gf-v2-line-strong); border-radius: var(--gf-v2-radius-control); font-weight: 600; font-size: 14px;
+}
+.gf-v2-preview__note { margin: 0 0 12px; font-size: 13px; color: var(--gf-v2-muted); }
+.gf-v2-preview__cta {
+	display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 22px;
+	border-radius: var(--gf-v2-radius-control); background: var(--gf-v2-accent, var(--wp--preset--color--primary, #7f4d3e));
+	color: var(--wp--preset--color--base, #ffffff); font-weight: 600;
+}

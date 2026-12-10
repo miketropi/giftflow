@@ -37,6 +37,9 @@ module.exports = {
 		'@wordpress/element': 'wp.element',
 		'@wordpress/i18n': 'wp.i18n',
 		'@wordpress/server-side-render': 'wp.serverSideRender',
+		'@wordpress/api-fetch': 'wp.apiFetch',
+		'@wordpress/url': 'wp.url',
+		'@wordpress/html-entities': 'wp.htmlEntities',
 	},
 	plugins,
 };

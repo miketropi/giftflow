@@ -1,0 +1,177 @@
+<?php
+/**
+ * Donation Form v2 block: automatic campaign, accent and button options, editor preview.
+ *
+ * @package GiftFlow
+ */
+
+namespace GiftFlow\Tests\Integration;
+
+use GiftFlow\Frontend\Donation_Form_V2;
+
+require_once dirname( __DIR__, 2 ) . '/blocks/donation-form-v2/block.php';
+
+/**
+ * Covers the block's render path and the markup it shares with the shortcode.
+ */
+final class DonationFormV2BlockTest extends \WP_UnitTestCase {
+
+	/**
+	 * Create an open campaign.
+	 *
+	 * @param string $title Campaign title.
+	 * @return int Campaign ID.
+	 */
+	private function campaign( string $title = 'Clean water' ): int {
+		return (int) $this->factory->post->create(
+			array(
+				'post_type'   => 'campaign',
+				'post_status' => 'publish',
+				'post_title'  => $title,
+			)
+		);
+	}
+
+	/**
+	 * Accent values are limited to hex colours and theme preset references.
+	 *
+	 * @return void
+	 */
+	public function test_accent_accepts_hex_and_presets_only(): void {
+		$this->assertSame( '#12ab34', Donation_Form_V2::sanitize_accent( '#12AB34' ) );
+		$this->assertSame( '#abc', Donation_Form_V2::sanitize_accent( '#abc' ) );
+		$this->assertSame( 'var(--wp--preset--color--primary)', Donation_Form_V2::sanitize_accent( 'primary' ) );
+		$this->assertSame( 'var(--wp--preset--color--accent-1)', Donation_Form_V2::sanitize_accent( 'var(--wp--preset--color--accent-1)' ) );
+		$this->assertSame( '', Donation_Form_V2::sanitize_accent( 'red; background: url(x)' ) );
+		$this->assertSame( '', Donation_Form_V2::sanitize_accent( '#12' ) );
+		$this->assertSame( '', Donation_Form_V2::sanitize_accent( 'javascript:alert(1)' ) );
+	}
+
+	/**
+	 * Unknown button options fall back to the defaults.
+	 *
+	 * @return void
+	 */
+	public function test_button_options_fall_back_to_defaults(): void {
+		$this->assertSame( 'outline', Donation_Form_V2::sanitize_button_style( 'outline' ) );
+		$this->assertSame( 'solid', Donation_Form_V2::sanitize_button_style( 'neon' ) );
+		$this->assertSame( 'lg', Donation_Form_V2::sanitize_button_size( 'lg' ) );
+		$this->assertSame( 'md', Donation_Form_V2::sanitize_button_size( 'xl' ) );
+	}
+
+	/**
+	 * Automatic campaign mode resolves to the campaign the page belongs to.
+	 *
+	 * @return void
+	 */
+	public function test_automatic_campaign_resolves_on_a_campaign_page(): void {
+		$campaign_id = $this->campaign();
+
+		global $post;
+		$post = get_post( $campaign_id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		setup_postdata( $post );
+
+		$html = giftflow_donation_form_v2_block_render(
+			array(
+				'campaignId' => 0,
+				'display' => 'modal',
+			)
+		);
+
+		wp_reset_postdata();
+
+		$this->assertStringContainsString( 'data-campaign-id="' . $campaign_id . '"', $html );
+	}
+
+	/**
+	 * Automatic mode renders nothing on the front end when no campaign is in context.
+	 *
+	 * @return void
+	 */
+	public function test_automatic_campaign_is_empty_outside_a_campaign(): void {
+		$page_id = (int) $this->factory->post->create(
+			array(
+				'post_type' => 'page',
+				'post_status' => 'publish',
+			)
+		);
+
+		global $post;
+		$post = get_post( $page_id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		setup_postdata( $post );
+
+		$html = giftflow_donation_form_v2_block_render(
+			array(
+				'campaignId' => 0,
+				'display' => 'modal',
+			)
+		);
+
+		wp_reset_postdata();
+
+		$this->assertSame( '', $html );
+	}
+
+	/**
+	 * Button style, size, full width and accent reach the trigger markup, and the modal reads the accent.
+	 *
+	 * @return void
+	 */
+	public function test_modal_trigger_carries_button_options_and_accent(): void {
+		$campaign_id = $this->campaign();
+
+		$html = giftflow_donation_form_v2_block_render(
+			array(
+				'campaignId'      => $campaign_id,
+				'display'         => 'modal',
+				'buttonText'      => 'Give now',
+				'buttonStyle'     => 'outline',
+				'buttonSize'      => 'lg',
+				'buttonFullWidth' => true,
+				'accent'          => '#12ab34',
+			)
+		);
+
+		$this->assertStringContainsString( 'gf-v2-trigger--outline', $html );
+		$this->assertStringContainsString( 'gf-v2-trigger--lg', $html );
+		$this->assertStringContainsString( 'gf-v2-trigger--block', $html );
+		$this->assertStringContainsString( 'data-accent="#12ab34"', $html );
+		$this->assertStringContainsString( 'style="--gf-v2-accent:#12ab34"', $html );
+		$this->assertStringContainsString( 'Give now', $html );
+	}
+
+	/**
+	 * The inline form carries the accent on its container.
+	 *
+	 * @return void
+	 */
+	public function test_inline_form_carries_the_accent(): void {
+		$campaign_id = $this->campaign();
+
+		$html = giftflow_donation_form_v2_block_render(
+			array(
+				'campaignId' => $campaign_id,
+				'display'    => 'inline',
+				'accent'     => 'primary',
+			)
+		);
+
+		$this->assertStringContainsString( 'giftflow-form-v2', $html );
+		$this->assertStringContainsString( 'style="--gf-v2-accent:var(--wp--preset--color--primary)"', $html );
+	}
+
+	/**
+	 * The editor preview says what to do when no campaign is chosen, and names the campaign otherwise.
+	 *
+	 * @return void
+	 */
+	public function test_editor_preview_explains_an_empty_block_and_names_the_campaign(): void {
+		$this->assertStringContainsString( 'gf-v2-preview--empty', Donation_Form_V2::editor_preview( 0, array() ) );
+
+		$campaign_id = $this->campaign( 'Books for schools' );
+		$preview     = Donation_Form_V2::editor_preview( $campaign_id, array( 'display' => 'inline' ) );
+
+		$this->assertStringContainsString( 'Books for schools', $preview );
+		$this->assertStringNotContainsString( 'gf-v2-preview--empty', $preview );
+	}
+}
