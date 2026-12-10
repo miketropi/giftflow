@@ -1,10 +1,10 @@
 /**
  * Donation Form v2: motion for the special button designs.
  *
- * Glow, fly, chevron and wipe, after the reference: a rotating gradient border, a paper plane
- * that flies out and back, chevrons that run on hover, and a sweep that swaps the label for a
- * thank-you on click. GSAP drives the motion. The trigger script (donation-form-v2-trigger.js)
- * still opens the popup. With reduced motion, no tween runs and each design keeps its static look.
+ * Every design runs three states: idle (always on), hover and click. GSAP drives the motion.
+ * Tweens that share a property are kept apart: idle runs first, hover and click take over,
+ * and idle resumes after. The trigger script (donation-form-v2-trigger.js) still opens the popup.
+ * With reduced motion, no tween runs and each design keeps its static look.
  *
  * @package
  */
@@ -14,6 +14,24 @@ const reduceMotion = window.matchMedia(
 	'(prefers-reduced-motion: reduce)'
 ).matches;
 
+/**
+ * Press feedback shared by every design: the button dips and springs back.
+ *
+ * @param {HTMLElement} button Trigger button.
+ */
+function press( button ) {
+	gsap.fromTo(
+		button,
+		{ scale: 0.95 },
+		{
+			scale: 1,
+			duration: 0.6,
+			ease: 'elastic.out(1, 0.4)',
+			overwrite: 'auto',
+		}
+	);
+}
+
 const designs = {
 	glow( button ) {
 		const ring = button.querySelector( '.gf-v2-special__ring' );
@@ -21,18 +39,20 @@ const designs = {
 			return;
 		}
 
-		// Centre the oversized gradient on the button, then spin it; the core hides everything but the rim.
-		gsap.set( ring, { xPercent: -50, yPercent: -50, autoAlpha: 0 } );
+		let hovered = false;
+		gsap.set( ring, { xPercent: -50, yPercent: -50, autoAlpha: 0.22 } );
+
+		// Idle: a slow rim turn. Hover speeds it up and brightens it; click flashes it.
 		const spin = gsap.to( ring, {
 			rotation: 360,
-			duration: 2.4,
+			duration: 9,
 			ease: 'none',
 			repeat: -1,
-			paused: true,
 		} );
 
 		button.addEventListener( 'mouseenter', () => {
-			spin.play();
+			hovered = true;
+			gsap.to( spin, { timeScale: 3, duration: 0.4 } );
 			gsap.to( ring, {
 				autoAlpha: 1,
 				duration: 0.3,
@@ -40,12 +60,23 @@ const designs = {
 			} );
 		} );
 		button.addEventListener( 'mouseleave', () => {
+			hovered = false;
+			gsap.to( spin, { timeScale: 1, duration: 0.6 } );
 			gsap.to( ring, {
-				autoAlpha: 0,
-				duration: 0.3,
+				autoAlpha: 0.22,
+				duration: 0.4,
 				ease: 'power2.out',
-				onComplete: () => spin.pause(),
 			} );
+		} );
+		button.addEventListener( 'click', () => {
+			press( button );
+			gsap.timeline()
+				.to( spin, { timeScale: 7, duration: 0.2, ease: 'power2.out' } )
+				.to( spin, {
+					timeScale: hovered ? 3 : 1,
+					duration: 0.8,
+					ease: 'power2.inOut',
+				} );
 		} );
 	},
 
@@ -56,7 +87,16 @@ const designs = {
 		}
 		const label = button.querySelector( '.gf-v2-special__label' );
 
-		// The label slides right, the plane flies out, then returns from the left.
+		// Idle: the plane floats gently.
+		gsap.to( plane, {
+			y: -2.5,
+			duration: 1.4,
+			ease: 'sine.inOut',
+			yoyo: true,
+			repeat: -1,
+		} );
+
+		// Hover: the label slides and the plane flies out, then returns from the left.
 		const fly = gsap
 			.timeline( { paused: true } )
 			.to(
@@ -83,6 +123,21 @@ const designs = {
 			);
 
 		button.addEventListener( 'mouseenter', () => fly.restart() );
+
+		// Click: a full spin of the plane and a press.
+		button.addEventListener( 'click', () => {
+			press( button );
+			gsap.fromTo(
+				plane,
+				{ rotation: 0 },
+				{
+					rotation: 360,
+					duration: 0.7,
+					ease: 'back.out(1.7)',
+					overwrite: 'auto',
+				}
+			);
+		} );
 	},
 
 	chevron( button ) {
@@ -91,7 +146,25 @@ const designs = {
 			return;
 		}
 
-		// Chevrons run left to right in a loop while hovered.
+		let hovered = false;
+		gsap.set( chevs, { opacity: 1, x: 0 } );
+
+		// Idle: a slow run of the chevrons every few seconds.
+		const idle = gsap.timeline( { repeat: -1, repeatDelay: 2.2 } ).fromTo(
+			chevs,
+			{ opacity: 0.35, x: -2 },
+			{
+				opacity: 1,
+				x: 3,
+				duration: 0.5,
+				stagger: 0.12,
+				ease: 'power1.inOut',
+				yoyo: true,
+				repeat: 1,
+			}
+		);
+
+		// Hover: the chevrons run continuously.
 		const run = gsap.fromTo(
 			chevs,
 			{ opacity: 0.2, x: -3 },
@@ -107,10 +180,42 @@ const designs = {
 			}
 		);
 
-		button.addEventListener( 'mouseenter', () => run.play() );
+		button.addEventListener( 'mouseenter', () => {
+			hovered = true;
+			idle.pause();
+			run.play();
+		} );
 		button.addEventListener( 'mouseleave', () => {
+			hovered = false;
 			run.pause();
-			gsap.to( chevs, { opacity: 1, x: 0, duration: 0.2 } );
+			gsap.to( chevs, {
+				opacity: 1,
+				x: 0,
+				duration: 0.2,
+				overwrite: 'auto',
+				onComplete: () => idle.play(),
+			} );
+		} );
+
+		// Click: the chevrons burst forward, then carry on with the current state.
+		button.addEventListener( 'click', () => {
+			press( button );
+			idle.pause();
+			run.pause();
+			gsap.timeline( {
+				onComplete: () => ( hovered ? run.play() : idle.play() ),
+			} ).fromTo(
+				chevs,
+				{ x: 0 },
+				{
+					x: 9,
+					duration: 0.14,
+					stagger: 0.05,
+					ease: 'power2.out',
+					yoyo: true,
+					repeat: 1,
+				}
+			);
 		} );
 	},
 
@@ -125,16 +230,62 @@ const designs = {
 		gsap.set( wipe, { opacity: 1, xPercent: -105, skewX: -12 } );
 		gsap.set( done, { yPercent: 120, opacity: 0 } );
 
-		// Accent sweep across the button, the label becomes the thank-you, then everything resets.
+		// Idle: the button breathes slightly. It pauses while hovered or clicked.
+		const breathe = gsap.to( button, {
+			scale: 1.015,
+			duration: 1.6,
+			ease: 'sine.inOut',
+			yoyo: true,
+			repeat: -1,
+		} );
+
+		// Hover: a light accent preview fills the button; it retreats on leave.
+		let preview = null;
+		let hovered = false;
+		button.addEventListener( 'mouseenter', () => {
+			if ( button.dataset.gfWiping ) {
+				return;
+			}
+			hovered = true;
+			breathe.pause();
+			preview = gsap.to( wipe, {
+				xPercent: 0,
+				opacity: 0.16,
+				duration: 0.45,
+				ease: 'power2.out',
+			} );
+		} );
+		button.addEventListener( 'mouseleave', () => {
+			hovered = false;
+			if ( button.dataset.gfWiping ) {
+				return;
+			}
+			if ( preview ) {
+				preview.kill();
+			}
+			gsap.to( wipe, {
+				xPercent: -105,
+				opacity: 1,
+				duration: 0.4,
+				ease: 'power2.inOut',
+			} );
+			breathe.play();
+		} );
+
 		let release = null;
 
+		// Click: an accent sweep across the button, the label becomes the thank-you, then everything resets.
 		const sequence = gsap
 			.timeline( {
 				paused: true,
 				onComplete: () => {
 					button.dataset.gfWiping = '';
+					if ( ! hovered ) {
+						breathe.play();
+					}
 				},
 			} )
+			.set( wipe, { opacity: 1 }, 0 )
 			.fromTo(
 				wipe,
 				{ xPercent: -105 },
@@ -199,6 +350,11 @@ const designs = {
 				return;
 			}
 			button.dataset.gfWiping = '1';
+			breathe.pause();
+			if ( preview ) {
+				preview.kill();
+			}
+			press( button );
 			button.gfEffectHold = new Promise( ( resolve ) => {
 				release = resolve;
 			} );
