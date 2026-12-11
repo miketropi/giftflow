@@ -2055,6 +2055,13 @@ class Donation_Form_V2 extends Base {
 				$item['publishableKey'] = (string) $gateway->get_publishable_key();
 			}
 
+			// Apple Pay and Google Pay are offered in the form only when the Stripe setting is on.
+			// The wallet sheet needs the account country.
+			if ( 'stripe' === $id && method_exists( $gateway, 'get_setting' ) ) {
+				$item['wallets'] = (bool) $gateway->get_setting( 'stripe_apple_pay_google_pay_enabled', false );
+				$item['country'] = method_exists( $gateway, 'get_country_code' ) ? (string) $gateway->get_country_code() : '';
+			}
+
 			// The same account details the classic bank template prints for donors to transfer into.
 			if ( 'direct_bank_transfer' === $id && method_exists( $gateway, 'get_setting' ) ) {
 				$item['bankDetails'] = self::bank_details_for_config( $gateway );

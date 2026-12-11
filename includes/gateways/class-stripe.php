@@ -1442,7 +1442,7 @@ class Stripe_Gateway extends Gateway_Base {
 	 *
 	 * @return string
 	 */
-	private function get_country_code() {
+	public function get_country_code() {
 			return apply_filters( 'giftflow_stripe_country_code', 'US' );
 	}
 

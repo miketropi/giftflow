@@ -439,7 +439,7 @@ function clientAmount( raw ) {
 }
 
 // Client validation mirrors the server rules. The server always runs again.
-function clientValidate( state, config ) {
+function clientValidate( state, config, options = {} ) {
 	const errors = {};
 	const amount = clientAmount( state.amount );
 
@@ -477,7 +477,8 @@ function clientValidate( state, config ) {
 		errors.payment_method = 'gateway_required';
 	}
 
-	if ( state.method === 'stripe' && ! ( state.cardName || '' ).trim() ) {
+	// A wallet supplies the donor's name and card details, so the card name is not needed.
+	if ( state.method === 'stripe' && ! options.wallet && ! ( state.cardName || '' ).trim() ) {
 		errors.card_name = 'card_name_required';
 	}
 
@@ -693,11 +694,101 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 	const stripeRef = useRef( null );
 	const cardRef = useRef( null );
 	const cardMountRef = useRef( null );
+	const formRef = useRef( null );
+	const walletMountRef = useRef( null );
+	const paymentRequestRef = useRef( null );
+	const walletPaymentRef = useRef( null );
+	const [ walletAvailable, setWalletAvailable ] = useState( false );
 	const paypalMountRef = useRef( null );
 	const [ paypalError, setPaypalError ] = useState( '' );
 
 	const stripeGateway = config.gateways.find( ( g ) => g.id === 'stripe' );
 	const stripeKey = stripeGateway ? stripeGateway.publishableKey : '';
+
+	// Apple Pay and Google Pay. Offered only when the Stripe setting is on, the account
+	// country is known, and the donor has entered a name, an email and an amount.
+	const walletAmount = clientAmount( state.amount );
+	const walletOffered = Boolean(
+		state.method === 'stripe' &&
+			stripeKey &&
+			stripeGateway &&
+			stripeGateway.wallets &&
+			stripeGateway.country &&
+			walletAmount &&
+			state.name.trim() &&
+			state.email.trim()
+	);
+	useEffect( () => {
+		if ( ! walletOffered ) {
+			return undefined;
+		}
+		let cancelled = false;
+		let button = null;
+
+		whenStripe()
+			.then( ( Stripe ) => {
+				if ( cancelled || ! walletMountRef.current ) {
+					return undefined;
+				}
+				if ( ! stripeRef.current ) {
+					stripeRef.current = Stripe( stripeKey );
+				}
+				const request = stripeRef.current.paymentRequest( {
+					country: stripeGateway.country,
+					currency: config.currency.code.toLowerCase(),
+					total: {
+						label: config.campaign.title,
+						amount: Math.round( walletAmount * 100 ),
+					},
+					requestPayerName: true,
+					requestPayerEmail: true,
+				} );
+				return request.canMakePayment().then( ( result ) => {
+					if ( cancelled || ! result || ! walletMountRef.current ) {
+						return;
+					}
+					paymentRequestRef.current = request;
+					button = stripeRef.current.elements().create( 'paymentRequestButton', {
+						paymentRequest: request,
+						style: { paymentRequestButton: { theme: 'dark', height: '44px' } },
+					} );
+					button.mount( walletMountRef.current );
+					request.on( 'paymentmethod', ( ev ) => {
+						// The wallet has the payment method. Close its sheet, then let the form
+						// submit it like a card. The card fields are not used for this payment.
+						walletPaymentRef.current = ev.paymentMethod.id;
+						ev.complete( 'success' );
+						if ( formRef.current ) {
+							formRef.current.requestSubmit();
+						}
+					} );
+					setWalletAvailable( true );
+				} );
+			} )
+			.catch( () => setWalletAvailable( false ) );
+
+		return () => {
+			cancelled = true;
+			paymentRequestRef.current = null;
+			setWalletAvailable( false );
+			if ( button ) {
+				button.destroy();
+			}
+		};
+	// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [ walletOffered, stripeKey ] );
+
+	// Keep the wallet sheet total in step with the amount.
+	useEffect( () => {
+		if ( paymentRequestRef.current && walletAmount ) {
+			paymentRequestRef.current.update( {
+				total: {
+					label: config.campaign.title,
+					amount: Math.round( walletAmount * 100 ),
+				},
+			} );
+		}
+	}, [ walletAmount ] );
 
 	// Mount the Stripe card field while Stripe is the chosen method.
 	useEffect( () => {
@@ -1066,8 +1157,11 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 		}
 
 		setServerError( '' );
+		// A payment method from Apple Pay or Google Pay, used once.
+		const walletId = walletPaymentRef.current;
+		walletPaymentRef.current = null;
 		const localErrors = {
-			...clientValidate( state, config ),
+			...clientValidate( state, config, { wallet: Boolean( walletId ) } ),
 			...runFilters( 'validation', {}, { config, state } ),
 		};
 		// A method an extension has locked cannot be submitted, even if it is still selected.
@@ -1115,22 +1209,26 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 				);
 			}
 			if ( state.method === 'stripe' ) {
-				if ( ! cardRef.current || ! stripeRef.current ) {
-					throw new Error( 'stripe_not_ready' );
+				if ( walletId ) {
+					body.payment_method_id = walletId;
+				} else {
+					if ( ! cardRef.current || ! stripeRef.current ) {
+						throw new Error( 'stripe_not_ready' );
+					}
+					const { paymentMethod, error } =
+						await stripeRef.current.createPaymentMethod( {
+							type: 'card',
+							card: cardRef.current,
+							billing_details: {
+								name: ( state.cardName || state.name ).trim(),
+								email: state.email.trim(),
+							},
+						} );
+					if ( error ) {
+						throw stripeError( error.message );
+					}
+					body.payment_method_id = paymentMethod.id;
 				}
-				const { paymentMethod, error } =
-					await stripeRef.current.createPaymentMethod( {
-						type: 'card',
-						card: cardRef.current,
-						billing_details: {
-							name: ( state.cardName || state.name ).trim(),
-							email: state.email.trim(),
-						},
-					} );
-				if ( error ) {
-					throw stripeError( error.message );
-				}
-				body.payment_method_id = paymentMethod.id;
 				// Stripe returns the browser to this page after 3D Secure.
 				body.return_url = window.location.href;
 			}
@@ -1563,6 +1661,22 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 						'div',
 						{ className: 'gf-v2-field' },
 						h(
+							'div',
+							{
+								className: 'gf-v2-wallet',
+								hidden: ! walletAvailable,
+							},
+							h( 'div', {
+								ref: walletMountRef,
+								className: 'gf-v2-wallet__button',
+							} ),
+							h(
+								'p',
+								{ className: 'gf-v2-wallet__or' },
+								'or pay by card'
+							)
+						),
+						h(
 							'span',
 							{ className: 'gf-v2-field__label' },
 							'Card number'
@@ -1820,6 +1934,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 				className: 'gf-v2-form gf-v2-layout',
 				onSubmit: submit,
 				noValidate: true,
+				ref: formRef,
 			},
 			h(
 				'fieldset',

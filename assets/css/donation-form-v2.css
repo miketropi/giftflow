@@ -570,3 +570,9 @@
 .giftflow-v2-trigger.gf-v2-trigger--radius-soft { border-radius: 8px; }
 .giftflow-v2-trigger.gf-v2-trigger--radius-rounded { border-radius: 16px; }
 .giftflow-v2-trigger.gf-v2-trigger--radius-pill { border-radius: 999px; }
+
+/* Apple Pay and Google Pay button above the card field. The wrapper stays hidden until the browser offers a wallet. */
+.gf-v2-wallet[hidden] { display: none; }
+.gf-v2-wallet { display: grid; gap: 8px; margin-bottom: 12px; }
+.gf-v2-wallet__button { min-height: 44px; }
+.gf-v2-wallet__or { margin: 0; text-align: center; font-size: 12px; color: var(--gf-v2-muted, #6b7280); }
