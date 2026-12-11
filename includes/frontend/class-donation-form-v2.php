@@ -1827,12 +1827,21 @@ class Donation_Form_V2 extends Base {
 	}
 
 	/**
+	 * Pro features need GiftFlow Pro with an active license.
+	 *
+	 * @return bool
+	 */
+	public static function pro_licensed() {
+		return function_exists( 'giftflow_pro_is_license_active' ) && true === giftflow_pro_is_license_active();
+	}
+
+	/**
 	 * Recurring donations need GiftFlow Pro with an active license.
 	 *
 	 * @return bool
 	 */
 	public static function recurring_licensed() {
-		return function_exists( 'giftflow_pro_is_license_active' ) && true === giftflow_pro_is_license_active();
+		return self::pro_licensed();
 	}
 
 	/**
@@ -2055,10 +2064,10 @@ class Donation_Form_V2 extends Base {
 				$item['publishableKey'] = (string) $gateway->get_publishable_key();
 			}
 
-			// Apple Pay and Google Pay are offered in the form only when the Stripe setting is on.
+			// Apple Pay and Google Pay are a Pro feature: offered only with an active Pro license and the Stripe setting on.
 			// The wallet sheet needs the account country.
 			if ( 'stripe' === $id && method_exists( $gateway, 'get_setting' ) ) {
-				$item['wallets'] = (bool) $gateway->get_setting( 'stripe_apple_pay_google_pay_enabled', false );
+				$item['wallets'] = self::pro_licensed() && (bool) $gateway->get_setting( 'stripe_apple_pay_google_pay_enabled', false );
 				$item['country'] = method_exists( $gateway, 'get_country_code' ) ? (string) $gateway->get_country_code() : '';
 			}
 
