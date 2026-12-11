@@ -178,6 +178,7 @@ function giftflow_donation_form_v2_block_render( $attributes ) {
 	);
 
 	if ( giftflow_donation_form_v2_block_is_editor_context() ) {
+		$args['auto'] = empty( $attributes['campaignId'] );
 		return giftflow_donation_form_v2_block_wrap( \GiftFlow\Frontend\Donation_Form_V2::editor_preview( $campaign_id, $args ) );
 	}
 

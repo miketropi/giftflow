@@ -166,18 +166,36 @@ final class DonationFormV2BlockTest extends \WP_UnitTestCase {
 	 *
 	 * @return void
 	 */
-	public function test_editor_preview_is_a_skeleton_inline_and_only_the_button_for_modal(): void {
-		$this->assertStringContainsString( 'gf-v2-preview--empty', Donation_Form_V2::editor_preview( 0, array() ) );
+	public function test_editor_preview_is_a_skeleton_inline_and_the_button_for_modal(): void {
+		// Inline without a campaign: the skeleton, and a note because the block is set to Automatic.
+		$empty_inline = Donation_Form_V2::editor_preview(
+			0,
+			array(
+				'display' => 'inline',
+				'auto' => true,
+			)
+		);
+		$this->assertStringContainsString( 'gf-v2-preview--skeleton', $empty_inline );
+		$this->assertStringContainsString( 'gf-v2-preview__note-line', $empty_inline );
 
 		$campaign_id = $this->campaign( 'Books for schools' );
 
+		// A chosen campaign with no note: the skeleton carries no campaign content.
 		$inline = Donation_Form_V2::editor_preview( $campaign_id, array( 'display' => 'inline' ) );
 		$this->assertStringContainsString( 'gf-v2-preview--skeleton', $inline );
-		// The skeleton has no campaign content; the placeholder note names the campaign it stands for.
-		$skeleton = substr( $inline, strpos( $inline, 'gf-v2-preview--skeleton' ), strpos( $inline, 'gf-v2-preview__note' ) - strpos( $inline, 'gf-v2-preview--skeleton' ) );
-		$this->assertStringNotContainsString( 'Books for schools', $skeleton );
-		$this->assertStringContainsString( 'gf-v2-preview__note', $inline );
-		$this->assertStringContainsString( 'Books for schools', $inline );
+		$this->assertStringNotContainsString( 'Books for schools', $inline );
+		$this->assertStringNotContainsString( 'gf-v2-preview__note-line', $inline );
+
+		// Automatic: the note names the campaign the form loads for.
+		$auto_inline = Donation_Form_V2::editor_preview(
+			$campaign_id,
+			array(
+				'display' => 'inline',
+				'auto' => true,
+			)
+		);
+		$this->assertStringContainsString( 'gf-v2-preview__note-line', $auto_inline );
+		$this->assertStringContainsString( 'Books for schools', $auto_inline );
 
 		$modal = Donation_Form_V2::editor_preview(
 			$campaign_id,
@@ -189,6 +207,21 @@ final class DonationFormV2BlockTest extends \WP_UnitTestCase {
 		$this->assertStringContainsString( 'gf-v2-trigger', $modal );
 		$this->assertStringContainsString( 'Give now', $modal );
 		$this->assertStringNotContainsString( 'gf-v2-skel', $modal );
+		$this->assertStringNotContainsString( ' disabled', $modal );
+
+		// Button without a campaign: still the configured button, not disabled, with the Automatic note.
+		$empty_modal = Donation_Form_V2::editor_preview(
+			0,
+			array(
+				'display'     => 'modal',
+				'button_text' => 'Give now',
+				'auto'        => true,
+			)
+		);
+		$this->assertStringContainsString( 'gf-v2-trigger', $empty_modal );
+		$this->assertStringContainsString( 'Give now', $empty_modal );
+		$this->assertStringNotContainsString( ' disabled', $empty_modal );
+		$this->assertStringContainsString( 'gf-v2-preview__note-line', $empty_modal );
 	}
 
 	/**
