@@ -173,7 +173,11 @@ final class DonationFormV2BlockTest extends \WP_UnitTestCase {
 
 		$inline = Donation_Form_V2::editor_preview( $campaign_id, array( 'display' => 'inline' ) );
 		$this->assertStringContainsString( 'gf-v2-preview--skeleton', $inline );
-		$this->assertStringNotContainsString( 'Books for schools', $inline );
+		// The skeleton has no campaign content; the placeholder note names the campaign it stands for.
+		$skeleton = substr( $inline, strpos( $inline, 'gf-v2-preview--skeleton' ), strpos( $inline, 'gf-v2-preview__note' ) - strpos( $inline, 'gf-v2-preview--skeleton' ) );
+		$this->assertStringNotContainsString( 'Books for schools', $skeleton );
+		$this->assertStringContainsString( 'gf-v2-preview__note', $inline );
+		$this->assertStringContainsString( 'Books for schools', $inline );
 
 		$modal = Donation_Form_V2::editor_preview(
 			$campaign_id,

@@ -1341,13 +1341,27 @@ class Donation_Form_V2 extends Base {
 	 */
 	public static function editor_preview( $campaign_id, array $args ) {
 		$campaign_id = absint( $campaign_id );
+		$is_button   = 'modal' === ( $args['display'] ?? 'inline' );
 
 		if ( ! $campaign_id || 'campaign' !== get_post_type( $campaign_id ) ) {
-			return '<div class="gf-v2-preview gf-v2-preview--empty">' . esc_html__( 'Choose a campaign in the block settings. Leave it on Automatic to use the campaign this page belongs to.', 'giftflow' ) . '</div>';
+			// Say which display is set, so the empty state explains what the block will show once a campaign is chosen.
+			$display_label = $is_button ? __( 'Button', 'giftflow' ) : __( 'Inline form', 'giftflow' );
+			$display_text  = $is_button
+				? __( 'A donate button that opens the donation popup.', 'giftflow' )
+				: __( 'The full donation form, shown on the page.', 'giftflow' );
+
+			return '<div class="giftflow-form-v2 gf-v2-preview gf-v2-preview--empty">'
+				. '<p class="gf-v2-preview__title">' . esc_html__( 'No campaign selected', 'giftflow' ) . '</p>'
+				. '<p class="gf-v2-preview__text">' . esc_html__( 'Choose a campaign in the block settings. Leave it on Automatic to use the campaign this page belongs to.', 'giftflow' ) . '</p>'
+				. '<p class="gf-v2-preview__display">'
+				. '<span>' . esc_html__( 'Display:', 'giftflow' ) . '</span> <strong>' . esc_html( $display_label ) . '</strong>. '
+				. esc_html( $display_text )
+				. '</p>'
+				. '</div>';
 		}
 
-		// Button template: only the button. Inline template: a skeleton of the form, no content.
-		if ( 'modal' === ( $args['display'] ?? 'inline' ) ) {
+		// Button template: only the button. Inline template: a skeleton of the form with a note on top, no content.
+		if ( $is_button ) {
 			return '<div class="giftflow-form-v2 gf-v2-preview gf-v2-preview--button">'
 				. self::render_trigger( $campaign_id, (string) ( $args['button_text'] ?? __( 'Donate Now', 'giftflow' ) ), $args )
 				. '</div>';
@@ -1355,14 +1369,27 @@ class Donation_Form_V2 extends Base {
 
 		$accent = (string) ( $args['accent'] ?? '' );
 		$style  = '' !== $accent ? ' style="' . esc_attr( '--gf-v2-accent:' . $accent ) . '"' : '';
+		$title  = get_the_title( $campaign_id );
 
-		return '<div class="giftflow-form-v2 gf-v2-preview gf-v2-preview--skeleton" aria-hidden="true"' . $style . '>'
+		return '<div class="giftflow-form-v2 gf-v2-preview gf-v2-preview--inline"' . $style . '>'
+			. '<div class="gf-v2-preview--skeleton" aria-hidden="true">'
 			. '<span class="gf-v2-skel gf-v2-skel--title"></span>'
 			. '<span class="gf-v2-skel gf-v2-skel--line"></span>'
 			. '<div class="gf-v2-skel__amounts"><span class="gf-v2-skel"></span><span class="gf-v2-skel"></span><span class="gf-v2-skel"></span><span class="gf-v2-skel"></span></div>'
 			. '<span class="gf-v2-skel gf-v2-skel--field"></span>'
 			. '<span class="gf-v2-skel gf-v2-skel--field"></span>'
 			. '<span class="gf-v2-skel gf-v2-skel--cta"></span>'
+			. '</div>'
+			. '<div class="gf-v2-preview__note" role="note">'
+			. '<div class="gf-v2-preview__note-card">'
+			. '<p class="gf-v2-preview__title">' . esc_html__( 'Inline form placeholder', 'giftflow' ) . '</p>'
+			. '<p class="gf-v2-preview__text">' . sprintf(
+				/* translators: %s: campaign title. */
+				esc_html__( 'The donation form for "%s" loads here on the page. This grey block only holds the space.', 'giftflow' ),
+				esc_html( $title )
+			) . '</p>'
+			. '</div>'
+			. '</div>'
 			. '</div>';
 	}
 

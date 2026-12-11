@@ -420,10 +420,28 @@
 /* Block editor preview (static). Inline: a skeleton of the form. Button: only the button. */
 .gf-v2-preview { box-sizing: border-box; }
 .gf-v2-preview--empty {
-	padding: 20px; border: 1px dashed var(--gf-v2-line-strong); border-radius: var(--gf-v2-radius-card);
+	display: grid; gap: 6px; max-width: 520px; padding: 20px; box-sizing: border-box;
+	border: 1px dashed var(--gf-v2-line-strong); border-radius: var(--gf-v2-radius-card);
 	font-size: 14px; color: var(--gf-v2-muted);
 }
 .gf-v2-preview--button { text-align: inherit; }
+/* Editor preview text: shared by the empty state and the inline placeholder note. */
+.gf-v2-preview__title { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--gf-v2-ink); }
+.gf-v2-preview__text { margin: 0; font-size: 14px; line-height: 1.45; color: var(--gf-v2-muted); }
+.gf-v2-preview__display { margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: var(--gf-v2-muted); }
+.gf-v2-preview__display strong { color: var(--gf-v2-ink); font-weight: 600; }
+/* Inline placeholder: the skeleton holds the space, the note sits on top of it. */
+.gf-v2-preview--inline { position: relative; width: 100%; max-width: 520px; }
+.gf-v2-preview--inline > .gf-v2-preview--skeleton { max-width: none; width: 100%; box-sizing: border-box; min-height: 300px; }
+.gf-v2-preview__note {
+	position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px;
+	box-sizing: border-box; border-radius: var(--gf-v2-radius-card); background: color-mix(in srgb, var(--gf-v2-paper) 72%, transparent);
+}
+.gf-v2-preview__note-card {
+	display: grid; gap: 6px; max-width: 360px; padding: 16px 18px; box-sizing: border-box;
+	border: 1px solid var(--gf-v2-line-strong); border-radius: var(--gf-v2-radius-card);
+	background: var(--gf-v2-surface); box-shadow: 0 8px 24px -14px rgb(0 0 0 / 0.35);
+}
 /* Block alignment. WordPress adds the align class to the block wrapper; these rules place the content in it.
    Floats from the core alignleft/alignright classes are cancelled, so the form keeps its own width. */
 /* Extra selector weight: block themes add their own float rule for .alignleft/.alignright children of .wp-site-blocks. */
