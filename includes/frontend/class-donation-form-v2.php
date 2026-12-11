@@ -224,16 +224,18 @@ class Donation_Form_V2 extends Base {
 		self::enqueue_recaptcha();
 		self::enqueue_stripe();
 
+		// The trigger script also listens for giftflow:open-donate-v2, so it loads on inline pages too.
+		wp_localize_script(
+			self::TRIGGER_HANDLE,
+			'giftflowDonationFormV2',
+			array(
+				'ajaxUrl' => admin_url( 'admin-ajax.php' ),
+				'nonce'   => wp_create_nonce( self::NONCE_GET_FORM ),
+			)
+		);
+		wp_enqueue_script( self::TRIGGER_HANDLE );
+
 		if ( 'modal' === $display ) {
-			wp_localize_script(
-				self::TRIGGER_HANDLE,
-				'giftflowDonationFormV2',
-				array(
-					'ajaxUrl' => admin_url( 'admin-ajax.php' ),
-					'nonce'   => wp_create_nonce( self::NONCE_GET_FORM ),
-				)
-			);
-			wp_enqueue_script( self::TRIGGER_HANDLE );
 			if ( 'classic' !== $args['button_variant'] ) {
 				wp_enqueue_script( self::SPECIAL_HANDLE );
 			}
@@ -1156,6 +1158,8 @@ class Donation_Form_V2 extends Base {
 			),
 			'donationTypes'   => $donation_types,
 			'initialType'     => $initial_type,
+			// Recurring is the only type the campaign takes and it cannot be offered now (no active Pro license, or no gateway): show a notice, not a one-time form.
+			'unavailable'     => empty( $donation_types ) && ! get_post_meta( $campaign_id, '_one_time', true ) && get_post_meta( $campaign_id, '_recurring', true ),
 			'recurring'       => array(
 				'interval'      => self::campaign_interval( $campaign_id ),
 				'label'         => self::interval_label( self::campaign_interval( $campaign_id ) ),
@@ -1789,6 +1793,15 @@ class Donation_Form_V2 extends Base {
 	}
 
 	/**
+	 * Recurring donations need GiftFlow Pro with an active license.
+	 *
+	 * @return bool
+	 */
+	public static function recurring_licensed() {
+		return function_exists( 'giftflow_pro_is_license_active' ) && true === giftflow_pro_is_license_active();
+	}
+
+	/**
 	 * Donation types available for a campaign, filterable.
 	 *
 	 * @param int $campaign_id Campaign ID.
@@ -1804,8 +1817,8 @@ class Donation_Form_V2 extends Base {
 			);
 		}
 
-		// Offer recurring only when an enabled v2 gateway can take it.
-		if ( get_post_meta( $campaign_id, '_recurring', true ) && ! empty( self::recurring_gateway_ids() ) ) {
+		// Offer recurring only with an active GiftFlow Pro license, on a campaign that enables it, when an enabled v2 gateway can take it.
+		if ( self::recurring_licensed() && get_post_meta( $campaign_id, '_recurring', true ) && ! empty( self::recurring_gateway_ids() ) ) {
 			$types[] = array(
 				'value' => 'recurring',
 				/* translators: %s: recurring interval name, e.g. Monthly. */
@@ -1937,6 +1950,10 @@ class Donation_Form_V2 extends Base {
 	 */
 	private static function recurring_gateway_ids() {
 		$ids = array();
+
+		if ( ! self::recurring_licensed() ) {
+			return $ids;
+		}
 
 		foreach ( self::enabled_gateway_map() as $id => $gateway ) {
 			if ( in_array( 'recurring', (array) $gateway->get_supports(), true ) && '1' === (string) $gateway->get_setting( $id . '_recurring_enabled', '' ) ) {

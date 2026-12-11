@@ -206,6 +206,8 @@
 	.gf-v2-main { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; gap: 16px; min-width: 0; height: 100%; }
 }
 
+/* Shown in place of the form when a campaign cannot take donations right now. */
+.gf-v2-unavailable { display: grid; gap: 8px; padding: 20px; border-radius: var(--gf-v2-radius-modal); background: var(--gf-v2-surface); }
 /* Note shown when the campaign accepts only recurring donations (no type switch). */
 .gf-v2-type-note {
 	display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px;

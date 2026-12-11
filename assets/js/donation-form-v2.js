@@ -1798,6 +1798,19 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 		),
 	];
 
+	if ( config.unavailable ) {
+		return h(
+			'div',
+			{ className: 'gf-v2-unavailable', role: 'status' },
+			h( 'h2', { className: 'gf-v2-heading' }, config.campaign.title ),
+			h(
+				'p',
+				{ className: 'gf-v2-muted' },
+				'This campaign is not accepting donations right now.'
+			)
+		);
+	}
+
 	return (
 		successView ||
 		fatalView ||
