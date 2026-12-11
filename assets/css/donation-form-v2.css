@@ -417,13 +417,19 @@
 	.giftflow-v2-trigger.gf-v2-trigger:active:not(:disabled) { transform: none; }
 }
 
-/* Block editor preview (static). Inline: a skeleton of the form. Button: only the button. */
+/* Block editor preview (static). Inline: a skeleton of the form. Button: the button as configured. */
 .gf-v2-preview { box-sizing: border-box; }
-.gf-v2-preview--empty {
-	padding: 20px; border: 1px dashed var(--gf-v2-line-strong); border-radius: var(--gf-v2-radius-card);
-	font-size: 14px; color: var(--gf-v2-muted);
-}
 .gf-v2-preview--button { text-align: inherit; }
+/* Note under the preview, styled as an info message: what the block does on the front end. */
+.gf-v2-preview__note-line {
+	display: flex; align-items: flex-start; gap: 10px; margin: 12px 0 0 !important; max-width: 520px; box-sizing: border-box;
+	font-size: 13px; color: var(--gf-v2-ink);
+}
+.gf-v2-preview__note-icon {
+	flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-top: 1px;
+	border-radius: 50%; background: var(--gf-v2-accent); color: var(--gf-v2-paper); font-size: 11px; font-weight: 700; font-style: normal; line-height: 1;
+}
+.gf-v2-preview--inline { width: 100%; max-width: 520px; }
 /* Block alignment. WordPress adds the align class to the block wrapper; these rules place the content in it.
    Floats from the core alignleft/alignright classes are cancelled, so the form keeps its own width. */
 /* Extra selector weight: block themes add their own float rule for .alignleft/.alignright children of .wp-site-blocks. */

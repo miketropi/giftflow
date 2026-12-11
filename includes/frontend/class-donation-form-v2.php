@@ -255,7 +255,8 @@ class Donation_Form_V2 extends Base {
 	 */
 	private static function render_trigger( $campaign_id, $text, array $args ) {
 		$state    = self::campaign_state( $campaign_id );
-		$disabled = ! $state['open'];
+		// The editor preview shows the button as configured, even when no campaign is chosen.
+		$disabled = ! $state['open'] && empty( $args['preview'] );
 
 		$variant = self::sanitize_button_variant( (string) ( $args['button_variant'] ?? '' ) );
 		if ( 'classic' !== $variant ) {
@@ -1341,29 +1342,62 @@ class Donation_Form_V2 extends Base {
 	 */
 	public static function editor_preview( $campaign_id, array $args ) {
 		$campaign_id = absint( $campaign_id );
+		$resolved    = $campaign_id && 'campaign' === get_post_type( $campaign_id ) ? $campaign_id : 0;
+		$is_button   = 'modal' === ( $args['display'] ?? 'inline' );
+		$preview     = $args + array( 'preview' => true );
 
-		if ( ! $campaign_id || 'campaign' !== get_post_type( $campaign_id ) ) {
-			return '<div class="gf-v2-preview gf-v2-preview--empty">' . esc_html__( 'Choose a campaign in the block settings. Leave it on Automatic to use the campaign this page belongs to.', 'giftflow' ) . '</div>';
-		}
+		if ( $is_button ) {
+			// The button as configured. Without a campaign the preview is still the real button, just not disabled.
+			$body = '<div class="giftflow-form-v2 gf-v2-preview gf-v2-preview--button">'
+				. self::render_trigger( $resolved, (string) ( $args['button_text'] ?? __( 'Donate Now', 'giftflow' ) ), $preview )
+				. '</div>';
+		} else {
+			$accent = (string) ( $args['accent'] ?? '' );
+			$style  = '' !== $accent ? ' style="' . esc_attr( '--gf-v2-accent:' . $accent ) . '"' : '';
 
-		// Button template: only the button. Inline template: a skeleton of the form, no content.
-		if ( 'modal' === ( $args['display'] ?? 'inline' ) ) {
-			return '<div class="giftflow-form-v2 gf-v2-preview gf-v2-preview--button">'
-				. self::render_trigger( $campaign_id, (string) ( $args['button_text'] ?? __( 'Donate Now', 'giftflow' ) ), $args )
+			// Inline template: a skeleton of the form, no content.
+			$body = '<div class="giftflow-form-v2 gf-v2-preview gf-v2-preview--inline"' . $style . '>'
+				. '<div class="gf-v2-preview--skeleton" aria-hidden="true">'
+				. '<span class="gf-v2-skel gf-v2-skel--title"></span>'
+				. '<span class="gf-v2-skel gf-v2-skel--line"></span>'
+				. '<div class="gf-v2-skel__amounts"><span class="gf-v2-skel"></span><span class="gf-v2-skel"></span><span class="gf-v2-skel"></span><span class="gf-v2-skel"></span></div>'
+				. '<span class="gf-v2-skel gf-v2-skel--field"></span>'
+				. '<span class="gf-v2-skel gf-v2-skel--field"></span>'
+				. '<span class="gf-v2-skel gf-v2-skel--cta"></span>'
+				. '</div>'
 				. '</div>';
 		}
 
-		$accent = (string) ( $args['accent'] ?? '' );
-		$style  = '' !== $accent ? ' style="' . esc_attr( '--gf-v2-accent:' . $accent ) . '"' : '';
+		return $body . self::editor_preview_note( $resolved, $is_button, ! empty( $args['auto'] ) );
+	}
 
-		return '<div class="giftflow-form-v2 gf-v2-preview gf-v2-preview--skeleton" aria-hidden="true"' . $style . '>'
-			. '<span class="gf-v2-skel gf-v2-skel--title"></span>'
-			. '<span class="gf-v2-skel gf-v2-skel--line"></span>'
-			. '<div class="gf-v2-skel__amounts"><span class="gf-v2-skel"></span><span class="gf-v2-skel"></span><span class="gf-v2-skel"></span><span class="gf-v2-skel"></span></div>'
-			. '<span class="gf-v2-skel gf-v2-skel--field"></span>'
-			. '<span class="gf-v2-skel gf-v2-skel--field"></span>'
-			. '<span class="gf-v2-skel gf-v2-skel--cta"></span>'
-			. '</div>';
+	/**
+	 * One compact line under the editor preview: what the block does on the front end.
+	 * Shown for an Automatic campaign, and when the chosen campaign cannot be found.
+	 *
+	 * @param int  $campaign_id Resolved campaign ID, 0 when none.
+	 * @param bool $is_button   Whether the display is the button.
+	 * @param bool $auto        Whether the campaign is set to Automatic.
+	 * @return string
+	 */
+	private static function editor_preview_note( $campaign_id, $is_button, $auto ) {
+		if ( $campaign_id ) {
+			if ( ! $auto ) {
+				return '';
+			}
+			$title = get_the_title( $campaign_id );
+			$text  = $is_button
+				/* translators: %s: campaign title. */
+				? sprintf( __( 'Automatic: on the front end, this button opens the donation popup for "%s".', 'giftflow' ), $title )
+				/* translators: %s: campaign title. */
+				: sprintf( __( 'Automatic: on the front end, the donation form for "%s" loads here.', 'giftflow' ), $title );
+		} elseif ( $auto ) {
+			$text = __( 'Automatic: this block uses the campaign of the page it is on. This page has no campaign, so nothing shows on the front end.', 'giftflow' );
+		} else {
+			$text = __( 'The chosen campaign cannot be found. Choose another one in the block settings.', 'giftflow' );
+		}
+
+		return '<p class="giftflow-form-v2 gf-v2-preview__note-line"><span class="gf-v2-preview__note-icon" aria-hidden="true">i</span><span>' . esc_html( $text ) . '</span></p>';
 	}
 
 	/**
