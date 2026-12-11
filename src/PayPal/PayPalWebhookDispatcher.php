@@ -765,32 +765,32 @@ final class PayPalWebhookDispatcher {
 			return;
 		}
 
-		$attempt  = '';
 		$amount   = '';
 		$currency = '';
 
 		if ( $donation_id > 0 ) {
-			$attempt  = (string) get_post_meta( $donation_id, \GiftFlow\Services\CheckoutExtension::META_ATTEMPT, true );
 			$amount   = (string) get_post_meta( $donation_id, \GiftFlow\Services\CheckoutExtension::META_AMOUNT, true );
 			$currency = (string) get_post_meta( $donation_id, \GiftFlow\Services\CheckoutExtension::META_CURRENCY, true );
 		}
 
-		\GiftFlow\Services\PaymentObservation::emit(
-			array(
-				'event_key'      => 'paypal:' . $environment . ':' . $subject . ':' . $kind,
-				'gateway'        => 'paypal',
-				'environment'    => $environment,
-				'kind'           => $kind,
-				'donation_id'    => $donation_id,
-				'attempt_key'    => '' === $attempt ? null : $attempt,
-				'provider_id'    => $subject,
-				'transaction_id' => $transaction_id,
-				'amount_minor'   => '' === $amount ? null : (int) $amount,
-				'currency'       => '' === $currency ? null : $currency,
-				'is_initial'     => $is_initial,
-				'source'         => 'webhook',
-			)
-		);
+		foreach ( \GiftFlow\Services\CheckoutExtension::observation_parts( $donation_id ) as $part ) {
+			\GiftFlow\Services\PaymentObservation::emit(
+				array(
+					'event_key'      => 'paypal:' . $environment . ':' . $subject . ':' . $kind . $part['suffix'],
+					'gateway'        => 'paypal',
+					'environment'    => $environment,
+					'kind'           => $kind,
+					'donation_id'    => $donation_id,
+					'attempt_key'    => $part['attempt_key'],
+					'provider_id'    => $subject,
+					'transaction_id' => $transaction_id,
+					'amount_minor'   => '' === $amount ? null : (int) $amount,
+					'currency'       => '' === $currency ? null : $currency,
+					'is_initial'     => $is_initial,
+					'source'         => 'webhook',
+				)
+			);
+		}
 	}
 
 	/**

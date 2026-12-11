@@ -101,7 +101,15 @@ final class DonationMailRecipientsTest extends \WP_UnitTestCase {
 	 * @param string $status      Initial donation status.
 	 * @return int Donation id.
 	 */
-	private function donation( $donor_email = 'donor@example.org', $status = 'completed' ) {
+	/**
+	 * Create a donation. Defaults to pending: creating a completed donation fires the completed hooks (admin mail,
+	 * donor thank-you, donor account and welcome mail), so tests that count mails must start from pending.
+	 *
+	 * @param string $donor_email Donor email.
+	 * @param string $status      Initial status.
+	 * @return int
+	 */
+	private function donation( $donor_email = 'donor@example.org', $status = 'pending' ) {
 		$donations = new \GiftFlow\Core\Donations();
 
 		$donation_id = $donations->create(
@@ -134,6 +142,24 @@ final class DonationMailRecipientsTest extends \WP_UnitTestCase {
 				'subject' => 'Subject',
 				'header'  => 'Header',
 				'content' => 'Body',
+			)
+		);
+	}
+
+	/**
+	 * Captured thank-you mails to a recipient. A new donor also gets the welcome mail on completion, so
+	 * counts for the thank-you must not include it.
+	 *
+	 * @param string $recipient Recipient address.
+	 * @return array
+	 */
+	private function thank_you_to( $recipient ) {
+		return array_values(
+			array_filter(
+				$this->messages_to( $recipient ),
+				static function ( $mail ) {
+					return false !== strpos( (string) $mail['subject'], 'Thank You' );
+				}
 			)
 		);
 	}
@@ -391,12 +417,12 @@ final class DonationMailRecipientsTest extends \WP_UnitTestCase {
 		$this->sent = array();
 
 		$this->assertTrue( $donations->update_status( $donation_id, 'completed' ) );
-		$this->assertCount( 1, $this->messages_to( 'completed@example.org' ) );
+		$this->assertCount( 1, $this->thank_you_to( 'completed@example.org' ) );
 
 		// Re-entering completed after another status must not resend.
 		$this->assertTrue( $donations->update_status( $donation_id, 'pending' ) );
 		$this->assertTrue( $donations->update_status( $donation_id, 'completed' ) );
-		$this->assertCount( 1, $this->messages_to( 'completed@example.org' ) );
+		$this->assertCount( 1, $this->thank_you_to( 'completed@example.org' ) );
 	}
 
 	/**
@@ -465,7 +491,7 @@ final class DonationMailRecipientsTest extends \WP_UnitTestCase {
 
 		$this->assertTrue( ( new \GiftFlow\Core\Donations() )->update_status( $donation_id, 'completed' ) );
 		$this->assertCount( 1, $this->messages_to( 'admin@example.org' ) );
-		$this->assertCount( 1, $this->messages_to( 'bank-transfer@example.org' ) );
+		$this->assertCount( 1, $this->thank_you_to( 'bank-transfer@example.org' ) );
 	}
 
 	/**
@@ -523,15 +549,16 @@ final class DonationMailRecipientsTest extends \WP_UnitTestCase {
 		$donation_id = $this->donation( 'bank@example.org', 'pending' );
 
 		update_post_meta( $donation_id, '_payment_method', 'direct_bank_transfer' );
-		update_post_meta( $donation_id, '_status', 'completed' );
 
 		$this->sent = array();
 
-		do_action( 'giftflow_donation_management_saved', $donation_id, 'pending', 'completed', 1 );
-		$this->assertSame( 'bank@example.org', $this->only_recipient() );
+		// The management screen confirms through Donations::update_status(), which fires the completed hooks.
+		$this->assertTrue( ( new \GiftFlow\Core\Donations() )->update_status( $donation_id, 'completed' ) );
+		$this->assertCount( 1, $this->thank_you_to( 'bank@example.org' ) );
 
-		do_action( 'giftflow_donation_management_saved', $donation_id, 'pending', 'completed', 1 );
-		$this->assertCount( 1, $this->sent );
+		// Saving the management screen again with no status change sends nothing more.
+		do_action( 'giftflow_donation_management_saved', $donation_id, 'completed', 'completed', 1 );
+		$this->assertCount( 1, $this->thank_you_to( 'bank@example.org' ) );
 	}
 
 	/**
@@ -543,6 +570,7 @@ final class DonationMailRecipientsTest extends \WP_UnitTestCase {
 		update_option( 'giftflow_email_options', array( 'email_admin_address' => 'admin@example.org' ) );
 
 		$donation_id = $this->donation( 'thanked@example.org' );
+		update_post_meta( $donation_id, '_status', 'completed' );
 
 		$this->assertTrue( giftflow_send_mail_thank_you_to_donor_payment_successful( $donation_id, true ) );
 		$this->assertSame( 'thanked@example.org', $this->only_recipient() );

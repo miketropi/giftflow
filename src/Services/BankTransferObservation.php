@@ -103,27 +103,28 @@ final class BankTransferObservation {
 
 		$environment = self::environment_for( $donation_id );
 
-		$attempt  = (string) get_post_meta( $donation_id, CheckoutExtension::META_ATTEMPT, true );
 		$amount   = (string) get_post_meta( $donation_id, CheckoutExtension::META_AMOUNT, true );
 		$currency = (string) get_post_meta( $donation_id, CheckoutExtension::META_CURRENCY, true );
 
-		PaymentObservation::emit(
-			array(
-				'event_key'      => 'bank:' . $environment . ':' . $donation_id . ':' . $kind,
-				'gateway'        => self::GATEWAY,
-				'environment'    => $environment,
-				'kind'           => $kind,
-				'donation_id'    => $donation_id,
-				'attempt_key'    => '' === $attempt ? null : $attempt,
-				'provider_id'    => (string) get_post_meta( $donation_id, '_reference_number', true ),
-				'transaction_id' => (string) get_post_meta( $donation_id, '_transaction_id', true ),
-				'amount_minor'   => '' === $amount ? null : (int) $amount,
-				'currency'       => '' === $currency ? null : $currency,
-				'is_initial'     => true,
-				'source'         => 'donation_management',
-				'actor_id'       => $actor_id,
-			)
-		);
+		foreach ( CheckoutExtension::observation_parts( $donation_id ) as $part ) {
+			PaymentObservation::emit(
+				array(
+					'event_key'      => 'bank:' . $environment . ':' . $donation_id . ':' . $kind . $part['suffix'],
+					'gateway'        => self::GATEWAY,
+					'environment'    => $environment,
+					'kind'           => $kind,
+					'donation_id'    => $donation_id,
+					'attempt_key'    => $part['attempt_key'],
+					'provider_id'    => (string) get_post_meta( $donation_id, '_reference_number', true ),
+					'transaction_id' => (string) get_post_meta( $donation_id, '_transaction_id', true ),
+					'amount_minor'   => '' === $amount ? null : (int) $amount,
+					'currency'       => '' === $currency ? null : $currency,
+					'is_initial'     => true,
+					'source'         => 'donation_management',
+					'actor_id'       => $actor_id,
+				)
+			);
+		}
 	}
 
 	/**

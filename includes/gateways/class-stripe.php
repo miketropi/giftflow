@@ -530,7 +530,7 @@ class Stripe_Gateway extends Gateway_Base {
 			'payment_method' => $data['payment_method_id'], // Payment Method ID from frontend.
 			'confirmation_method' => 'manual',
 			'confirm' => true,
-			'return_url' => $this->get_return_url( $donation_id ),
+			'return_url' => apply_filters( 'giftflow_stripe_return_url', $this->get_return_url( $donation_id ), $data, $donation_id ),
 			// translators: 1: donor name, 2: campaign id or name.
 			'description' => sprintf( __( 'Donation from %1$s for campaign %2$s', 'giftflow' ), sanitize_text_field( $data['donor_name'] ), $data['campaign_id'] ),
 			'metadata' => $metadata,
@@ -747,8 +747,19 @@ class Stripe_Gateway extends Gateway_Base {
 		$invoice_paid   = is_object( $latest_invoice ) && isset( $latest_invoice->status ) && 'paid' === $latest_invoice->status;
 
 		if ( ! $invoice_paid ) {
+			// Donation Form v2 finishes the first invoice in the browser (3D Secure), then confirms it on the server.
+			// The reward hold stays open until that confirmation. v1 never reaches this branch.
+			$first_intent = ! empty( $data['_v2_requires_action'] ) ? $this->first_invoice_intent_for_v2( $latest_invoice, $client ) : null;
+
+			if ( ! empty( $data['_v2_requires_action'] ) && $first_intent && isset( $first_intent->status ) && 'requires_action' === $first_intent->status ) {
+				update_post_meta( $donation_id, '_stripe_payment_intent_id', (string) $first_intent->id );
+
+				return $this->handle_action_required_intent( $first_intent, $donation_id, $environment );
+			}
+
 			if ( ! empty( $extension ) ) {
-				\GiftFlow\Services\CheckoutExtension::failed( $extension, 'stripe_invoice_unpaid', false );
+				// No 3D Secure step left: the first invoice was declined, which is definitive.
+				\GiftFlow\Services\CheckoutExtension::failed( $extension, 'stripe_invoice_unpaid', true );
 			}
 
 			return new \WP_Error(
@@ -757,10 +768,124 @@ class Stripe_Gateway extends Gateway_Base {
 			);
 		}
 
+		// Donation Form v2: the first invoice is already paid, so complete the donation now instead of waiting for invoice.paid.
+		if ( $invoice_paid && ! empty( $data['_v2_requires_action'] ) ) {
+			$this->complete_first_invoice_for_v2( $latest_invoice, (int) $donation_id, $environment, $client );
+		}
+
 		// Fire action to notify other plugins that the subscription was created.
 		do_action( 'giftflow_stripe_subscription_created', $donation_id, $subscription->id, $subscription->toArray() );
 
 		return true;
+	}
+
+	/**
+	 * PaymentIntent of a subscription's first invoice (Donation Form v2).
+	 *
+	 * The invoice's own payment_intent field is not expanded in this API version. The invoice payments list is.
+	 *
+	 * @param object       $invoice Subscription's latest invoice.
+	 * @param StripeClient $client  Environment-bound Stripe client.
+	 * @return object|null PaymentIntent object, or null when none is found.
+	 */
+	private function first_invoice_intent_for_v2( $invoice, $client ) {
+		$invoice_id = isset( $invoice->id ) ? (string) $invoice->id : '';
+
+		if ( '' === $invoice_id ) {
+			return null;
+		}
+
+		try {
+			$payments = $client->invoicePayments->all(
+				array(
+					'invoice' => $invoice_id,
+					'limit'   => 5,
+					'expand'  => array( 'data.payment.payment_intent' ),
+				)
+			);
+
+			foreach ( $payments->data as $invoice_payment ) {
+				$intent = isset( $invoice_payment->payment->payment_intent ) ? $invoice_payment->payment->payment_intent : null;
+
+				if ( is_object( $intent ) && isset( $intent->id ) ) {
+					return $intent;
+				}
+			}
+		} catch ( ApiErrorException $e ) {
+			$this->log_error( 'invoice_payment_lookup_failed', $e->getMessage(), 0 );
+		}
+
+		return null;
+	}
+
+	/**
+	 * Settle a recurring donation from its subscription's latest invoice (Donation Form v2 3D Secure path).
+	 *
+	 * @param string       $subscription_id Subscription ID stored on the parent donation.
+	 * @param int          $donation_id     Parent donation ID.
+	 * @param string       $environment     Environment id.
+	 * @param StripeClient $client          Environment-bound Stripe client.
+	 * @return string 'succeeded' when the invoice is paid, otherwise 'processing' (the webhook settles it later).
+	 */
+	private function complete_recurring_from_subscription( $subscription_id, $donation_id, $environment, $client ) {
+		try {
+			$subscription = $client->subscriptions->retrieve( $subscription_id, array( 'expand' => array( 'latest_invoice' ) ) );
+			$invoice      = $subscription->latest_invoice;
+		} catch ( ApiErrorException $e ) {
+			$this->log_error( 'subscription_lookup_failed', $e->getMessage(), $donation_id );
+			return 'processing';
+		}
+
+		if ( is_object( $invoice ) && isset( $invoice->status ) && 'paid' === $invoice->status ) {
+			$this->complete_first_invoice_for_v2( $invoice, $donation_id, $environment, $client );
+			return 'succeeded';
+		}
+
+		update_post_meta( $donation_id, '_payment_status', 'processing' );
+
+		return 'processing';
+	}
+
+	/**
+	 * Complete a recurring donation whose first invoice was paid in the same request (Donation Form v2).
+	 *
+	 * Mirrors the first-invoice branch of invoice.paid, so the donation and the reward are settled without waiting for the webhook.
+	 *
+	 * @param object       $invoice        Paid first invoice of the subscription.
+	 * @param int          $donation_id    Parent donation ID.
+	 * @param string       $environment    Environment id.
+	 * @param StripeClient $client         Environment-bound Stripe client.
+	 * @return void
+	 */
+	private function complete_first_invoice_for_v2( $invoice, $donation_id, $environment, $client ) {
+		$invoice_id = isset( $invoice->id ) ? (string) $invoice->id : '';
+		$intent     = $this->first_invoice_intent_for_v2( $invoice, $client );
+		$intent_id  = $intent ? (string) $intent->id : '';
+
+		update_post_meta( $donation_id, '_transaction_id', $intent_id ? $intent_id : $invoice_id );
+		update_post_meta( $donation_id, '_stripe_payment_intent_id', $intent_id );
+		update_post_meta( $donation_id, '_stripe_invoice_id', $invoice_id );
+		update_post_meta( $donation_id, '_transaction_raw_data', wp_json_encode( $invoice->toArray() ) );
+		update_post_meta( $donation_id, '_payment_method', 'stripe' );
+		$this->binding()->persist( $donation_id, $environment );
+
+		$donations_class = new Donations();
+		$donations_class->update_status( $donation_id, 'completed' );
+
+		Donation_Event_History::add(
+			$donation_id,
+			'recurring_payment_first',
+			'completed',
+			__( 'Payment succeeded (first invoice)', 'giftflow' ),
+			array(
+				'invoice_id'      => $invoice_id,
+				'payment_intent'  => $intent_id,
+				'gateway'         => 'stripe',
+				'environment'     => $environment,
+			)
+		);
+
+		$this->emit_observation( 'paid', $donation_id, $environment, $invoice_id, $intent_id ? $intent_id : $invoice_id, true, 'sync' );
 	}
 
 	/**
@@ -1069,26 +1194,27 @@ class Stripe_Gateway extends Gateway_Base {
 			return;
 		}
 
-		$attempt = (string) get_post_meta( $donation_id, \GiftFlow\Services\CheckoutExtension::META_ATTEMPT, true );
-		$amount  = get_post_meta( $donation_id, \GiftFlow\Services\CheckoutExtension::META_AMOUNT, true );
+		$amount   = get_post_meta( $donation_id, \GiftFlow\Services\CheckoutExtension::META_AMOUNT, true );
 		$currency = (string) get_post_meta( $donation_id, \GiftFlow\Services\CheckoutExtension::META_CURRENCY, true );
 
-		\GiftFlow\Services\PaymentObservation::emit(
-			array(
-				'event_key'      => 'stripe:' . $environment . ':' . $subject . ':' . $kind,
-				'gateway'        => 'stripe',
-				'environment'    => $environment,
-				'kind'           => $kind,
-				'donation_id'    => (int) $donation_id,
-				'attempt_key'    => '' === $attempt ? null : $attempt,
-				'provider_id'    => (string) $subject,
-				'transaction_id' => (string) $transaction_id,
-				'amount_minor'   => '' === (string) $amount ? null : (int) $amount,
-				'currency'       => '' === $currency ? null : $currency,
-				'is_initial'     => (bool) $is_initial,
-				'source'         => $source,
-			)
-		);
+		foreach ( \GiftFlow\Services\CheckoutExtension::observation_parts( (int) $donation_id ) as $part ) {
+			\GiftFlow\Services\PaymentObservation::emit(
+				array(
+					'event_key'      => 'stripe:' . $environment . ':' . $subject . ':' . $kind . $part['suffix'],
+					'gateway'        => 'stripe',
+					'environment'    => $environment,
+					'kind'           => $kind,
+					'donation_id'    => (int) $donation_id,
+					'attempt_key'    => $part['attempt_key'],
+					'provider_id'    => (string) $subject,
+					'transaction_id' => (string) $transaction_id,
+					'amount_minor'   => '' === (string) $amount ? null : (int) $amount,
+					'currency'       => '' === $currency ? null : $currency,
+					'is_initial'     => (bool) $is_initial,
+					'source'         => $source,
+				)
+			);
+		}
 	}
 
 	/**
@@ -1158,6 +1284,11 @@ class Stripe_Gateway extends Gateway_Base {
 
 				$payment_intent = $client->paymentIntents->retrieve( $payment_intent_id );
 
+				// Manual-confirmation intents land here after 3D Secure: confirm them server-side first.
+				if ( 'requires_confirmation' === $payment_intent->status ) {
+					$payment_intent = $client->paymentIntents->confirm( $payment_intent_id, array( 'return_url' => $this->get_return_url( $donation_id ) ) );
+				}
+
 				if ( 'succeeded' === $payment_intent->status ) {
 					$this->handle_successful_payment_intent( $payment_intent, $donation_id, $environment );
 					wp_safe_redirect( esc_url( add_query_arg( 'payment_status', 'success', home_url() ) ) );
@@ -1175,6 +1306,76 @@ class Stripe_Gateway extends Gateway_Base {
 			}
 
 			exit;
+		}
+	}
+
+	/**
+	 * Finish a one-time donation after the browser completed a 3D Secure challenge.
+	 *
+	 * Only intents bound to this donation are accepted, and a donation that is already
+	 * completed is not processed again (no second confirmation mail). Used by the v2 form.
+	 *
+	 * @param int    $donation_id       Donation ID.
+	 * @param string $payment_intent_id Payment intent ID from the browser.
+	 * @return string One of: succeeded, processing, failed, error.
+	 */
+	public function confirm_donation_intent( $donation_id, $payment_intent_id ) {
+		$donation_id       = (int) $donation_id;
+		$payment_intent_id = (string) $payment_intent_id;
+		$bound             = $donation_id ? (string) get_post_meta( $donation_id, '_stripe_payment_intent_id', true ) : '';
+
+		if ( '' === $payment_intent_id || '' === $bound || ! hash_equals( $bound, $payment_intent_id ) ) {
+			return 'error';
+		}
+
+		if ( 'completed' === get_post_meta( $donation_id, '_status', true ) ) {
+			return 'succeeded';
+		}
+
+		$environment = $this->resolve_donation_environment( $donation_id );
+		$client      = $this->client_for_environment( $environment );
+
+		if ( ! $client ) {
+			return 'error';
+		}
+
+		try {
+			$payment_intent = $client->paymentIntents->retrieve( $payment_intent_id );
+
+			// Intents are created with confirmation_method=manual. After the browser completes
+			// 3D Secure with handleCardAction, the server must confirm the intent with the secret key.
+			if ( 'requires_confirmation' === $payment_intent->status ) {
+				$payment_intent = $client->paymentIntents->confirm( $payment_intent_id, array( 'return_url' => $this->get_return_url( $donation_id ) ) );
+			}
+
+			if ( 'succeeded' === $payment_intent->status ) {
+				// A recurring first invoice settles on the invoice, the same subject as the invoice.paid webhook.
+				$subscription_id = (string) get_post_meta( $donation_id, '_stripe_subscription_id', true );
+
+				if ( '' !== $subscription_id ) {
+					return $this->complete_recurring_from_subscription( $subscription_id, (int) $donation_id, $environment, $client );
+				}
+
+				$this->handle_successful_payment_intent( $payment_intent, $donation_id, $environment );
+				return 'succeeded';
+			}
+
+			if ( in_array( $payment_intent->status, array( 'processing', 'requires_capture' ), true ) ) {
+				update_post_meta( $donation_id, '_payment_status', 'processing' );
+				return 'processing';
+			}
+
+			// Still waiting on the customer (for example, the page was reloaded before 3D Secure finished).
+			// That is not a decline, so the donation is left as it is.
+			if ( in_array( $payment_intent->status, array( 'requires_action', 'requires_payment_method' ), true ) && empty( $payment_intent->last_payment_error ) ) {
+				return 'requires_action';
+			}
+
+			$this->handle_failed_payment_intent( $payment_intent, $donation_id, '', $environment );
+			return 'failed';
+		} catch ( \Exception $e ) {
+			$this->log_error( 'confirm_exception', $e->getMessage(), $donation_id );
+			return 'error';
 		}
 	}
 

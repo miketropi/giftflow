@@ -157,6 +157,16 @@ class Direct_Bank_Transfer_Gateway extends Gateway_Base {
 	}
 
 	/**
+	 * Reference number for a new bank transfer donation. The donor sees it before paying, and the
+	 * gateway keeps it on confirm when it is still well-formed and unused.
+	 *
+	 * @return string
+	 */
+	public function issue_reference_number() {
+		return $this->generate_reference_number();
+	}
+
+	/**
 	 * Process payment
 	 *
 	 * @param array $data Payment data.
@@ -234,6 +244,16 @@ class Direct_Bank_Transfer_Gateway extends Gateway_Base {
 		}
 
 		return sprintf( '%s-%s', strtoupper( wp_generate_password( 8, false, false ) ), time() );
+	}
+
+	/**
+	 * Whether a reference the donor was shown can still be used.
+	 *
+	 * @param string $reference Reference number.
+	 * @return bool
+	 */
+	public function reference_number_available( $reference ) {
+		return $this->is_valid_reference_number( $reference ) && ! $this->reference_number_exists( $reference );
 	}
 
 	/**

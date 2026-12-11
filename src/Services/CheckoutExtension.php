@@ -63,6 +63,16 @@ final class CheckoutExtension {
 	const FILTER_VALIDATE_BINDING = 'giftflow_checkout_extension_validate_binding';
 
 	/**
+	 * Filter: `apply_filters( 'giftflow_checkout_extension_bind_component', true, $component, $binding )`.
+	 *
+	 * An owner reports a failed side effect here by returning a `WP_Error`. Core then keeps the
+	 * component `pending` for reconcile instead of marking it bound. Returning true binds it.
+	 *
+	 * @var string
+	 */
+	const FILTER_BIND_COMPONENT = 'giftflow_checkout_extension_bind_component';
+
+	/**
 	 * Peer-to-peer fundraising contract version.
 	 *
 	 * Extensions that require a fail-closed preparation result and a vetoable
@@ -71,7 +81,7 @@ final class CheckoutExtension {
 	 *
 	 * @var int
 	 */
-	const P2P_CONTRACT_VERSION = 1;
+	const P2P_CONTRACT_VERSION = 2;
 
 	/**
 	 * Maximum stored provider reference length (Stripe/PayPal ids fit easily).
@@ -79,6 +89,13 @@ final class CheckoutExtension {
 	 * @var int
 	 */
 	const MAX_PROVIDER_ID_LENGTH = 191;
+
+	/**
+	 * Maximum components on one checkout (reward and peer-to-peer).
+	 *
+	 * @var int
+	 */
+	const MAX_COMPONENTS = 2;
 
 	/**
 	 * Donation meta keys written for an extended checkout.
@@ -90,6 +107,7 @@ final class CheckoutExtension {
 	const META_CURRENCY  = '_giftflow_payment_currency';
 	const META_ENVIRONMENT = '_giftflow_payment_environment';
 	const META_REWARD    = '_giftflow_reward_id';
+	const META_COMPONENTS = '_giftflow_checkout_components';
 
 	/**
 	 * Whether the extension result means "no extension".
@@ -157,7 +175,195 @@ final class CheckoutExtension {
 	 * @param array $extension Extension data from the filter.
 	 * @return array|\WP_Error
 	 */
+	/**
+	 * Validate and normalize extension data.
+	 *
+	 * Accepts the single-component shape (top-level keys) or a `components` list of at most two
+	 * components. The top-level keys mirror the first component, so gateway callers that read
+	 * `attempt_key`, `amount_minor` and `reward_id` keep working for a single component.
+	 *
+	 * @param array $extension Extension data from the filter.
+	 * @return array|\WP_Error
+	 */
 	public static function sanitize( array $extension ) {
+		$raw_components = isset( $extension['components'] ) && is_array( $extension['components'] )
+			? array_values( $extension['components'] )
+			: array( $extension );
+
+		if ( count( $raw_components ) < 1 || count( $raw_components ) > self::MAX_COMPONENTS ) {
+			return new \WP_Error( 'giftflow_checkout_extension_invalid', __( 'Checkout extension has an invalid number of components.', 'giftflow' ) );
+		}
+
+		$components = array();
+		$keys       = array();
+
+		foreach ( $raw_components as $raw ) {
+			if ( ! is_array( $raw ) ) {
+				return new \WP_Error( 'giftflow_checkout_extension_invalid', __( 'Checkout extension returned invalid data.', 'giftflow' ) );
+			}
+
+			$component = self::sanitize_component( $raw );
+
+			if ( $component instanceof \WP_Error ) {
+				return $component;
+			}
+
+			if ( in_array( $component['attempt_key'], $keys, true ) ) {
+				return new \WP_Error( 'giftflow_checkout_extension_invalid', __( 'Checkout extension has a duplicate attempt key.', 'giftflow' ) );
+			}
+
+			$keys[]       = $component['attempt_key'];
+			$components[] = $component;
+		}
+
+		$first = $components[0];
+
+		if ( count( $components ) > 1 && false === wp_json_encode( self::stored_components( $components ) ) ) {
+			return new \WP_Error( 'giftflow_checkout_extension_invalid', __( 'Checkout components could not be stored.', 'giftflow' ) );
+		}
+
+		foreach ( $components as $component ) {
+			if ( $component['amount_minor'] !== $first['amount_minor'] || $component['currency'] !== $first['currency'] || $component['environment'] !== $first['environment'] ) {
+				return new \WP_Error( 'giftflow_checkout_extension_mismatch', __( 'Checkout components must agree on amount, currency and environment.', 'giftflow' ) );
+			}
+		}
+
+		$top = $first;
+		unset( $top['owner'], $top['state'] );
+
+		return array_merge(
+			$top,
+			array(
+				'owner'      => $first['owner'],
+				'state'      => $first['state'],
+				'components' => $components,
+			)
+		);
+	}
+
+	/**
+	 * Add a component to an extension. Owners call this from `giftflow_checkout_extension_prepare`.
+	 *
+	 * An owner never replaces the list. A component that repeats an attempt key or exceeds the cap is refused.
+	 *
+	 * @param array $extension Current extension data (empty array when none).
+	 * @param array $component Component data with `owner` and the fields {@see sanitize_component()} reads.
+	 * @return array|\WP_Error
+	 */
+	public static function add_component( array $extension, array $component ) {
+		$current = self::is_empty( $extension ) ? array() : $extension;
+		$list    = isset( $current['components'] ) && is_array( $current['components'] )
+			? $current['components']
+			: ( self::is_empty( $current ) ? array() : array( $current ) );
+
+		$list[] = $component;
+
+		return self::sanitize( array( 'components' => $list ) );
+	}
+
+	/**
+	 * Stored shape of a component list (donation meta).
+	 *
+	 * @param array<int,array> $components Validated components.
+	 * @return array<int,array>
+	 */
+	private static function stored_components( array $components ) {
+		return array_map(
+			static function ( $component ) {
+				return array(
+					'attempt_key' => (string) $component['attempt_key'],
+					'owner'       => (string) $component['owner'],
+					'state'       => (string) $component['state'],
+					'reward_id'   => (int) ( $component['reward_id'] ?? 0 ),
+				);
+			},
+			$components
+		);
+	}
+
+	/**
+	 * Observation parts for a donation: one per stored component, or one legacy part.
+	 *
+	 * Each part carries the event-key suffix and the attempt key that observation rows must
+	 * record. A donation without a component list keeps the exact legacy key (empty suffix),
+	 * so existing events still deduplicate.
+	 *
+	 * A component list that cannot be read falls back to one legacy row for the donation. The
+	 * donation-level event is still recorded, but the other component gets no row of its own.
+	 * Reconcile treats that donation as needing review (fail closed).
+	 *
+	 * @param int $donation_id Donation post ID (0 when no donation exists yet).
+	 * @return array<int,array{suffix:string,attempt_key:?string}>
+	 */
+	public static function observation_parts( $donation_id ) {
+		$donation_id = (int) $donation_id;
+		$legacy      = array(
+			array(
+				'suffix'      => '',
+				'attempt_key' => null,
+			),
+		);
+
+		if ( $donation_id <= 0 || ! function_exists( 'get_post_meta' ) ) {
+			return $legacy;
+		}
+
+		$attempt = (string) get_post_meta( $donation_id, self::META_ATTEMPT, true );
+		$legacy[0]['attempt_key'] = '' === $attempt ? null : $attempt;
+
+		if ( '' === (string) get_post_meta( $donation_id, self::META_COMPONENTS, true ) ) {
+			return $legacy;
+		}
+
+		$parts = self::observation_parts_for_extension( self::from_donation( $donation_id ) );
+
+		return empty( $parts ) ? $legacy : $parts;
+	}
+
+	/**
+	 * Observation parts for an extension that is not yet stored on a donation.
+	 *
+	 * @param array $extension Validated extension data.
+	 * @return array<int,array{suffix:string,attempt_key:?string}> Empty when there are no components.
+	 */
+	public static function observation_parts_for_extension( array $extension ) {
+		$parts = array();
+
+		foreach ( self::components( $extension ) as $component ) {
+			if ( empty( $component['attempt_key'] ) ) {
+				continue;
+			}
+
+			$parts[] = array(
+				'suffix'      => '|' . substr( hash( 'sha256', (string) $component['attempt_key'] ), 0, 16 ),
+				'attempt_key' => (string) $component['attempt_key'],
+			);
+		}
+
+		return $parts;
+	}
+
+	/**
+	 * Components of a validated extension, as a list. A single-component extension returns one item.
+	 *
+	 * @param array $extension Validated extension data.
+	 * @return array<int,array>
+	 */
+	public static function components( array $extension ) {
+		if ( self::is_empty( $extension ) ) {
+			return array();
+		}
+
+		return isset( $extension['components'] ) && is_array( $extension['components'] ) ? array_values( $extension['components'] ) : array( $extension );
+	}
+
+	/**
+	 * Validate one component against the per-field rules.
+	 *
+	 * @param array $extension Component data.
+	 * @return array|\WP_Error
+	 */
+	private static function sanitize_component( array $extension ) {
 		$attempt_key = isset( $extension['attempt_key'] ) ? $extension['attempt_key'] : '';
 
 		if ( ! is_string( $attempt_key ) || ! preg_match( '/^[A-Za-z0-9_.:\-]{8,191}$/', $attempt_key ) ) {
@@ -212,7 +418,11 @@ final class CheckoutExtension {
 			$replay_response = $extension['replay_response'];
 		}
 
+		$owner = isset( $extension['owner'] ) ? sanitize_key( (string) $extension['owner'] ) : '';
+
 		return array(
+			'owner'           => '' !== $owner ? $owner : 'legacy',
+			'state'           => 'pending', // Core owns the state. Only bind() and failed() move it.
 			'attempt_key'     => $attempt_key,
 			'amount_minor'    => $amount_minor,
 			'currency'        => $currency,
@@ -243,13 +453,56 @@ final class CheckoutExtension {
 			return array();
 		}
 
-		return array(
+		$legacy = array(
 			'attempt_key'  => $attempt,
 			'amount_minor' => (int) get_post_meta( $donation_id, self::META_AMOUNT, true ),
 			'currency'     => (string) get_post_meta( $donation_id, self::META_CURRENCY, true ),
 			'environment'  => (string) get_post_meta( $donation_id, self::META_ENVIRONMENT, true ),
 			'reward_id'    => (int) get_post_meta( $donation_id, self::META_REWARD, true ),
 		);
+
+		// Donations written before components existed have no list: they keep the single-component shape.
+		$stored = (string) get_post_meta( $donation_id, self::META_COMPONENTS, true );
+		$list   = '' !== $stored ? json_decode( $stored, true ) : null;
+
+		if ( '' === $stored ) {
+			return $legacy;
+		}
+
+		$components = array();
+
+		foreach ( (array) $list as $item ) {
+			if ( ! is_array( $item ) || empty( $item['attempt_key'] ) ) {
+				continue;
+			}
+
+			$owner = isset( $item['owner'] ) ? sanitize_key( (string) $item['owner'] ) : '';
+			$state = isset( $item['state'] ) ? (string) $item['state'] : '';
+
+			$components[] = array_merge(
+				$legacy,
+				array(
+					'attempt_key' => (string) $item['attempt_key'],
+					'owner'       => '' !== $owner ? $owner : 'legacy',
+					'state'       => in_array( $state, array( 'pending', 'bound', 'released' ), true ) ? $state : 'pending',
+					'reward_id'   => isset( $item['reward_id'] ) ? (int) $item['reward_id'] : 0,
+				)
+			);
+		}
+
+		// Fail closed: a stored list that does not parse, or lost an item, is not read as a shorter list.
+		// The flag tells reconcile and the observers to stop, instead of dropping the missing component.
+		if ( ! is_array( $list ) || empty( $components ) || count( $components ) !== count( $list ) ) {
+			return array_merge(
+				$legacy,
+				array(
+					'components' => array(),
+					'components_error' => 'giftflow_checkout_components_corrupt',
+				)
+			);
+		}
+
+		return array_merge( $components[0], array( 'components' => $components ) );
 	}
 
 	/**
@@ -270,11 +523,52 @@ final class CheckoutExtension {
 			self::META_ENVIRONMENT => (string) $extension['environment'],
 		);
 
-		if ( ! empty( $extension['reward_id'] ) ) {
-			$meta[ self::META_REWARD ] = (int) $extension['reward_id'];
+		$components = self::components( $extension );
+
+		$reward_id = 0;
+
+		foreach ( $components as $component ) {
+			if ( ! empty( $component['reward_id'] ) ) {
+				$reward_id = (int) $component['reward_id'];
+			}
+		}
+
+		if ( $reward_id > 0 ) {
+			$meta[ self::META_REWARD ] = $reward_id;
+		}
+
+		if ( count( $components ) > 1 ) {
+			$meta[ self::META_COMPONENTS ] = wp_json_encode( self::stored_components( $components ) );
 		}
 
 		return $meta;
+	}
+
+	/**
+	 * Run the owners' validation only, with no side effects. Used before a provider call so a refusal
+	 * happens before anything is created. A later bind() still runs the side effects.
+	 *
+	 * @param array $extension Validated extension data.
+	 * @param array $binding   Binding facts: donation_id, provider_id (optional), gateway (optional).
+	 * @return true|\WP_Error
+	 */
+	public static function validate_binding( array $extension, array $binding ) {
+		if ( self::is_empty( $extension ) ) {
+			return true;
+		}
+
+		foreach ( self::components( $extension ) as $component ) {
+			// Same filter as bind() phase 1.
+			$result = apply_filters( self::FILTER_VALIDATE_BINDING, true, $component, $binding );
+			if ( $result instanceof \WP_Error ) {
+				return $result;
+			}
+			if ( true !== $result ) {
+				return new \WP_Error( 'giftflow_checkout_extension_binding_invalid', __( 'The checkout extension rejected this payment.', 'giftflow' ) );
+			}
+		}
+
+		return true;
 	}
 
 	/**
@@ -305,39 +599,86 @@ final class CheckoutExtension {
 			$binding['provider_id'] = null === $binding['provider_id'] ? null : substr( (string) $binding['provider_id'], 0, self::MAX_PROVIDER_ID_LENGTH );
 		}
 
-		/**
-		 * Filter whether the extension attempt may be bound to this donation.
-		 *
-		 * Extensions that must record durable attribution do it here, inside the
-		 * request that creates the donation, and return a `WP_Error` when the
-		 * checkout must not continue. Returning the value unchanged keeps Core's
-		 * behaviour for extensions that only observe the bound action.
-		 *
-		 * @param true|\WP_Error $result    Validation result.
-		 * @param array          $extension Validated extension data.
-		 * @param array          $binding   Binding facts.
-		 */
-		$result = apply_filters( self::FILTER_VALIDATE_BINDING, true, $extension, $binding );
-
-		if ( $result instanceof \WP_Error ) {
-			return $result;
+		// A stored list that could not be read is never bound as if it were complete.
+		if ( ! empty( $extension['components_error'] ) ) {
+			return new \WP_Error( 'giftflow_checkout_components_corrupt', __( 'The checkout components could not be read.', 'giftflow' ) );
 		}
 
-		if ( true !== $result ) {
-			return new \WP_Error( 'giftflow_checkout_extension_binding_invalid', __( 'The checkout extension rejected this payment.', 'giftflow' ) );
+		$components = self::components( $extension );
+
+		// Phase 1: every owner validates its own component. No side effects happen here, so a veto leaves nothing behind.
+		foreach ( $components as $component ) {
+			/**
+			 * Filter whether one component may be bound to this donation.
+			 *
+			 * Called once per component. Owners that record durable attribution do it inside the request
+			 * that creates the donation, and return a `WP_Error` to stop the checkout before the provider call.
+			 *
+			 * @param true|\WP_Error $result    Validation result.
+			 * @param array          $component Validated component data (owner, attempt_key, amount_minor, ...).
+			 * @param array          $binding   Binding facts.
+			 */
+			$result = apply_filters( self::FILTER_VALIDATE_BINDING, true, $component, $binding );
+
+			if ( $result instanceof \WP_Error ) {
+				return $result;
+			}
+
+			if ( true !== $result ) {
+				return new \WP_Error( 'giftflow_checkout_extension_binding_invalid', __( 'The checkout extension rejected this payment.', 'giftflow' ) );
+			}
 		}
 
-		/**
-		 * Fires when an extended checkout attempt is bound to a Core donation.
-		 *
-		 * Runs only after every registered requirement accepted the binding.
-		 *
-		 * @param array $extension Validated extension data.
-		 * @param array $binding   Binding facts.
-		 */
-		do_action( self::ACTION_BOUND, $extension, $binding );
+		// Phase 2: side effects, one component at a time, in order. A component whose owner reports
+		// a failure stays pending for reconcile; the donation still proceeds because the donor has paid.
+		foreach ( $components as $index => $component ) {
+			/**
+			 * Filter whether one component's side effects succeeded.
+			 *
+			 * @param true|\WP_Error $result    Result of the owner's bind work.
+			 * @param array          $component Component data.
+			 * @param array          $binding   Binding facts.
+			 */
+			$result = apply_filters( self::FILTER_BIND_COMPONENT, true, $component, $binding );
+
+			if ( true !== $result ) {
+				$components[ $index ]['state'] = 'pending';
+				continue;
+			}
+
+			/**
+			 * Fires when one component of an extended checkout is bound to a Core donation.
+			 *
+			 * @param array $component Component data.
+			 * @param array $binding   Binding facts.
+			 */
+			do_action( self::ACTION_BOUND, $component, $binding );
+
+			$components[ $index ]['state'] = 'bound';
+		}
+
+		self::store_states( $binding['donation_id'], $components );
 
 		return true;
+	}
+
+	/**
+	 * Write the component states to donation meta. Single-component checkouts have no list to update.
+	 *
+	 * @param int   $donation_id Donation post ID.
+	 * @param array $components  Components with their current states.
+	 * @return void
+	 */
+	private static function store_states( $donation_id, array $components ) {
+		if ( count( $components ) < 2 || ! function_exists( 'update_post_meta' ) ) {
+			return;
+		}
+
+		$encoded = wp_json_encode( self::stored_components( $components ) );
+
+		if ( false !== $encoded ) {
+			update_post_meta( (int) $donation_id, self::META_COMPONENTS, $encoded );
+		}
 	}
 
 	/**
@@ -353,13 +694,18 @@ final class CheckoutExtension {
 			return;
 		}
 
-		/**
-		 * Fires when an extended checkout attempt failed.
-		 *
-		 * @param array  $extension  Validated extension data.
-		 * @param string $reason     Machine readable reason code.
-		 * @param bool   $definitive Whether the failure is definitive.
-		 */
-		do_action( self::ACTION_FAILED, $extension, (string) $reason, (bool) $definitive );
+		// Each component is reported on its own, so every owner releases what it holds.
+		foreach ( self::components( $extension ) as $component ) {
+			/**
+			 * Fires when an extended checkout attempt failed.
+			 *
+			 * Called once per component. Each owner acts only on the component it owns.
+			 *
+			 * @param array  $component  Component data.
+			 * @param string $reason     Machine readable reason code.
+			 * @param bool   $definitive Whether the failure is definitive.
+			 */
+			do_action( self::ACTION_FAILED, $component, (string) $reason, (bool) $definitive );
+		}
 	}
 }

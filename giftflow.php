@@ -170,6 +170,8 @@ function giftflow_load_files() {
 
 	// Frontend files.
 	require_once GIFTFLOW_PLUGIN_DIR . 'includes/frontend/class-shortcodes.php';
+	require_once GIFTFLOW_PLUGIN_DIR . 'includes/frontend/class-donation-form-v2-validator.php';
+	require_once GIFTFLOW_PLUGIN_DIR . 'includes/frontend/class-donation-form-v2.php';
 	require_once GIFTFLOW_PLUGIN_DIR . 'includes/frontend/class-forms.php';
 	require_once GIFTFLOW_PLUGIN_DIR . 'includes/frontend/class-template.php';
 	require_once GIFTFLOW_PLUGIN_DIR . 'includes/frontend/campaign-single-template-hooks.php';

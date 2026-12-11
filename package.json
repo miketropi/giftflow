@@ -7,6 +7,7 @@
   "description": "A comprehensive WordPress plugin for managing donations, donors, and campaigns with modern features and extensible architecture.",
   "scripts": {
     "build": "wp-scripts build",
+    "build:donation-form-v2": "wp-scripts build --config webpack.donation-form-v2.config.js",
     "start": "wp-scripts start",
     "dev": "wp-scripts start",
     "lint:js": "wp-scripts lint-js",

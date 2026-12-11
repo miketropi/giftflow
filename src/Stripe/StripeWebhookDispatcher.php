@@ -487,22 +487,27 @@ final class StripeWebhookDispatcher {
 			update_post_meta( $parent_donation_id, '_stripe_invoice_id', $invoice_id );
 			update_post_meta( $parent_donation_id, '_transaction_raw_data', wp_json_encode( (array) $invoice ) );
 
+			// Donation Form v2 may already have completed this donation in the same request. Then skip the duplicate event.
+			$already_completed = 'completed' === get_post_meta( $parent_donation_id, '_status', true );
+
 			$donations_class = new Donations();
 			$donations_class->update_status( $parent_donation_id, 'completed' );
 
-			Donation_Event_History::add(
-				$parent_donation_id,
-				'recurring_payment_first',
-				'completed',
-				__( 'Webhook: invoice.paid (first charge)', 'giftflow' ),
-				array(
-					'invoice_id'      => $invoice_id,
-					'subscription_id' => $subscription_id,
-					'environment'     => $environment,
-					'gateway'         => 'stripe',
-					'source'          => 'webhook',
-				)
-			);
+			if ( ! $already_completed ) {
+				Donation_Event_History::add(
+					$parent_donation_id,
+					'recurring_payment_first',
+					'completed',
+					__( 'Webhook: invoice.paid (first charge)', 'giftflow' ),
+					array(
+						'invoice_id'      => $invoice_id,
+						'subscription_id' => $subscription_id,
+						'environment'     => $environment,
+						'gateway'         => 'stripe',
+						'source'          => 'webhook',
+					)
+				);
+			}
 		} elseif ( 'renewal' === $target['state'] ) {
 			Donation_Event_History::add(
 				$donation_id,
@@ -857,32 +862,32 @@ final class StripeWebhookDispatcher {
 			return;
 		}
 
-		$attempt  = '';
 		$amount   = '';
 		$currency = '';
 
 		if ( $donation_id > 0 ) {
-			$attempt  = (string) get_post_meta( $donation_id, \GiftFlow\Services\CheckoutExtension::META_ATTEMPT, true );
 			$amount   = (string) get_post_meta( $donation_id, \GiftFlow\Services\CheckoutExtension::META_AMOUNT, true );
 			$currency = (string) get_post_meta( $donation_id, \GiftFlow\Services\CheckoutExtension::META_CURRENCY, true );
 		}
 
-		\GiftFlow\Services\PaymentObservation::emit(
-			array(
-				'event_key'      => 'stripe:' . $environment . ':' . $subject . ':' . $kind,
-				'gateway'        => 'stripe',
-				'environment'    => $environment,
-				'kind'           => $kind,
-				'donation_id'    => $donation_id,
-				'attempt_key'    => '' === $attempt ? null : $attempt,
-				'provider_id'    => $subject,
-				'transaction_id' => $transaction_id,
-				'amount_minor'   => '' === $amount ? null : (int) $amount,
-				'currency'       => '' === $currency ? null : $currency,
-				'is_initial'     => $is_initial,
-				'source'         => 'webhook',
-			)
-		);
+		foreach ( \GiftFlow\Services\CheckoutExtension::observation_parts( $donation_id ) as $part ) {
+			\GiftFlow\Services\PaymentObservation::emit(
+				array(
+					'event_key'      => 'stripe:' . $environment . ':' . $subject . ':' . $kind . $part['suffix'],
+					'gateway'        => 'stripe',
+					'environment'    => $environment,
+					'kind'           => $kind,
+					'donation_id'    => $donation_id,
+					'attempt_key'    => $part['attempt_key'],
+					'provider_id'    => $subject,
+					'transaction_id' => $transaction_id,
+					'amount_minor'   => '' === $amount ? null : (int) $amount,
+					'currency'       => '' === $currency ? null : $currency,
+					'is_initial'     => $is_initial,
+					'source'         => 'webhook',
+				)
+			);
+		}
 	}
 
 	/**
@@ -936,6 +941,9 @@ final class StripeWebhookDispatcher {
 		$is_first_invoice = isset( $invoice->billing_reason ) && 'subscription_create' === $invoice->billing_reason;
 
 		if ( $is_first_invoice ) {
+			// The first charge is one of the N payments, so the cap is checked here too (N = 1 must stop before cycle 2).
+			$this->maybe_cancel_after_n_payments( $parent_donation_id, $this->subscription_id_from_invoice( $invoice ), $environment );
+
 			return array(
 				'donation_id' => $parent_donation_id,
 				'state'       => 'first',
@@ -1032,7 +1040,7 @@ final class StripeWebhookDispatcher {
 			array( 'posts_per_page' => -1 )
 		);
 
-		if ( count( $renewals ) < $number_of_times ) {
+		if ( ! self::payment_cap_reached( count( $renewals ), $number_of_times ) ) {
 			return;
 		}
 
@@ -1047,6 +1055,19 @@ final class StripeWebhookDispatcher {
 		} catch ( ApiErrorException $e ) {
 			$this->log_invoice_error( 'Failed to cancel subscription after N payments.', $parent_donation_id, $environment );
 		}
+	}
+
+	/**
+	 * Whether the N-payment cap is reached once the given renewals are recorded.
+	 *
+	 * The first (parent) payment counts toward N, so N is the total number of charges, the same as PayPal's total_cycles.
+	 *
+	 * @param int $renewals         Completed renewal records (excludes the parent payment).
+	 * @param int $number_of_times  Campaign total payments; 0 means ongoing.
+	 * @return bool
+	 */
+	public static function payment_cap_reached( int $renewals, int $number_of_times ): bool {
+		return $number_of_times > 0 && ( $renewals + 1 ) >= $number_of_times;
 	}
 
 	/**

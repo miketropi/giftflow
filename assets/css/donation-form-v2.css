@@ -1,0 +1,566 @@
+/*
+ * Donation Form v2. Colours come from the active theme's palette (theme.json presets, emitted as
+ * --wp--preset--color--*). The hex values are the theme.json defaults, used only when the theme does
+ * not emit a preset. Radii follow spec §6.
+ */
+.giftflow-form-v2 {
+	--gf-v2-ink: var(--wp--preset--color--contrast, #0a0a0a);
+	--gf-v2-paper: var(--wp--preset--color--base, #ffffff);
+	--gf-v2-surface: var(--wp--preset--color--surface, #f4f4f4);
+	--gf-v2-muted: var(--wp--preset--color--paragraph, #525252);
+	--gf-v2-accent: var(--wp--preset--color--primary, #7f4d3e);
+	--gf-v2-success: var(--wp--preset--color--secondary, #039590);
+	--gf-v2-line: color-mix(in srgb, var(--gf-v2-ink) 16%, var(--gf-v2-paper));
+	--gf-v2-line-strong: color-mix(in srgb, var(--gf-v2-ink) 42%, var(--gf-v2-paper));
+	--gf-v2-danger: #b3261e;
+	--gf-v2-radius-modal: 20px;
+	--gf-v2-radius-card: 12px;
+	--gf-v2-radius-control: 8px;
+	--gf-v2-radius-pill: 999px;
+	color: var(--gf-v2-ink);
+	font-family: inherit;
+}
+/* The inline form is capped; the modal overlay is full screen and must not be. */
+.giftflow-form-v2:not(.gf-v2-overlay) { max-width: 1000px; }
+
+/* Theme list and paragraph styles must not leak into the form (bullets, margins, line height). */
+.giftflow-form-v2 ul,
+.giftflow-form-v2 ol { list-style: none; margin: 0; padding: 0; }
+.giftflow-form-v2 li { margin: 0; padding: 0; }
+.giftflow-form-v2 p { margin: 0; }
+.giftflow-form-v2 label,
+.giftflow-form-v2 legend,
+.giftflow-form-v2 h2,
+.giftflow-form-v2 h3 { font-family: inherit; line-height: 1.4; }
+.giftflow-form-v2 legend { font-weight: 600; }
+.giftflow-form-v2 input,
+.giftflow-form-v2 textarea,
+.giftflow-form-v2 button { font-size: 15px; line-height: 1.4; letter-spacing: normal; }
+
+.gf-v2-form { display: grid; gap: 16px; }
+.gf-v2-field { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
+.gf-v2-chips { margin-bottom: 0; }
+.gf-v2-chips > .gf-v2-amount-input { min-width: 0; }
+.gf-v2-label, .gf-v2-field legend { font-weight: 600; font-size: 1rem; padding: 0; }
+.giftflow-form-v2 .gf-v2-field > label,
+.giftflow-form-v2 .gf-v2-field > .gf-v2-field__label { font-size: 13px; font-weight: 500; }
+.giftflow-form-v2 .gf-v2-field > label, .giftflow-form-v2 .gf-v2-field > .gf-v2-field__label { line-height: 1.4; }
+/* Methods legend and note sit above the choice cards. */
+.gf-v2-methods-field > legend, .gf-v2-methods-field > p { margin-bottom: 8px; }
+.gf-v2-heading { margin: 0 0 4px; font-size: 26px; line-height: 1.2; font-weight: 600; font-family: inherit; color: var(--gf-v2-ink); }
+.gf-v2-section-title { margin: 0; font-size: 1rem; line-height: 1.3; font-weight: 600; font-family: inherit; color: var(--gf-v2-ink); }
+.gf-v2-input {
+	width: 100%; box-sizing: border-box; min-height: 41px; padding: 10px 12px;
+	border: 1px solid var(--gf-v2-line); border-radius: var(--gf-v2-radius-control);
+	background: var(--gf-v2-paper); font: inherit;
+}
+.gf-v2-input[aria-invalid="true"] { border-color: var(--gf-v2-danger); }
+/* Signed-in donor: name and email come from the account, so they look locked, not empty. */
+.gf-v2-input[readonly] { background: var(--gf-v2-surface); color: var(--gf-v2-muted); cursor: not-allowed; }
+.gf-v2-input[readonly]:focus-visible { outline: 2px solid var(--gf-v2-accent); outline-offset: 2px; }
+.gf-v2-input:focus-visible, .gf-v2-chip:focus-visible, .gf-v2-btn:focus-visible, .gf-v2-close:focus-visible {
+	outline: 2px solid var(--gf-v2-accent); outline-offset: 2px;
+}
+.gf-v2-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.gf-v2-chip {
+	min-height: 41px; padding: 0 12px; display: flex; align-items: center; justify-content: center; font-size: 15px; border: 1px solid var(--gf-v2-line); border-radius: var(--gf-v2-radius-control);
+	background: var(--gf-v2-paper); cursor: pointer; font: inherit;
+}
+.gf-v2-chip.is-selected { background: var(--gf-v2-accent); color: var(--gf-v2-paper); border-color: var(--gf-v2-accent); }
+.gf-v2-chip { border-radius: var(--gf-v2-radius-control); }
+.gf-v2-radio, .gf-v2-checkbox { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.gf-v2-radio.is-disabled { cursor: not-allowed; color: var(--gf-v2-muted); background: var(--gf-v2-surface); }
+.gf-v2-muted { color: var(--gf-v2-muted); font-size: .85rem; margin: 0; }
+.gf-v2-error { color: var(--gf-v2-danger); font-size: .85rem; margin: 0; }
+.gf-v2-banner {
+	padding: 12px 14px; border-radius: var(--gf-v2-radius-card);
+	background: color-mix(in srgb, var(--gf-v2-danger) 8%, var(--gf-v2-paper)); color: var(--gf-v2-danger); font-size: 14px;
+}
+.gf-v2-btn {
+	min-height: 46px; box-sizing: border-box; padding: 0 18px; border: 0; border-radius: var(--gf-v2-radius-control); font-size: 16px;
+	background: var(--gf-v2-surface); color: var(--gf-v2-ink); font: inherit; font-weight: 600; cursor: pointer;
+}
+.gf-v2-btn--primary { background: var(--gf-v2-accent); color: var(--gf-v2-paper); }
+.gf-v2-btn--primary:hover:not(:disabled) { filter: brightness(1.08); }
+/* Payment and reward choices are cards (spec H3, H6-H8). */
+.gf-v2-radio {
+	min-height: 45px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--gf-v2-line); border-radius: var(--gf-v2-radius-card);
+	background: var(--gf-v2-paper); font-size: .85rem; font-weight: 600;
+}
+.gf-v2-radio:has(input:checked) { border-color: var(--gf-v2-accent); }
+.gf-v2-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.gf-v2-result { display: grid; gap: 12px; text-align: center; padding: 24px; background: var(--gf-v2-surface); border-radius: var(--gf-v2-radius-card); }
+/* Result panels: success (H11) and error (H12). */
+.gf-v2-result h3 { margin: 0; font-size: 22px; line-height: 1.25; font-family: inherit; color: var(--gf-v2-ink); }
+.gf-v2-result p { margin: 0; }
+.gf-v2-result__icon { display: inline-flex; justify-content: center; }
+.gf-v2-result--success .gf-v2-result__icon { color: var(--gf-v2-success); }
+.gf-v2-result--error .gf-v2-result__icon { color: var(--gf-v2-danger); }
+.gf-v2-result__amount { font-size: 28px; font-weight: 700; }
+.gf-v2-tips { list-style: none; margin: 0; padding: 0; text-align: left; display: grid; gap: 10px; }
+.gf-v2-tips small { display: block; color: var(--gf-v2-muted); font-size: 13px; }
+.gf-v2-result__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.gf-v2-result__actions .gf-v2-btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
+/* Bank transfer details (H5): a plain list. Every value has its own copy button. */
+.gf-v2-bank { gap: 12px; }
+.gf-v2-bank__row {
+	display: grid; grid-template-columns: 9rem minmax(0, 1fr) auto; align-items: center; gap: 12px;
+	padding: 12px 14px; border-top: 1px solid var(--gf-v2-line);
+}
+.gf-v2-bank__row:first-child { border-top: 0; }
+.gf-v2-bank__label { font-size: .85rem; color: var(--gf-v2-muted); font-weight: 500; }
+.gf-v2-bank__value { font-size: .95rem; color: var(--gf-v2-ink); font-weight: 600; overflow-wrap: anywhere; }
+.gf-v2-bank__row.is-reference { background: color-mix(in srgb, var(--gf-v2-accent) 7%, var(--gf-v2-paper)); }
+.gf-v2-bank__row.is-reference .gf-v2-bank__value { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; font-size: 1rem; font-weight: 700; letter-spacing: 0.02em; }
+.gf-v2-bank__text {
+	display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px;
+	border-radius: var(--gf-v2-radius-card);
+	background: color-mix(in srgb, var(--gf-v2-accent) 10%, var(--gf-v2-paper));
+	font-size: .9rem; font-weight: 600; line-height: 1.45; color: var(--gf-v2-ink);
+}
+.gf-v2-bank__text-icon { flex: none; margin-top: 2px; color: var(--gf-v2-accent); }
+.gf-v2-bank__copy {
+	border: none; background: none; color: var(--gf-v2-ink); font: inherit; font-size: .85rem !important; font-weight: 600;
+	cursor: pointer; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px;
+}
+.gf-v2-bank__copy:hover { color: var(--gf-v2-accent); }
+.gf-v2-bank__copy:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--gf-v2-accent) 30%, transparent); }
+.gf-v2-bank__copy.is-copied { color: var(--gf-v2-success); }
+@media (max-width: 480px) {
+	.gf-v2-bank__row { grid-template-columns: minmax(0, 1fr) auto; }
+	.gf-v2-bank__label { grid-column: 1 / -1; }
+}
+.gf-v2-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; }
+/* Content is locked while a payment is in progress (H2). Fieldsets keep the grid placement. */
+.gf-v2-side, .gf-v2-top, .gf-v2-bottom, .gf-v2-donor { border: 0; margin: 0; padding: 0; min-width: 0; }
+.giftflow-form-v2 fieldset:disabled .gf-v2-top, .giftflow-form-v2 fieldset:disabled .gf-v2-bottom, .giftflow-form-v2 fieldset:disabled .gf-v2-donor { opacity: 0.6; }
+
+.gf-v2-overlay {
+	position: fixed; inset: 0; background: rgba(20, 12, 6, 0.55);
+	display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 99999;
+	/* The overlay scrolls, not the panel: the panel keeps its natural height, so the page-level scrollbar sits at the edge of the screen. */
+	overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+}
+.gf-v2-modal {
+	position: relative; background: var(--gf-v2-paper); border-radius: var(--gf-v2-radius-modal);
+	/* Two columns on desktop (spec A), so the modal is wider than the inline form. */
+	width: min(1010px, 100%); padding: 24px; box-sizing: border-box;
+	/* Auto margins centre the panel while it fits and fall back to the top edge when it overflows, so nothing is clipped. */
+	margin: auto;
+}
+/* On the overlay, not the panel: fixed to the viewport, so it does not scroll with the form. */
+.gf-v2-close {
+	position: fixed; top: 12px; right: 12px; z-index: 3; width: 40px; height: 40px; box-sizing: border-box; padding: 0;
+	display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--gf-v2-line); border-radius: 50%;
+	background: var(--gf-v2-paper); color: var(--gf-v2-ink); cursor: pointer;
+	box-shadow: 0 2px 6px rgba(20, 12, 6, 0.12), 0 1px 2px rgba(20, 12, 6, 0.08);
+	transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+.gf-v2-close svg { display: block; width: 16px; height: 16px; pointer-events: none; }
+.gf-v2-close:hover { background: var(--gf-v2-surface); border-color: var(--gf-v2-line-strong); box-shadow: 0 4px 12px rgba(20, 12, 6, 0.16), 0 1px 2px rgba(20, 12, 6, 0.08); }
+.gf-v2-close:active { background: var(--gf-v2-line); transform: scale(0.94); }
+.gf-v2-close:focus-visible { outline: 2px solid var(--gf-v2-accent); outline-offset: 2px; }
+@media (max-width: 767px) {
+	/* Bottom sheet: a strip of backdrop stays above it, tall enough for the close button; the overlay scrolls when the form is long. */
+	.gf-v2-overlay { align-items: flex-end; padding: 0; }
+	.gf-v2-modal { width: 100%; border-radius: 20px 20px 0 0; padding: 20px; }
+	/* Touch target 44px, sitting in the backdrop strip above the sheet. */
+	.gf-v2-close { top: 8px; right: 8px; width: 44px; height: 44px; }
+	.gf-v2-close svg { width: 18px; height: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { .gf-v2-btn, .gf-v2-chip, .gf-v2-close { transition: none; } .gf-v2-close:active { transform: none; } }
+
+/* Stripe card field: sits where the other inputs sit. */
+.giftflow-form-v2 .gf-v2-stripe-card {
+	min-height: 43px;
+	padding: 10px 12px;
+	border: 1px solid var(--gf-v2-line);
+	border-radius: var(--gf-v2-radius-control);
+	background: var(--gf-v2-paper);
+	box-sizing: border-box;
+}
+
+/* Layout (spec A and C). The DOM reads campaign, top (type, amount, reward), donor information, bottom (payment, CTA).
+   Mobile: one column in that order. Desktop (768px and up): campaign and donor information on the left, the donation on the right. */
+.gf-v2-layout { display: flex; flex-direction: column; gap: 20px; }
+.gf-v2-side { display: contents; }
+/* Mobile: the wrapper is transparent so top and bottom keep their order in the column. */
+.gf-v2-main { display: contents; }
+/* Mobile order: campaign, type/amount/reward, donor information, payment and CTA (spec B). */
+.gf-v2-campaign { order: 1; }
+.gf-v2-top { order: 2; }
+.gf-v2-donor { order: 3; }
+.gf-v2-bottom { order: 4; }
+.gf-v2-top, .gf-v2-bottom, .gf-v2-donor { display: grid; gap: 16px; align-content: start; }
+/* Modal footer: sits below the payment section, separated by a rule. */
+.gf-v2-footer { order: 5; margin-top: auto; border-top: 1px solid var(--gf-v2-line); padding-top: 16px; }
+.gf-v2-campaign { display: grid; gap: 12px; padding: 20px; border-radius: var(--gf-v2-radius-modal); background: var(--gf-v2-surface); }
+.gf-v2-campaign__image { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--gf-v2-radius-card); }
+.gf-v2-campaign__title { margin: 0; font-size: 17px; line-height: 1.3; font-weight: 600; font-family: inherit; color: var(--gf-v2-ink); }
+.gf-v2-progress { height: 8px; border-radius: var(--gf-v2-radius-pill); background: color-mix(in srgb, var(--gf-v2-ink) 12%, var(--gf-v2-paper)); overflow: hidden; }
+.gf-v2-progress > span { display: block; height: 100%; background: var(--gf-v2-accent); border-radius: var(--gf-v2-radius-pill); }
+@media (min-width: 768px) {
+	.gf-v2-layout { display: grid; grid-template-columns: 307px minmax(0, 1fr); column-gap: 0; row-gap: 16px; align-items: start; align-content: start; }
+	.gf-v2-side { display: grid; grid-column: 1; grid-row: 1; gap: 20px; position: sticky; top: 0; align-content: start; align-self: start; }
+	/* One right-hand item: its height never stretches the left column's rows. */
+	.gf-v2-main { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; gap: 16px; min-width: 0; height: 100%; }
+}
+
+/* Shown in place of the form when a campaign cannot take donations right now. */
+.gf-v2-unavailable { display: grid; gap: 8px; padding: 20px; border-radius: var(--gf-v2-radius-modal); background: var(--gf-v2-surface); }
+/* Note shown when the campaign accepts only recurring donations (no type switch). */
+.gf-v2-type-note {
+	display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px;
+	border-radius: var(--gf-v2-radius-control); background: var(--gf-v2-surface); color: var(--gf-v2-ink); font-size: 14px; line-height: 1.4;
+}
+.gf-v2-type-note svg { flex: none; margin-top: 2px; color: var(--gf-v2-accent); }
+/* Donation type: segmented control (spec, Donation type). The radios stay in the DOM for keyboard and screen readers. */
+.gf-v2-segmented {
+	display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-top: 8px;
+	border-radius: var(--gf-v2-radius-control); background: var(--gf-v2-surface);
+}
+.gf-v2-segment {
+	position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: left;
+	gap: 2px; padding: 10px 12px; border-radius: var(--gf-v2-radius-control); cursor: pointer; line-height: 1.3;
+	color: var(--gf-v2-muted); transition: background-color 160ms ease, color 160ms ease;
+}
+.gf-v2-segment__head { display: flex; align-items: center; gap: 6px; }
+.gf-v2-segment__icon { flex: none; color: currentColor; }
+.gf-v2-segment__label { font-size: 14px; font-weight: 600; color: inherit; }
+.gf-v2-segment__hint { font-size: .85rem; font-weight: 400; color: var(--gf-v2-muted); }
+.gf-v2-segment.is-selected .gf-v2-segment__label { color: var(--gf-v2-ink); }
+.gf-v2-segment input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.gf-v2-segment.is-selected { background: var(--gf-v2-paper); color: var(--gf-v2-ink); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+.gf-v2-segment.is-selected .gf-v2-segment__hint { color: var(--gf-v2-muted); }
+.gf-v2-segment:focus-within { outline: 2px solid var(--gf-v2-accent); outline-offset: 2px; }
+/* Custom amount with a currency prefix (spec: "$ 25"). */
+.gf-v2-amount-input { position: relative; }
+.gf-v2-amount-input .gf-v2-input { padding-left: 28px; }
+.gf-v2-amount-input__prefix { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--gf-v2-muted); pointer-events: none; }
+/* Summary above the CTA and the encryption note below it (spec, Payment). */
+.gf-v2-summary { font-size: 17px; font-weight: 600; margin: 0; }
+.gf-v2-note { font-size: .85rem; color: var(--gf-v2-muted); margin: 6px 0 0; }
+/* Payment method cards carry an icon. */
+.gf-v2-method__icon { flex: none; color: var(--gf-v2-muted); }
+.giftflow-form-v2 label:has(.gf-v2-method__icon) { display: flex; align-items: center; gap: 10px; }
+/* Mobile sticky header: thumbnail, title and progress stay visible while the form scrolls (spec, mobile). */
+@media (max-width: 767px) {
+	.gf-v2-campaign {
+		position: sticky; top: 0; z-index: 2; grid-template-columns: 56px minmax(0, 1fr); column-gap: 12px; row-gap: 6px;
+		align-items: center; padding: 12px 56px 12px 12px; border-radius: 0 0 var(--gf-v2-radius-card) var(--gf-v2-radius-card);
+		margin: -20px -20px 0;
+		box-shadow: 0 1px 0 var(--gf-v2-line);
+	}
+	.gf-v2-campaign__image { grid-row: 1 / span 3; width: 56px; height: 56px; aspect-ratio: auto; border-radius: var(--gf-v2-radius-control); }
+	.gf-v2-campaign__title { font-size: 16px; grid-column: 2; }
+	.gf-v2-campaign > .gf-v2-progress, .gf-v2-campaign > p { grid-column: 2; }
+	.gf-v2-campaign > p { font-size: 13px; }
+	.gf-v2-modal .gf-v2-layout { padding-top: 0; }
+}
+/* Motion (spec G): inline form fades in with an 8px rise over 240ms; the popup overlay fades over 200ms. */
+@keyframes gf-v2-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes gf-v2-fade { from { opacity: 0; } to { opacity: 1; } }
+.giftflow-form-v2:not(.gf-v2-overlay) .gf-v2-layout { animation: gf-v2-rise 240ms ease-out both; }
+.gf-v2-overlay { animation: gf-v2-fade 200ms ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+	.giftflow-form-v2 .gf-v2-layout, .gf-v2-overlay, .gf-v2-segment { animation: none; transition: none; }
+}
+
+/* Spec layout details (desktop). */
+@media (min-width: 768px) {
+	.gf-v2-chips { gap: 8px; }
+	.gf-v2-methods-field { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+	.gf-v2-methods-field > legend, .gf-v2-methods-field > p { grid-column: 1 / -1; }
+	.gf-v2-card-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+	.gf-v2-footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+	.gf-v2-footer__copy { display: grid; gap: 0; min-width: 0; }
+	.gf-v2-footer .gf-v2-btn { flex: 0 0 269px; }
+	.gf-v2-campaign { padding: 20px 18px; }
+	/* Breathing room between the left column and the donation column (the spec columns are 307 / 646). */
+	.gf-v2-side { padding-right: 16px; }
+}
+/* Desktop campaign card with the cover image as its background. A dark gradient keeps the text readable; the title, progress and stats sit at the bottom. Mobile keeps the sticky thumbnail header. */
+@media (min-width: 768px) {
+	.gf-v2-campaign.gf-v2-campaign--has-image {
+		position: relative; isolation: isolate; overflow: hidden; min-height: 230px;
+		display: flex; flex-direction: column; justify-content: flex-end; gap: 14px; padding: 22px;
+		color: #fff; background-color: var(--gf-v2-ink);
+		background-image: linear-gradient(180deg, rgb(0 0 0 / 0) 22%, rgb(0 0 0 / 0.55) 58%, rgb(0 0 0 / 0.86) 100%), var(--gf-v2-campaign-image);
+		background-size: cover; background-position: center;
+		box-shadow: 0 18px 40px -20px rgb(0 0 0 / 0.5);
+	}
+	.gf-v2-campaign--has-image .gf-v2-campaign__image { display: none; }
+	.gf-v2-campaign--has-image .gf-v2-campaign__title {
+		color: #fff; font-size: 22px; line-height: 1.2; letter-spacing: -0.01em; text-wrap: balance;
+		text-shadow: 0 1px 14px rgb(0 0 0 / 0.35);
+	}
+	.gf-v2-campaign--has-image .gf-v2-progress { height: 6px; background: rgb(255 255 255 / 0.28); }
+	.gf-v2-campaign--has-image .gf-v2-progress > span {
+		background: linear-gradient(90deg, #fff, color-mix(in srgb, #fff 70%, var(--gf-v2-accent)));
+		box-shadow: 0 0 12px rgb(255 255 255 / 0.55);
+	}
+	.gf-v2-campaign--has-image .gf-v2-campaign__stats {
+		color: #fff; font-size: 13px;
+	}
+	.gf-v2-campaign--has-image .gf-v2-goal-note { color: #fff; }
+}
+/* Mobile: one column, inputs stay 16px to avoid iOS zoom, and the CTA is full width. */
+@media (max-width: 767px) {
+	.giftflow-form-v2 input,
+	.giftflow-form-v2 textarea { font-size: 16px; }
+	/* One full-width row per method: the names do not wrap or get cut, and each row is a 52px touch target. */
+	.gf-v2-methods-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+	.gf-v2-methods-field > legend, .gf-v2-methods-field > p { grid-column: 1 / -1; }
+	.gf-v2-methods-field > .gf-v2-radio { min-height: 52px; padding: 12px 14px; font-size: 15px; }
+	.gf-v2-card-row { display: grid; gap: 16px; }
+	.gf-v2-footer { display: grid; gap: 12px; }
+	.gf-v2-footer .gf-v2-btn { width: 100%; }
+	.gf-v2-heading { font-size: 22px; }
+}
+
+/* Custom radio and checkbox controls. The native input stays in the DOM, so focus, keyboard and
+ * screen readers keep working; only its look is replaced. Shared by the Free and Pro reward UI. */
+.gf-v2-radio input[type="radio"],
+.gf-v2-checkbox input[type="checkbox"] {
+	appearance: none; -webkit-appearance: none; flex: none; box-sizing: border-box;
+	display: inline-grid; place-content: center; width: 20px; height: 20px; margin: 0;
+	border: 1.5px solid var(--gf-v2-line-strong); background: var(--gf-v2-paper);
+	transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
+}
+.gf-v2-radio input[type="radio"] { border-radius: 50%; }
+.gf-v2-checkbox input[type="checkbox"] { border-radius: 5px; }
+.gf-v2-radio input[type="radio"]::before {
+	content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--gf-v2-accent);
+	transform: scale(0); transition: transform 160ms ease;
+}
+.gf-v2-radio input[type="radio"]:checked { border-color: var(--gf-v2-accent); }
+.gf-v2-radio input[type="radio"]:checked::before { transform: scale(1); }
+.gf-v2-checkbox input[type="checkbox"]::before {
+	content: ""; width: 5px; height: 10px; border: solid var(--gf-v2-paper); border-width: 0 2px 2px 0;
+	transform: translateY(-1px) rotate(45deg) scale(0); transition: transform 160ms ease;
+}
+.gf-v2-checkbox input[type="checkbox"]:checked { background: var(--gf-v2-accent); border-color: var(--gf-v2-accent); }
+.gf-v2-checkbox input[type="checkbox"]:checked::before { transform: translateY(-1px) rotate(45deg) scale(1); }
+.gf-v2-radio input:focus-visible,
+.gf-v2-checkbox input:focus-visible {
+	outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--gf-v2-accent) 30%, transparent);
+}
+.gf-v2-radio input:disabled,
+.gf-v2-checkbox input:disabled { cursor: not-allowed; opacity: 0.5; }
+.gf-v2-checkbox { font-size: 14px; line-height: 1.4; color: var(--gf-v2-ink); }
+
+/* Info icon with a tooltip. Shows on hover or keyboard focus. */
+.gf-v2-tip {
+	position: relative; display: inline-flex; align-items: center; flex: none; margin-left: auto;
+	color: var(--gf-v2-muted); cursor: help; border-radius: 50%; outline: none;
+}
+.gf-v2-tip:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--gf-v2-accent) 30%, transparent); }
+.gf-v2-tip__bubble {
+	position: absolute; bottom: calc(100% + 8px); right: -4px; z-index: 5; width: max-content; max-width: 220px;
+	padding: 8px 10px; border-radius: var(--gf-v2-radius-control); background: var(--gf-v2-ink); color: var(--gf-v2-paper);
+	font-size: .85rem; font-weight: 500; line-height: 1.4; text-align: left; pointer-events: none;
+	opacity: 0; visibility: hidden; transform: translateY(4px);
+	transition: opacity 160ms ease, transform 160ms ease, visibility 160ms ease;
+}
+.gf-v2-tip:hover .gf-v2-tip__bubble,
+.gf-v2-tip:focus .gf-v2-tip__bubble { opacity: 1; visibility: visible; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+	.gf-v2-radio input[type="radio"]::before, .gf-v2-checkbox input[type="checkbox"]::before,
+	.gf-v2-tip__bubble { transition: none; }
+}
+
+/* List items in the form: a little air between lines (bank details, tips, notices). */
+.giftflow-form-v2 li { padding: .3rem 0; }
+/* Campaign at or above its goal: donations stay open, this line says so. */
+.gf-v2-goal-note { margin: 0; font-size: .85rem; font-weight: 600; color: var(--gf-v2-success); }
+
+/*
+ * Donate button (display="modal"). Solid or outline, three sizes, optional full width.
+ * The accent comes from --gf-v2-accent (set on the button from the block, else the theme preset).
+ */
+.giftflow-v2-trigger.gf-v2-trigger {
+	--gf-v2-trigger-accent: var(--gf-v2-accent, var(--wp--preset--color--primary, #7f4d3e));
+	--gf-v2-trigger-on-accent: var(--wp--preset--color--base, #ffffff);
+	display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+	box-sizing: border-box; max-width: 100%; min-height: 44px; margin: 0; padding: 0 22px;
+	border: 1px solid transparent; border-radius: var(--gf-v2-radius-control, 8px);
+	font: inherit; font-size: 16px; font-weight: 600; line-height: 1.2; letter-spacing: 0.01em; text-align: center;
+	text-decoration: none; cursor: pointer; white-space: normal;
+	transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+.giftflow-v2-trigger.gf-v2-trigger--solid {
+	background: var(--gf-v2-trigger-accent); color: var(--gf-v2-trigger-on-accent);
+}
+.giftflow-v2-trigger.gf-v2-trigger--solid:hover:not(:disabled) {
+	background: color-mix(in srgb, var(--gf-v2-trigger-accent) 88%, #000000);
+}
+.giftflow-v2-trigger.gf-v2-trigger--outline {
+	background: transparent; color: var(--gf-v2-trigger-accent); border-color: var(--gf-v2-trigger-accent);
+}
+.giftflow-v2-trigger.gf-v2-trigger--outline:hover:not(:disabled) {
+	background: color-mix(in srgb, var(--gf-v2-trigger-accent) 10%, transparent);
+}
+.giftflow-v2-trigger.gf-v2-trigger--sm { min-height: 36px; padding: 0 16px; font-size: 14px; }
+.giftflow-v2-trigger.gf-v2-trigger--lg { min-height: 52px; padding: 0 28px; font-size: 18px; }
+.giftflow-v2-trigger.gf-v2-trigger--block { display: flex; width: 100%; }
+.giftflow-v2-trigger.gf-v2-trigger:active:not(:disabled) { transform: scale(0.98); }
+.giftflow-v2-trigger.gf-v2-trigger:focus-visible {
+	outline: 2px solid var(--gf-v2-trigger-accent); outline-offset: 3px;
+}
+.giftflow-v2-trigger.gf-v2-trigger:disabled { opacity: 0.5; cursor: not-allowed; }
+/* Icon: sits before or after the label, sized to the button. */
+.giftflow-v2-trigger.gf-v2-trigger .gf-v2-trigger__icon { flex: none; display: block; width: 18px; height: 18px; }
+.giftflow-v2-trigger.gf-v2-trigger--sm .gf-v2-trigger__icon { width: 16px; height: 16px; }
+.giftflow-v2-trigger.gf-v2-trigger--lg .gf-v2-trigger__icon { width: 22px; height: 22px; }
+@media (prefers-reduced-motion: reduce) {
+	.giftflow-v2-trigger.gf-v2-trigger { transition: none; }
+	.giftflow-v2-trigger.gf-v2-trigger:active:not(:disabled) { transform: none; }
+}
+
+/* Block editor preview (static). Inline: a skeleton of the form. Button: only the button. */
+.gf-v2-preview { box-sizing: border-box; }
+.gf-v2-preview--empty {
+	padding: 20px; border: 1px dashed var(--gf-v2-line-strong); border-radius: var(--gf-v2-radius-card);
+	font-size: 14px; color: var(--gf-v2-muted);
+}
+.gf-v2-preview--button { text-align: inherit; }
+/* Block alignment. WordPress adds the align class to the block wrapper; these rules place the content in it.
+   Floats from the core alignleft/alignright classes are cancelled, so the form keeps its own width. */
+/* Extra selector weight: block themes add their own float rule for .alignleft/.alignright children of .wp-site-blocks. */
+.wp-site-blocks > .wp-block-giftflow-donation-form-v2.alignleft, .wp-site-blocks > .wp-block-giftflow-donation-form-v2.alignright, .wp-block-giftflow-donation-form-v2.alignleft.alignleft, .wp-block-giftflow-donation-form-v2.alignright.alignright { float: none; margin-left: 0; margin-right: 0; }
+.wp-block-giftflow-donation-form-v2.alignleft { text-align: left; }
+.wp-block-giftflow-donation-form-v2.aligncenter { text-align: center; }
+.wp-block-giftflow-donation-form-v2.alignright { text-align: right; }
+.wp-block-giftflow-donation-form-v2 > .giftflow-form, .wp-block-giftflow-donation-form-v2 > .gf-v2-preview { text-align: left; }
+.wp-block-giftflow-donation-form-v2.aligncenter > .giftflow-form, .wp-block-giftflow-donation-form-v2.aligncenter > .gf-v2-preview { margin-left: auto; margin-right: auto; }
+.wp-block-giftflow-donation-form-v2.alignright > .giftflow-form, .wp-block-giftflow-donation-form-v2.alignright > .gf-v2-preview { margin-left: auto; margin-right: 0; }
+.gf-v2-preview--skeleton { display: grid; gap: 14px; max-width: 520px; padding: 20px; box-sizing: border-box; border: 1px solid var(--gf-v2-line); border-radius: var(--gf-v2-radius-card); background: var(--gf-v2-paper); }
+.gf-v2-skel {
+	display: block; height: 14px; border-radius: var(--gf-v2-radius-control, 8px);
+	background: var(--gf-v2-surface, #f4f4f4);
+}
+.gf-v2-skel--title { width: 55%; height: 22px; }
+.gf-v2-skel--line { width: 35%; }
+.gf-v2-skel__amounts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.gf-v2-skel__amounts .gf-v2-skel { height: 40px; }
+.gf-v2-skel--field { height: 40px; }
+.gf-v2-skel--cta { height: 44px; width: 100%; background: var(--gf-v2-line, #e5e5e5); }
+
+/* Special button designs, after the reference: glow, fly, chevron, wipe. Motion: donation-form-v2-special.bundle.js. */
+.giftflow-v2-trigger.gf-v2-trigger--special {
+	position: relative; isolation: isolate; overflow: hidden; gap: 10px; min-height: 48px; padding: 0 24px;
+	border: 1.5px solid transparent; border-radius: 999px; box-shadow: none; transition: none; will-change: transform;
+	background: var(--gf-v2-trigger-accent); color: var(--gf-v2-trigger-on-accent);
+}
+.giftflow-v2-trigger.gf-v2-trigger--special:active:not(:disabled) { transform: none; }
+/* While the form request runs the button is disabled, but the effect should stay at full strength. */
+.giftflow-v2-trigger.gf-v2-trigger--special[aria-busy="true"]:disabled { opacity: 1; }
+.gf-v2-special__label { position: relative; z-index: 1; display: inline-block; }
+
+/* Glow: dark pill with a rotating multi-colour border on hover. */
+.giftflow-v2-trigger.gf-v2-trigger--glow { background: #15110e; color: #ffffff; }
+.gf-v2-special__ring {
+	position: absolute; left: 50%; top: 50%; z-index: 0; width: 240%; aspect-ratio: 1; opacity: 0; pointer-events: none;
+	background: conic-gradient(from 0deg, var(--gf-v2-trigger-accent), #f6c453, #ff7a59, #7ad3ff, var(--gf-v2-trigger-accent), #f6c453, var(--gf-v2-trigger-accent));
+}
+.gf-v2-special__core { position: absolute; inset: 1.5px; z-index: 0; border-radius: inherit; background: #15110e; pointer-events: none; }
+
+/* Fly: dark pill with a paper plane that flies out and back on hover. */
+.giftflow-v2-trigger.gf-v2-trigger--fly { background: #15110e; color: #ffffff; }
+.gf-v2-special__plane { position: relative; z-index: 1; flex: none; width: 18px; height: 18px; }
+
+/* Chevron: outline pill; a glow ring and running chevrons on hover. */
+.giftflow-v2-trigger.gf-v2-trigger--chevron {
+	background: transparent; color: var(--gf-v2-trigger-accent); border-color: var(--gf-v2-trigger-accent);
+	overflow: visible;
+}
+.gf-v2-special__chevs { display: inline-flex; align-items: center; margin-left: 2px; }
+.gf-v2-special__chev { width: 12px; height: 12px; flex: none; }
+
+/* Wipe: light pill; an accent sweep on click, then a thank-you in place of the label. */
+.giftflow-v2-trigger.gf-v2-trigger--wipe {
+	background: var(--wp--preset--color--base, #ffffff); color: var(--gf-v2-trigger-accent); border-color: var(--gf-v2-trigger-accent);
+}
+.gf-v2-special__wipe {
+	position: absolute; top: -10%; bottom: -10%; left: -6%; right: -6%; pointer-events: none; opacity: 0;
+	background: var(--gf-v2-trigger-accent);
+}
+.giftflow-v2-trigger.gf-v2-trigger--wipe .gf-v2-special__label { transition: color 200ms ease; }
+.giftflow-v2-trigger.gf-v2-trigger--wipe.is-swept .gf-v2-special__label { color: var(--gf-v2-trigger-on-accent); }
+.gf-v2-special__done {
+	position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center;
+	color: var(--gf-v2-trigger-on-accent); opacity: 0; pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+	.giftflow-v2-trigger.gf-v2-trigger--special { will-change: auto; }
+	.gf-v2-special__ring { display: none; }
+	.gf-v2-special__wipe { display: none; }
+	.giftflow-v2-trigger.gf-v2-trigger--chevron { transition: none; }
+}
+
+/* ---- Motion: popup open and close, form micro-interactions ---- */
+@keyframes gf-v2-modal-in { from { opacity: 0; transform: translateY(18px) scale(0.975); } to { opacity: 1; transform: none; } }
+@keyframes gf-v2-sheet-in { from { opacity: 0; transform: translateY(100%); } to { opacity: 1; transform: none; } }
+@keyframes gf-v2-modal-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(14px) scale(0.98); } }
+@keyframes gf-v2-sheet-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(100%); } }
+@keyframes gf-v2-overlay-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes gf-v2-pop { 0% { transform: scale(0.92); } 55% { transform: scale(1.05); } 100% { transform: scale(1); } }
+@keyframes gf-v2-error-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes gf-v2-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+@keyframes gf-v2-success { 0% { opacity: 0; transform: scale(0.4); } 60% { opacity: 1; transform: scale(1.12); } 100% { opacity: 1; transform: scale(1); } }
+
+/* Popup: the panel rises in, and the close reverses it. On small screens it is a sheet from the bottom. */
+.gf-v2-modal { animation: gf-v2-modal-in 340ms cubic-bezier(0.2, 0.8, 0.2, 1) 40ms both; }
+.gf-v2-overlay.is-closing { animation: gf-v2-overlay-out 200ms ease-in forwards; }
+.gf-v2-overlay.is-closing .gf-v2-modal { animation: gf-v2-modal-out 200ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+.gf-v2-close { animation: gf-v2-fade 240ms ease-out 160ms both; }
+.gf-v2-overlay .gf-v2-layout > * { animation: gf-v2-rise 360ms ease-out both; }
+.gf-v2-overlay .gf-v2-layout > :nth-child(2) { animation-delay: 50ms; }
+.gf-v2-overlay .gf-v2-layout > :nth-child(3) { animation-delay: 100ms; }
+.gf-v2-overlay .gf-v2-layout > :nth-child(n + 4) { animation-delay: 150ms; }
+@media (max-width: 767px) {
+	.gf-v2-modal { animation-name: gf-v2-sheet-in; animation-duration: 380ms; }
+	.gf-v2-overlay.is-closing .gf-v2-modal { animation-name: gf-v2-sheet-out; animation-duration: 240ms; }
+}
+
+/* Inputs: a soft accent ring on focus, and the label picks up the accent. */
+.gf-v2-input { transition: border-color 180ms ease, background-color 180ms ease; }
+.gf-v2-input:hover:not(:focus):not([readonly]) { border-color: var(--gf-v2-line-strong); }
+.gf-v2-input:focus { border-color: var(--gf-v2-accent); }
+.gf-v2-input[aria-invalid="true"] { animation: gf-v2-shake 360ms ease-in-out; }
+
+/* Chips and segments: lift on hover, dip on press, pop when selected. */
+.gf-v2-chip { transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, transform 160ms ease; }
+.gf-v2-chip:hover:not(:disabled) { border-color: var(--gf-v2-accent); transform: translateY(-1px); }
+.gf-v2-chip:active:not(:disabled) { transform: scale(0.96); }
+.gf-v2-chip.is-selected { animation: gf-v2-pop 300ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.gf-v2-segment { transition: background-color 180ms ease, color 180ms ease, transform 160ms ease; }
+.gf-v2-segment:hover:not(.is-selected) { background: color-mix(in srgb, var(--gf-v2-line) 45%, transparent); }
+.gf-v2-segment:active { transform: scale(0.98); }
+.gf-v2-segment.is-selected { animation: gf-v2-pop 320ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* Buttons: a press, and a soft accent shadow on the primary action. */
+.gf-v2-btn { transition: transform 160ms ease, filter 180ms ease, background-color 180ms ease; }
+.gf-v2-btn:active:not(:disabled) { transform: scale(0.98); }
+
+/* Errors slide in under the field. */
+.gf-v2-error { animation: gf-v2-error-in 220ms ease-out both; }
+
+/* Result: the card rises, and the success icon pops. */
+.gf-v2-result { animation: gf-v2-rise 360ms ease-out both; }
+.gf-v2-result--success .gf-v2-result__icon { animation: gf-v2-success 620ms cubic-bezier(0.2, 0.8, 0.2, 1) 120ms both; }
+
+@media (prefers-reduced-motion: reduce) {
+	.gf-v2-modal, .gf-v2-overlay.is-closing, .gf-v2-overlay.is-closing .gf-v2-modal, .gf-v2-close,
+	.gf-v2-overlay .gf-v2-layout > *, .gf-v2-input, .gf-v2-input[aria-invalid="true"], .gf-v2-chip, .gf-v2-chip.is-selected,
+	.gf-v2-segment, .gf-v2-segment.is-selected, .gf-v2-btn, .gf-v2-error, .gf-v2-result, .gf-v2-result--success .gf-v2-result__icon,
+	.gf-v2-field > label, .gf-v2-field > .gf-v2-field__label { animation: none; transition: none; }
+	.gf-v2-overlay.is-closing { opacity: 0; }
+	.gf-v2-chip:hover:not(:disabled), .gf-v2-chip:active:not(:disabled), .gf-v2-segment:active, .gf-v2-btn:active:not(:disabled) { transform: none; }
+}
+
+/* Classic button border radius (the block's Border radius option). Special designs keep their own shape. */
+.giftflow-v2-trigger.gf-v2-trigger--radius-square { border-radius: 0; }
+.giftflow-v2-trigger.gf-v2-trigger--radius-soft { border-radius: 8px; }
+.giftflow-v2-trigger.gf-v2-trigger--radius-rounded { border-radius: 16px; }
+.giftflow-v2-trigger.gf-v2-trigger--radius-pill { border-radius: 999px; }

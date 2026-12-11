@@ -34,6 +34,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  * PayPal Gateway Class
  */
 class PayPal_Gateway extends Gateway_Base {
+
+	/** Set once the monthly reward is bound to the first payment (prevents a second claim). */
+	const META_REWARD_BOUND = '_paypal_reward_bound';
 	/**
 	 * Connection repository.
 	 *
@@ -71,6 +74,7 @@ class PayPal_Gateway extends Gateway_Base {
 			array(
 				'webhooks',
 				'refunds',
+				'recurring',
 			),
 			$this
 		);
@@ -368,6 +372,9 @@ class PayPal_Gateway extends Gateway_Base {
 
 		// Recurring: handle return from PayPal after subscription approval.
 		add_action( 'template_redirect', array( $this, 'handle_subscription_return' ) );
+
+		// Monthly rewards are claimed when the first payment is recorded, not when the donor is sent to PayPal.
+		add_action( 'giftflow_donation_status_completed', array( $this, 'bind_subscription_reward_on_first_payment' ), 10, 1 );
 	}
 
 	/**
@@ -561,6 +568,10 @@ class PayPal_Gateway extends Gateway_Base {
 		 */
 		do_action( 'giftflow_donation_form_before_process_donation', $data );
 
+		// TODO(donation-form-2 cleanup): this reads `amount`, which only the v1 PayPal JS sends
+		// (copied from `donation_amount`). Donation Form v2 sends both. When donation form v1 is
+		// removed, read `donation_amount` only and delete the `amount` fallback here and in
+		// create_subscription (see spec §8b).
 		// Preserve the exact decimal lexeme: `floatval()` below loses cents.
 		$raw_amount = isset( $data['amount'] ) && is_scalar( $data['amount'] ) ? (string) $data['amount'] : '';
 
@@ -692,6 +703,205 @@ class PayPal_Gateway extends Gateway_Base {
 					'message' => $e->getMessage(),
 				)
 			);
+		}
+	}
+
+	/**
+	 * Bind a monthly donation's reward when its first payment is recorded.
+	 *
+	 * Hooked to giftflow_donation_status_completed. Renewals are child donations without a stored extension, so they
+	 * do nothing. A first payment that never completes leaves the reward pending, and it expires without a claim.
+	 *
+	 * @param int $donation_id Donation that became completed.
+	 */
+	public function bind_subscription_reward_on_first_payment( $donation_id ) {
+		$donation_id = (int) $donation_id;
+		if ( ! $donation_id || '1' !== (string) get_post_meta( $donation_id, '_is_subscription_parent', true ) ) {
+			return;
+		}
+		if ( 'paypal' !== (string) get_post_meta( $donation_id, '_payment_method', true ) || get_post_meta( $donation_id, self::META_REWARD_BOUND, true ) ) {
+			return;
+		}
+
+		$extension = \GiftFlow\Services\CheckoutExtension::from_donation( $donation_id );
+		if ( empty( $extension ) ) {
+			return;
+		}
+
+		$bound = \GiftFlow\Services\CheckoutExtension::bind(
+			$extension,
+			array(
+				'donation_id' => $donation_id,
+				'provider_id' => (string) get_post_meta( $donation_id, '_paypal_subscription_id', true ),
+				'gateway'     => 'paypal',
+			)
+		);
+		if ( is_wp_error( $bound ) ) {
+			$this->log_error( 'subscription_reward_bind_failed', $bound->get_error_message(), $donation_id, $bound->get_error_code() );
+			return;
+		}
+
+		update_post_meta( $donation_id, self::META_REWARD_BOUND, '1' );
+	}
+
+	/**
+	 * Start a PayPal subscription for a v2 monthly donation. Returns the donation ID and the PayPal approval URL.
+	 *
+	 * Reuses the v1 plan and subscription steps. The donation is created first, because the environment binding and the
+	 * v1 return handler need its ID. When PayPal refuses after that, the donation is marked failed so no pending record stays.
+	 *
+	 * @param array $fields Validated v2 fields. Interval comes from the campaign.
+	 * @return array{donation_id: int, approval_url: string}|\WP_Error
+	 */
+	public function create_subscription_for_v2( array $fields ) {
+		$interval = (string) ( $fields['recurring_interval'] ?? '' );
+		if ( ! $this->is_recurring_donation(
+			array(
+				'donation_type'      => 'recurring',
+				'recurring_interval' => $interval,
+			)
+		) ) {
+			return new \WP_Error( 'gateway_no_recurring', __( 'PayPal recurring donations are not enabled.', 'giftflow' ) );
+		}
+
+		$campaign_id  = (int) ( $fields['campaign_id'] ?? 0 );
+		$num_of_times = $campaign_id ? absint( get_post_meta( $campaign_id, '_recurring_number_of_times', true ) ) : 0;
+		$amount       = (float) $fields['donation_amount'];
+		$currency     = strtoupper( $this->get_currency() );
+
+		$plan_id = $this->get_or_create_paypal_plan( $amount, $currency, $interval, $num_of_times );
+		if ( is_wp_error( $plan_id ) ) {
+			return $plan_id;
+		}
+
+		$donation_data = array(
+			'donation_amount'    => $amount,
+			'donor_name'         => (string) $fields['donor_name'],
+			'donor_email'        => (string) $fields['donor_email'],
+			'campaign_id'        => (string) $campaign_id,
+			'payment_method'     => 'paypal',
+			'donation_type'      => 'recurring',
+			'recurring_interval' => $interval,
+			'donor_message'      => (string) ( $fields['donor_message'] ?? '' ),
+			'anonymous_donation' => ! empty( $fields['anonymous_donation'] ) ? 'yes' : 'no',
+		);
+		$extension = isset( $fields['_checkout_extension'] ) && is_array( $fields['_checkout_extension'] ) ? $fields['_checkout_extension'] : array();
+		if ( ! empty( $extension ) ) {
+			$donation_data['_checkout_extension'] = $extension;
+		}
+
+		$donation_id = $this->create_donation_record( $donation_data );
+		if ( is_wp_error( $donation_id ) ) {
+			return $donation_id;
+		}
+		$donation_id = (int) $donation_id;
+
+		// Validate the reward before PayPal is called. A refusal here means no subscription. The claim is made
+		// only when the first payment is recorded (bind_subscription_reward_on_first_payment).
+		if ( ! empty( $extension ) ) {
+			$valid = \GiftFlow\Services\CheckoutExtension::validate_binding(
+				$extension,
+				array(
+					'donation_id' => $donation_id,
+					'gateway'     => 'paypal',
+				)
+			);
+			if ( is_wp_error( $valid ) ) {
+				update_post_meta( $donation_id, '_status', 'failed' );
+				return $valid;
+			}
+		}
+
+		$environment = $this->get_active_environment();
+		$client      = $this->client_for_environment( $environment );
+		if ( ! $client ) {
+			update_post_meta( $donation_id, '_status', 'failed' );
+			return new \WP_Error( 'paypal_not_configured', __( 'PayPal is not properly configured.', 'giftflow' ) );
+		}
+		$this->binding()->persist( $donation_id, $environment, $client->app_identity() );
+
+		$result = $this->create_paypal_subscription( $plan_id, $donation_data, $donation_id );
+		if ( is_wp_error( $result ) ) {
+			update_post_meta( $donation_id, '_status', 'failed' );
+			return $result;
+		}
+
+		update_post_meta( $donation_id, '_paypal_subscription_id', $result['subscription_id'] );
+		update_post_meta( $donation_id, '_paypal_plan_id', $plan_id );
+		update_post_meta( $donation_id, '_donation_type', 'recurring' );
+		update_post_meta( $donation_id, '_recurring_interval', $interval );
+		update_post_meta( $donation_id, '_recurring_status', 'pending' );
+		update_post_meta( $donation_id, '_is_subscription_parent', '1' );
+		update_post_meta( $donation_id, '_recurring_number_of_times', $num_of_times );
+		update_post_meta( $donation_id, '_transaction_raw_data', wp_json_encode( $result['raw_response'] ) );
+
+		do_action( 'giftflow_paypal_subscription_created', $donation_id, $result['subscription_id'], $result['raw_response'] );
+
+		return array(
+			'donation_id'  => $donation_id,
+			'approval_url' => (string) $result['approval_url'],
+		);
+	}
+
+	/**
+	 * Create a PayPal order for a Donation Form v2 one-time donation.
+	 *
+	 * Reuses the v1 order pipeline. The donation record is created when the order is
+	 * captured, as in v1. Caller must validate the fields first.
+	 *
+	 * @param array $fields Validated v2 fields with server-owned amount.
+	 * @return string|\WP_Error PayPal order ID.
+	 */
+	public function create_order_for_v2( array $fields ) {
+		$donation_data = array(
+			'donation_amount'    => (float) $fields['donation_amount'],
+			'donor_name'         => (string) $fields['donor_name'],
+			'donor_email'        => (string) $fields['donor_email'],
+			'campaign_id'        => (string) $fields['campaign_id'],
+			'payment_method'     => 'paypal',
+			'donation_type'      => 'one-time',
+			'recurring_interval' => '',
+			'donor_message'      => (string) $fields['donor_message'],
+			'anonymous_donation' => ! empty( $fields['anonymous_donation'] ) ? 'yes' : 'no',
+		);
+
+		// Checkout extension prepared by the v2 controller (reward or P2P). Same shape as the v1 order.
+		if ( ! empty( $fields['_checkout_extension'] ) && is_array( $fields['_checkout_extension'] ) ) {
+			$donation_data['_checkout_extension'] = $fields['_checkout_extension'];
+		}
+
+		try {
+			return $this->create_paypal_order( $donation_data );
+		} catch ( \Exception $e ) {
+			$this->log_error( 'create_order_exception', $e->getMessage(), 0 );
+			return new \WP_Error( 'paypal_error', $e->getMessage() );
+		}
+	}
+
+	/**
+	 * Capture a PayPal order for a Donation Form v2 donation. Creates the donation record (as v1 does).
+	 *
+	 * @param string $order_id PayPal order ID from create_order_for_v2().
+	 * @return array|\WP_Error Result with donation_id, or an error.
+	 */
+	public function capture_order_for_v2( $order_id ) {
+		try {
+			// Refuse before capture if the campaign closed after the order was created. The order is not
+			// captured, so the buyer is not charged.
+			$snapshot    = get_transient( 'giftflow_paypal_order_' . (string) $order_id );
+			$campaign_id = is_array( $snapshot ) && isset( $snapshot['donation_data']['campaign_id'] ) ? (int) $snapshot['donation_data']['campaign_id'] : 0;
+
+			if ( $campaign_id && class_exists( '\GiftFlow\Frontend\Donation_Form_V2' ) ) {
+				$state = \GiftFlow\Frontend\Donation_Form_V2::campaign_state( $campaign_id );
+				if ( empty( $state['open'] ) ) {
+					return new \WP_Error( 'campaign_unavailable', esc_html__( 'This campaign is no longer accepting donations. Your PayPal payment was not taken.', 'giftflow' ) );
+				}
+			}
+
+			return $this->capture_paypal_order( (string) $order_id );
+		} catch ( \Exception $e ) {
+			$this->log_error( 'capture_order_exception', $e->getMessage(), 0 );
+			return new \WP_Error( 'paypal_error', $e->getMessage() );
 		}
 	}
 
@@ -1666,9 +1876,8 @@ class PayPal_Gateway extends Gateway_Base {
 			exit;
 		}
 
-		if ( empty( $subscription_id ) ) {
-			$subscription_id = get_post_meta( $donation_id, '_paypal_subscription_id', true );
-		}
+		// Only this donation's own subscription. A query parameter could name another donor's subscription.
+		$subscription_id = (string) get_post_meta( $donation_id, '_paypal_subscription_id', true );
 
 		if ( empty( $subscription_id ) ) {
 			$this->log_error( 'subscription_return_no_id', 'No subscription ID found on return', $donation_id );
@@ -1930,26 +2139,27 @@ class PayPal_Gateway extends Gateway_Base {
 			return;
 		}
 
-		$attempt  = (string) get_post_meta( $donation_id, \GiftFlow\Services\CheckoutExtension::META_ATTEMPT, true );
 		$amount   = (string) get_post_meta( $donation_id, \GiftFlow\Services\CheckoutExtension::META_AMOUNT, true );
 		$currency = (string) get_post_meta( $donation_id, \GiftFlow\Services\CheckoutExtension::META_CURRENCY, true );
 
-		\GiftFlow\Services\PaymentObservation::emit(
-			array(
-				'event_key'      => 'paypal:' . $environment . ':' . $subject . ':' . $kind,
-				'gateway'        => 'paypal',
-				'environment'    => $environment,
-				'kind'           => $kind,
-				'donation_id'    => (int) $donation_id,
-				'attempt_key'    => '' === $attempt ? null : $attempt,
-				'provider_id'    => (string) $subject,
-				'transaction_id' => (string) $transaction_id,
-				'amount_minor'   => '' === $amount ? null : (int) $amount,
-				'currency'       => '' === $currency ? null : $currency,
-				'is_initial'     => true,
-				'source'         => 'sync',
-			)
-		);
+		foreach ( \GiftFlow\Services\CheckoutExtension::observation_parts( (int) $donation_id ) as $part ) {
+			\GiftFlow\Services\PaymentObservation::emit(
+				array(
+					'event_key'      => 'paypal:' . $environment . ':' . $subject . ':' . $kind . $part['suffix'],
+					'gateway'        => 'paypal',
+					'environment'    => $environment,
+					'kind'           => $kind,
+					'donation_id'    => (int) $donation_id,
+					'attempt_key'    => $part['attempt_key'],
+					'provider_id'    => (string) $subject,
+					'transaction_id' => (string) $transaction_id,
+					'amount_minor'   => '' === $amount ? null : (int) $amount,
+					'currency'       => '' === $currency ? null : $currency,
+					'is_initial'     => true,
+					'source'         => 'sync',
+				)
+			);
+		}
 	}
 
 	/**
@@ -1967,22 +2177,36 @@ class PayPal_Gateway extends Gateway_Base {
 			return;
 		}
 
-		\GiftFlow\Services\PaymentObservation::emit(
-			array(
-				'event_key'      => 'paypal:' . $environment . ':' . $subject . ':' . $kind,
-				'gateway'        => 'paypal',
-				'environment'    => $environment,
-				'kind'           => $kind,
-				'donation_id'    => 0,
-				'attempt_key'    => (string) $extension['attempt_key'],
-				'provider_id'    => (string) $subject,
-				'transaction_id' => (string) $transaction_id,
-				'amount_minor'   => (int) $extension['amount_minor'],
-				'currency'       => (string) $extension['currency'],
-				'is_initial'     => true,
-				'source'         => 'sync',
-			)
-		);
+		// One row per component when the checkout has several; a single-component checkout keeps the legacy key.
+		$parts = \GiftFlow\Services\CheckoutExtension::observation_parts_for_extension( $extension );
+
+		if ( count( $parts ) < 2 ) {
+			$parts = array(
+				array(
+					'suffix'      => '',
+					'attempt_key' => (string) $extension['attempt_key'],
+				),
+			);
+		}
+
+		foreach ( $parts as $part ) {
+			\GiftFlow\Services\PaymentObservation::emit(
+				array(
+					'event_key'      => 'paypal:' . $environment . ':' . $subject . ':' . $kind . $part['suffix'],
+					'gateway'        => 'paypal',
+					'environment'    => $environment,
+					'kind'           => $kind,
+					'donation_id'    => 0,
+					'attempt_key'    => $part['attempt_key'],
+					'provider_id'    => (string) $subject,
+					'transaction_id' => (string) $transaction_id,
+					'amount_minor'   => (int) $extension['amount_minor'],
+					'currency'       => (string) $extension['currency'],
+					'is_initial'     => true,
+					'source'         => 'sync',
+				)
+			);
+		}
 	}
 
 	/**
