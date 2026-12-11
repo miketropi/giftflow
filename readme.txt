@@ -6,7 +6,7 @@ Tags: donations, fundraising, campaigns, charity, nonprofit
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.1.17
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -310,6 +310,15 @@ Site administrators are responsible for ensuring compliance with applicable priv
 * Reviewing each service's data processing agreements
 
 == Changelog ==
+
+= 1.2.0 =
+* Added: Donation Form v2 popup. The single campaign donate button and the campaign card open the v2 popup. The v1 form stays in the codebase.
+* Added: Donation Form v2 block with a button or inline display, automatic or chosen campaign, accent colour and button options.
+* Added: Donation Form v2 editor preview. The button shows as configured, and a short note explains the front-end behaviour for automatic campaigns.
+* Added: Stripe and PayPal one-time payments in Donation Form v2, and monthly Stripe and PayPal recurring donations when GiftFlow Pro is licensed.
+* Changed: recurring donations in Donation Form v2 need an active GiftFlow Pro licence. A recurring-only campaign with recurring unavailable shows a notice instead of a one-time form.
+* Changed: the Donation Form v2 open-donate event works on pages that only have an inline form.
+* Added: a recurring-only campaign tells the donor that the gift repeats until they cancel.
 
 = 1.1.17 =
 * Fix: Stripe charges round the amount to minor units, so 19.99 is charged as 1999 cents instead of 1998 (one-time and recurring).
