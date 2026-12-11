@@ -1437,7 +1437,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 	if ( state.method === 'direct_bank_transfer' ) {
 		ctaLabel = 'Confirm donation';
 	} else if ( state.type === 'recurring' && state.method === 'paypal' ) {
-		ctaLabel = 'Continue to PayPal';
+		ctaLabel = `Start ${ recurringAdverb( config ) } on PayPal`;
 	} else if ( state.type === 'recurring' ) {
 		ctaLabel = `Start ${ recurringAdverb( config ) } donation`;
 	}
@@ -2065,7 +2065,11 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 					h(
 						'p',
 						{ className: 'gf-v2-muted' },
-						'You will be redirected to PayPal to complete payment.'
+						state.type === 'recurring'
+							? `You will be redirected to PayPal to set up a ${ recurringAdverb(
+									config
+							  ) } donation. It repeats until you cancel.`
+							: 'You will be redirected to PayPal to complete payment.'
 					),
 				paypalField,
 				bankField,
