@@ -1397,7 +1397,7 @@ class Donation_Form_V2 extends Base {
 			$text = __( 'The chosen campaign cannot be found. Choose another one in the block settings.', 'giftflow' );
 		}
 
-		return '<p class="gf-v2-preview__note-line"><span class="gf-v2-preview__note-icon" aria-hidden="true">i</span><span>' . esc_html( $text ) . '</span></p>';
+		return '<p class="giftflow-form-v2 gf-v2-preview__note-line"><span class="gf-v2-preview__note-icon" aria-hidden="true">i</span><span>' . esc_html( $text ) . '</span></p>';
 	}
 
 	/**

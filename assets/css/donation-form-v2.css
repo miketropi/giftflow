@@ -420,14 +420,15 @@
 /* Block editor preview (static). Inline: a skeleton of the form. Button: the button as configured. */
 .gf-v2-preview { box-sizing: border-box; }
 .gf-v2-preview--button { text-align: inherit; }
-/* One compact line under the preview: what the block does on the front end. */
+/* Note under the preview, styled as an info message: what the block does on the front end. */
 .gf-v2-preview__note-line {
-	display: flex; align-items: flex-start; gap: 8px; margin: 10px 0 0; max-width: 520px;
-	font-size: 12px; line-height: 1.45; color: var(--gf-v2-muted);
+	display: flex; align-items: flex-start; gap: 10px; margin: 12px 0 0; padding: 10px 12px; max-width: 520px; box-sizing: border-box;
+	border: 1px solid var(--gf-v2-line); border-left: 3px solid var(--gf-v2-accent); border-radius: var(--gf-v2-radius-control);
+	background: var(--gf-v2-surface); font-size: 13px; line-height: 1.5; color: var(--gf-v2-ink);
 }
 .gf-v2-preview__note-icon {
-	flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; margin-top: 1px;
-	border: 1px solid var(--gf-v2-line-strong); border-radius: 50%; font-size: 10px; font-weight: 600; font-style: normal; line-height: 1; color: var(--gf-v2-ink);
+	flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-top: 1px;
+	border-radius: 50%; background: var(--gf-v2-accent); color: var(--gf-v2-paper); font-size: 11px; font-weight: 700; font-style: normal; line-height: 1;
 }
 .gf-v2-preview--inline { width: 100%; max-width: 520px; }
 /* Block alignment. WordPress adds the align class to the block wrapper; these rules place the content in it.
