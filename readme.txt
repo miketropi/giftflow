@@ -6,7 +6,7 @@ Tags: donations, fundraising, campaigns, charity, nonprofit
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.2.1
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -310,6 +310,10 @@ Site administrators are responsible for ensuring compliance with applicable priv
 * Reviewing each service's data processing agreements
 
 == Changelog ==
+
+= 1.3.0 =
+* Added: Apple Pay and Google Pay in Donation Form v2, with the Stripe setting "Enable Apple Pay + Google Pay". This is a GiftFlow Pro feature and needs an active Pro licence.
+* Changed: the Apple Pay and Google Pay button appears below the card number field.
 
 = 1.2.1 =
 * Changed: tested up to WordPress 7.2.
