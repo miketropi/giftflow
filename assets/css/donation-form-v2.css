@@ -422,9 +422,8 @@
 .gf-v2-preview--button { text-align: inherit; }
 /* Note under the preview, styled as an info message: what the block does on the front end. */
 .gf-v2-preview__note-line {
-	display: flex; align-items: flex-start; gap: 10px; margin: 12px 0 0; padding: 10px 12px; max-width: 520px; box-sizing: border-box;
-	border: 1px solid var(--gf-v2-line); border-left: 3px solid var(--gf-v2-accent); border-radius: var(--gf-v2-radius-control);
-	background: var(--gf-v2-surface); font-size: 13px; line-height: 1.5; color: var(--gf-v2-ink);
+	display: flex; align-items: flex-start; gap: 10px; margin: 12px 0 0 !important; max-width: 520px; box-sizing: border-box;
+	font-size: 13px; color: var(--gf-v2-ink);
 }
 .gf-v2-preview__note-icon {
 	flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-top: 1px;
