@@ -1661,22 +1661,6 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 						'div',
 						{ className: 'gf-v2-field' },
 						h(
-							'div',
-							{
-								className: 'gf-v2-wallet',
-								hidden: ! walletAvailable,
-							},
-							h( 'div', {
-								ref: walletMountRef,
-								className: 'gf-v2-wallet__button',
-							} ),
-							h(
-								'p',
-								{ className: 'gf-v2-wallet__or' },
-								'or pay by card'
-							)
-						),
-						h(
 							'span',
 							{ className: 'gf-v2-field__label' },
 							'Card number'
@@ -1685,6 +1669,22 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 							ref: cardMountRef,
 							className: 'gf-v2-stripe-card',
 						} ),
+						h(
+							'div',
+							{
+								className: 'gf-v2-wallet',
+								hidden: ! walletAvailable,
+							},
+							h(
+								'p',
+								{ className: 'gf-v2-wallet__or' },
+								'or pay with'
+							),
+							h( 'div', {
+								ref: walletMountRef,
+								className: 'gf-v2-wallet__button',
+							} )
+						),
 						cardError &&
 							h(
 								'p',
