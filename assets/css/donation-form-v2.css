@@ -210,8 +210,7 @@
 		display: flex; flex-direction: column; grid-column: 2; grid-row: 1; min-width: 0; height: 100%;
 		max-height: calc(100vh - 96px); max-height: calc(100dvh - 96px);
 		overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable;
-		/* Room for the close button in the top-right corner, so the amount row never sits under it. */
-		padding-right: 48px;
+		padding-right: 8px;
 		scrollbar-width: thin; scrollbar-color: var(--gf-v2-line-strong) transparent;
 	}
 	.gf-v2-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; flex: 1 0 auto; }
@@ -222,7 +221,8 @@
 .gf-v2-scroll::-webkit-scrollbar-thumb { background: var(--gf-v2-line-strong); border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
 .gf-v2-scroll::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--gf-v2-ink) 35%, transparent); background-clip: content-box; }
 /* The close button sits in the top-right corner, so the heading keeps clear of it. */
-.gf-v2-modal .gf-v2-heading { padding-right: 48px; }
+/* The close button sits in the top-right corner: the top block keeps clear of it, the rest of the column does not. */
+.gf-v2-modal .gf-v2-top { padding-right: 48px; }
 
 /* Shown in place of the form when a campaign cannot take donations right now. */
 .gf-v2-unavailable { display: grid; gap: 8px; padding: 20px; border-radius: var(--gf-v2-radius-modal); background: var(--gf-v2-surface); }
