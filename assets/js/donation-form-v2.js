@@ -2284,48 +2284,19 @@ function trapFocus( e, scope ) {
 	}
 }
 
-const DESKTOP_QUERY = '(min-width: 768px)';
-
 /**
- * Whether the viewport is desktop-width. Read on mount and kept in step with resizes.
+ * Scrollable right column. Its height is limited to the viewport on desktop, and the
+ * scrollbar is styled in CSS. On mobile the wrapper is display: contents, so the column
+ * still renders as it did before and the overlay scrolls the sheet.
  *
- * @return {boolean}
- */
-function useDesktopColumn() {
-	const [ desktop, setDesktop ] = useState( () =>
-		typeof window !== 'undefined' && window.matchMedia
-			? window.matchMedia( DESKTOP_QUERY ).matches
-			: false
-	);
-
-	useEffect( () => {
-		if ( ! window.matchMedia ) {
-			return undefined;
-		}
-		const mql = window.matchMedia( DESKTOP_QUERY );
-		const update = () => setDesktop( mql.matches );
-		update();
-		mql.addEventListener( 'change', update );
-		return () => mql.removeEventListener( 'change', update );
-	}, [] );
-
-	return desktop;
-}
-
-/**
- * Scrollable right column on desktop. Its height is limited to the viewport, and the
- * scrollbar is styled in CSS. On mobile there is no wrapper at all: the column renders
- * exactly as it did before, and the overlay scrolls the sheet. The close button sits in
- * the modal, outside this panel, so it stays in view while the panel scrolls.
+ * The wrapper is always rendered. Switching it on and off by breakpoint changed the
+ * tree shape on resize, which remounted the whole form and dropped typed values.
+ * The close button sits in the modal, outside this panel, so it stays in view while the panel scrolls.
  *
  * @param {Object} props
  * @param {*}      props.children
  */
 function ScrollPanel( { children } ) {
-	const desktop = useDesktopColumn();
-	if ( ! desktop ) {
-		return children;
-	}
 	return h( 'div', { className: 'gf-v2-scroll' }, children );
 }
 
