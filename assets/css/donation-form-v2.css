@@ -290,6 +290,8 @@
 	.gf-v2-methods-field > legend, .gf-v2-methods-field > p { grid-column: 1 / -1; }
 	.gf-v2-card-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
 	.gf-v2-footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+	/* Desktop: the footer stays pinned to the bottom of the scrolling column while the fields scroll above it. */
+	.gf-v2-footer { position: sticky; bottom: 0; z-index: 2; background: var(--gf-v2-paper); padding-bottom: 4px; }
 	.gf-v2-footer__copy { display: grid; gap: 0; min-width: 0; }
 	.gf-v2-footer .gf-v2-btn { flex: 0 0 269px; }
 	.gf-v2-campaign { padding: 20px 18px; }
