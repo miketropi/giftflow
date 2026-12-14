@@ -409,6 +409,7 @@ class Plugin {
 		new \GiftFlow\Frontend\Shortcodes();
 		new \GiftFlow\Frontend\Forms();
 		new \GiftFlow\Frontend\Donation_Form_V2();
+		new \GiftFlow\Frontend\Donation_Form_V2_Auth();
 	}
 
 	/**
