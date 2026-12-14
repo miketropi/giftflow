@@ -145,6 +145,7 @@ final class DonationFormV2AuthTest extends \WP_Ajax_UnitTestCase {
 		$this->assertTrue( $reply['data']['donor']['readonly'] );
 		$this->assertNotEmpty( $reply['data']['nonces']['submit'] );
 		$this->assertNotEmpty( $reply['data']['nonces']['getForm'] );
+		$this->assertNotEmpty( $reply['data']['nonces']['rest'] );
 		$this->assertSame( $user->ID, get_current_user_id() );
 	}
 

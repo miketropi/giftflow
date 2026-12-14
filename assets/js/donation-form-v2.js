@@ -984,7 +984,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 			email: data.donor.email,
 		} ) );
 		setAuthView( null );
-		emitEvent( 'donor-auth-changed', { authenticated: true, donor: config.donor } );
+		emitEvent( 'donor-auth-changed', { authenticated: true, donor: config.donor, nonces: config.nonces } );
 	};
 
 	// Other parts of the form (the reward section in Pro) ask for the sign-in popup with a bubbling event.

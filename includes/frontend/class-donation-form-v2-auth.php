@@ -241,6 +241,8 @@ class Donation_Form_V2_Auth {
 			'nonces'        => array(
 				'getForm' => wp_create_nonce( Donation_Form_V2::NONCE_GET_FORM ),
 				'submit'  => wp_create_nonce( Donation_Form_V2::NONCE_SUBMIT ),
+				// REST cookie auth: add-on blocks (rewards) that call the REST API need this for the signed-in user.
+				'rest'    => wp_create_nonce( 'wp_rest' ),
 			),
 		);
 	}
