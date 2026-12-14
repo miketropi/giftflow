@@ -148,9 +148,9 @@
 	/* Auto margins centre the panel while it fits and fall back to the top edge when it overflows, so nothing is clipped. */
 	margin: auto;
 }
-/* On the overlay, not the panel: fixed to the viewport, so it does not scroll with the form. */
+/* Inside the panel, top right. The main column scrolls, but this button stays in the modal's corner. */
 .gf-v2-close {
-	position: fixed; top: 12px; right: 12px; z-index: 3; width: 40px; height: 40px; box-sizing: border-box; padding: 0;
+	position: absolute; top: 12px; right: 12px; z-index: 3; width: 40px; height: 40px; box-sizing: border-box; padding: 0;
 	display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--gf-v2-line); border-radius: 50%;
 	background: var(--gf-v2-paper); color: var(--gf-v2-ink); cursor: pointer;
 	box-shadow: 0 2px 6px rgba(20, 12, 6, 0.12), 0 1px 2px rgba(20, 12, 6, 0.08);
@@ -164,7 +164,7 @@
 	/* Bottom sheet: a strip of backdrop stays above it, tall enough for the close button; the overlay scrolls when the form is long. */
 	.gf-v2-overlay { align-items: flex-end; padding: 0; }
 	.gf-v2-modal { width: 100%; border-radius: 20px 20px 0 0; padding: 20px; }
-	/* Touch target 44px, sitting in the backdrop strip above the sheet. */
+	/* Touch target 44px, in the sheet's top-right corner. */
 	.gf-v2-close { top: 8px; right: 8px; width: 44px; height: 44px; }
 	.gf-v2-close svg { width: 18px; height: 18px; }
 }
@@ -186,6 +186,8 @@
 .gf-v2-side { display: contents; }
 /* Mobile: the wrapper is transparent so top and bottom keep their order in the column. */
 .gf-v2-main { display: contents; }
+/* Mobile: the scroll panel is transparent too. The overlay scrolls the sheet, so there is no nested scroll. */
+.gf-v2-scroll { display: contents; }
 /* Mobile order: campaign, type/amount/reward, donor information, payment and CTA (spec B). */
 .gf-v2-campaign { order: 1; }
 .gf-v2-top { order: 2; }
@@ -203,8 +205,23 @@
 	.gf-v2-layout { display: grid; grid-template-columns: 307px minmax(0, 1fr); column-gap: 0; row-gap: 16px; align-items: start; align-content: start; }
 	.gf-v2-side { display: grid; grid-column: 1; grid-row: 1; gap: 20px; position: sticky; top: 0; align-content: start; align-self: start; }
 	/* One right-hand item: its height never stretches the left column's rows. */
-	.gf-v2-main { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; gap: 16px; min-width: 0; height: 100%; }
+	/* The right column is limited to the viewport and scrolls. The footer still sits at the bottom of it. */
+	.gf-v2-scroll {
+		display: flex; flex-direction: column; grid-column: 2; grid-row: 1; min-width: 0; height: 100%;
+		max-height: calc(100vh - 96px); max-height: calc(100dvh - 96px);
+		overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable;
+		padding-right: 8px;
+		scrollbar-width: thin; scrollbar-color: var(--gf-v2-line-strong) transparent;
+	}
+	.gf-v2-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; flex: 1 0 auto; }
 }
+/* Clean scrollbar for the right column (WebKit and Blink). A thin pill with a transparent track. */
+.gf-v2-scroll::-webkit-scrollbar { width: 8px; }
+.gf-v2-scroll::-webkit-scrollbar-track { background: transparent; }
+.gf-v2-scroll::-webkit-scrollbar-thumb { background: var(--gf-v2-line-strong); border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
+.gf-v2-scroll::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--gf-v2-ink) 35%, transparent); background-clip: content-box; }
+/* The close button sits in the top-right corner: only the heading keeps clear of it. */
+.gf-v2-modal .gf-v2-heading { padding-right: 48px; }
 
 /* Shown in place of the form when a campaign cannot take donations right now. */
 .gf-v2-unavailable { display: grid; gap: 8px; padding: 20px; border-radius: var(--gf-v2-radius-modal); background: var(--gf-v2-surface); }
@@ -273,6 +290,8 @@
 	.gf-v2-methods-field > legend, .gf-v2-methods-field > p { grid-column: 1 / -1; }
 	.gf-v2-card-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
 	.gf-v2-footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+	/* Desktop: the footer stays pinned to the bottom of the scrolling column while the fields scroll above it. */
+	.gf-v2-footer { position: sticky; bottom: 0; z-index: 2; background: var(--gf-v2-paper); padding-bottom: 4px; }
 	.gf-v2-footer__copy { display: grid; gap: 0; min-width: 0; }
 	.gf-v2-footer .gf-v2-btn { flex: 0 0 269px; }
 	.gf-v2-campaign { padding: 20px 18px; }
