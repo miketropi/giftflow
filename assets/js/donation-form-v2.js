@@ -634,6 +634,268 @@ const RECOVERY_TIPS = [
 	],
 ];
 
+/**
+ * Sign-in, registration and password reset over the form. It posts to the Donation Form v2
+ * auth endpoints and never reloads the page, so what the donor has typed stays put.
+ *
+ * @param {Object}   props
+ * @param {Object}   props.auth        Config block: canRegister, nonce, endpoints.
+ * @param {string}   props.initialView 'login', 'register' or 'lost'.
+ * @param {Function} props.onSession   Called with the session payload after a successful sign-in or sign-up.
+ * @param {Function} props.onClose     Called to close the panel.
+ */
+function DonorAuthPanel( { auth, initialView, onSession, onClose } ) {
+	const [ view, setView ] = useState( initialView || 'login' );
+	const [ busy, setBusy ] = useState( false );
+	const panelRef = useRef( null );
+
+	// Focus the first field when the panel opens or changes tab, so Escape and Enter reach it.
+	useEffect( () => {
+		const first = panelRef.current && panelRef.current.querySelector( 'input' );
+		if ( first ) {
+			first.focus();
+		}
+	}, [ view ] );
+	const [ notice, setNotice ] = useState( { type: '', text: '' } );
+	const [ values, setValues ] = useState( {
+		log: '',
+		pwd: '',
+		remember: true,
+		email: '',
+		firstName: '',
+		lastName: '',
+		regPwd: '',
+		lostLogin: '',
+	} );
+
+	const set = ( key ) => ( e ) =>
+		setValues( ( prev ) => ( {
+			...prev,
+			[ key ]: 'checkbox' === e.target.type ? e.target.checked : e.target.value,
+		} ) );
+
+	const views = [
+		{ id: 'login', label: 'Log in' },
+		...( auth.canRegister ? [ { id: 'register', label: 'Register' } ] : [] ),
+		{ id: 'lost', label: 'Forgot password' },
+	];
+
+	const switchView = ( id ) => {
+		setView( id );
+		setNotice( { type: '', text: '' } );
+	};
+
+	// Sends the form as multipart data with the auth nonce. Errors come back as JSON too.
+	const post = async ( url, body ) => {
+		const data = new FormData();
+		data.append( 'nonce', auth.nonce );
+		Object.entries( body ).forEach( ( [ key, value ] ) => {
+			data.append( key, 'boolean' === typeof value ? ( value ? '1' : '' ) : value );
+		} );
+		try {
+			const response = await fetch( url, {
+				method: 'POST',
+				body: data,
+				credentials: 'same-origin',
+			} );
+			const json = await response.json();
+			return json;
+		} catch ( e ) {
+			return {
+				success: false,
+				data: { message: 'The connection failed. Check your network and try again.' },
+			};
+		}
+	};
+
+	const submit = async () => {
+		if ( busy ) {
+			return;
+		}
+		setBusy( true );
+		setNotice( { type: '', text: '' } );
+
+		if ( 'login' === view ) {
+			const json = await post( auth.endpoints.login, {
+				log: values.log.trim(),
+				pwd: values.pwd,
+				remember: values.remember,
+			} );
+			setBusy( false );
+			if ( json.success ) {
+				onSession( json.data );
+				return;
+			}
+			setNotice( { type: 'error', text: json.data?.message || 'Log in failed.' } );
+			return;
+		}
+
+		if ( 'register' === view ) {
+			const json = await post( auth.endpoints.register, {
+				email: values.email.trim(),
+				first_name: values.firstName.trim(),
+				last_name: values.lastName.trim(),
+				pwd: values.regPwd,
+			} );
+			setBusy( false );
+			if ( json.success ) {
+				onSession( json.data );
+				return;
+			}
+			setNotice( { type: 'error', text: json.data?.message || 'Registration failed.' } );
+			return;
+		}
+
+		const json = await post( auth.endpoints.lostPassword, {
+			user_login: values.lostLogin.trim(),
+		} );
+		setBusy( false );
+		setNotice( {
+			type: json.success ? 'success' : 'error',
+			text: json.data?.message || 'The reset link could not be sent.',
+		} );
+	};
+
+	const onKeyDown = ( e ) => {
+		if ( 'Escape' === e.key ) {
+			// Close only this panel, not the donation modal behind it.
+			e.stopPropagation();
+			onClose();
+			return;
+		}
+		if ( 'Enter' === e.key && 'INPUT' === e.target.tagName ) {
+			e.preventDefault();
+			submit();
+		}
+	};
+
+	const field = ( id, label, type, key, autoComplete ) =>
+		h(
+			'div',
+			{ className: 'gf-v2-field' },
+			h( 'label', { className: 'gf-v2-label', htmlFor: id }, label ),
+			h( 'input', {
+				id,
+				className: 'gf-v2-input',
+				type,
+				value: values[ key ],
+				autoComplete,
+				onChange: set( key ),
+				required: true,
+			} )
+		);
+
+	let body = null;
+	if ( 'login' === view ) {
+		body = h(
+			Fragment,
+			null,
+			field( 'gf-v2-auth-log', 'Email or username', 'text', 'log', 'username' ),
+			field( 'gf-v2-auth-pwd', 'Password', 'password', 'pwd', 'current-password' ),
+			h(
+				'label',
+				{ className: 'gf-v2-auth__remember' },
+				h( 'input', {
+					type: 'checkbox',
+					checked: values.remember,
+					onChange: set( 'remember' ),
+				} ),
+				' Keep me logged in'
+			),
+			h(
+				'button',
+				{ type: 'button', className: 'gf-v2-btn gf-v2-auth__submit', disabled: busy, onClick: submit },
+				busy ? 'Logging in…' : 'Log in'
+			)
+		);
+	} else if ( 'register' === view ) {
+		body = h(
+			Fragment,
+			null,
+			field( 'gf-v2-auth-email', 'Email address', 'email', 'email', 'email' ),
+			field( 'gf-v2-auth-first', 'First name', 'text', 'firstName', 'given-name' ),
+			field( 'gf-v2-auth-last', 'Last name', 'text', 'lastName', 'family-name' ),
+			field( 'gf-v2-auth-regpwd', 'Create a password (8 characters or more)', 'password', 'regPwd', 'new-password' ),
+			h(
+				'button',
+				{ type: 'button', className: 'gf-v2-btn gf-v2-auth__submit', disabled: busy, onClick: submit },
+				busy ? 'Creating account…' : 'Create account'
+			)
+		);
+	} else {
+		body = h(
+			Fragment,
+			null,
+			field( 'gf-v2-auth-lost', 'Email or username', 'text', 'lostLogin', 'username' ),
+			h(
+				'button',
+				{ type: 'button', className: 'gf-v2-btn gf-v2-auth__submit', disabled: busy, onClick: submit },
+				busy ? 'Sending…' : 'Send reset link'
+			)
+		);
+	}
+
+	return h(
+		'div',
+		{
+			ref: panelRef,
+			className: 'gf-v2-auth',
+			role: 'dialog',
+			'aria-modal': 'true',
+			'aria-label': 'Donor account',
+			onKeyDown,
+		},
+		h(
+			'div',
+			{ className: 'gf-v2-auth__card' },
+			h(
+				'div',
+				{ className: 'gf-v2-auth__head' },
+				h( 'h3', { className: 'gf-v2-auth__title' }, 'Donor account' ),
+				h(
+					'button',
+					{
+						type: 'button',
+						className: 'gf-v2-auth__close',
+						'aria-label': 'Close',
+						onClick: onClose,
+					},
+					'×'
+				)
+			),
+			h(
+				'div',
+				{ className: 'gf-v2-auth__tabs', role: 'tablist' },
+				views.map( ( v ) =>
+					h(
+						'button',
+						{
+							key: v.id,
+							type: 'button',
+							role: 'tab',
+							'aria-selected': view === v.id,
+							className: 'gf-v2-auth__tab' + ( view === v.id ? ' is-active' : '' ),
+							onClick: () => switchView( v.id ),
+						},
+						v.label
+					)
+				)
+			),
+			notice.text
+				? h(
+						'p',
+						{
+							className: 'gf-v2-auth__notice gf-v2-auth__notice--' + notice.type,
+							role: notice.type === 'error' ? 'alert' : 'status',
+						},
+						notice.text
+					)
+				: null,
+			body
+		)
+	);
+}
+
 function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 	const [ state, setState ] = useState( () => initialState( config ) );
 	const [ filterTick, setFilterTick ] = useState( 0 );
@@ -701,6 +963,60 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 	const [ walletAvailable, setWalletAvailable ] = useState( false );
 	const paypalMountRef = useRef( null );
 	const [ paypalError, setPaypalError ] = useState( '' );
+
+	// Donor sign-in popup: null when closed, otherwise the view to open.
+	const [ authView, setAuthView ] = useState( null );
+
+	// After a sign-in or sign-up: the donor's details fill the form, and the nonces are replaced
+	// because the ones issued to a visitor no longer match this session.
+	const applySession = ( data ) => {
+		config.donor = {
+			...config.donor,
+			name: data.donor.name,
+			email: data.donor.email,
+			readonly: true,
+		};
+		config.nonces = { ...config.nonces, ...data.nonces };
+		setState( ( prev ) => ( {
+			...prev,
+			name: data.donor.name,
+			cardName: data.donor.name,
+			email: data.donor.email,
+		} ) );
+		setAuthView( null );
+		emitEvent( 'donor-auth-changed', { authenticated: true, donor: config.donor } );
+	};
+
+	// Other parts of the form (the reward section in Pro) ask for the sign-in popup with a bubbling event.
+	useEffect( () => {
+		const target = rootEl || document;
+		const open = ( e ) => {
+			if ( config.auth && ! config.donor.readonly ) {
+				setAuthView( e.detail?.view || 'login' );
+			}
+		};
+		target.addEventListener( 'giftflow:open-donor-auth', open );
+		return () => target.removeEventListener( 'giftflow:open-donor-auth', open );
+	}, [ rootEl, config ] );
+
+	// Shown under "Your information" to a visitor who is not signed in.
+	const authPrompt =
+		! config.donor.readonly && config.auth
+			? h(
+					'p',
+					{ className: 'gf-v2-auth-prompt' },
+					'Already donated before? ',
+					h(
+						'button',
+						{
+							type: 'button',
+							className: 'gf-v2-auth-link',
+							onClick: () => setAuthView( 'login' ),
+						},
+						'Log in to fill in your details'
+					)
+				)
+			: null;
 
 	const stripeGateway = config.gateways.find( ( g ) => g.id === 'stripe' );
 	const stripeKey = stripeGateway ? stripeGateway.publishableKey : '';
@@ -1943,9 +2259,18 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 				h(
 					'fieldset',
 					{ className: 'gf-v2-donor', disabled: submitting },
-					...donorFields
+					...donorFields,
+					authPrompt
 				)
 			),
+			authView
+				? h( DonorAuthPanel, {
+						auth: config.auth,
+						initialView: authView,
+						onSession: applySession,
+						onClose: () => setAuthView( null ),
+				  } )
+				: null,
 			h(
 				ScrollPanel,
 				null,
