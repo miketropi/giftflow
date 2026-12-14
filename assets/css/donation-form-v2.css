@@ -643,3 +643,25 @@
 @media (max-width: 767px) {
 	.gf-v2-auth { position: fixed; }
 }
+
+/* Sign-in popup, layout pass: segmented tabs, subtitle, a row for "Keep me logged in" and "Forgot password?", footer switch. */
+.gf-v2-auth__card { gap: 16px; padding: 24px; }
+.gf-v2-auth__sub { margin: -6px 0 0; font-size: 14px; line-height: 1.45; color: var(--gf-v2-muted); }
+.gf-v2-auth__tabs {
+	display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px;
+	border-radius: 999px; background: var(--gf-v2-surface); border: 1px solid var(--gf-v2-line);
+}
+.gf-v2-auth__tab {
+	border: 0; border-radius: 999px; padding: 8px 10px; min-height: 36px; cursor: pointer;
+	background: transparent; color: var(--gf-v2-muted); font-size: 14px; font-weight: 500; white-space: nowrap;
+}
+.gf-v2-auth__tab:hover { color: var(--gf-v2-ink); }
+.gf-v2-auth__tab.is-active { background: var(--gf-v2-paper); color: var(--gf-v2-ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
+.gf-v2-auth__tab:focus-visible, .gf-v2-auth-link:focus-visible, .gf-v2-auth__close:focus-visible { outline: 2px solid var(--gf-v2-accent); outline-offset: 2px; }
+.gf-v2-auth__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.gf-v2-auth__remember { font-size: 14px; color: var(--gf-v2-muted); }
+.gf-v2-auth__remember input { width: 16px; height: 16px; margin: 0; accent-color: var(--gf-v2-accent); }
+.gf-v2-auth__submit { min-height: 48px; font-size: 16px; font-weight: 600; }
+.gf-v2-auth__footer { margin: 0; text-align: center; font-size: 14px; color: var(--gf-v2-muted); }
+.gf-v2-auth .gf-v2-field { gap: 6px; }
+.gf-v2-auth .gf-v2-input { min-height: 44px; }

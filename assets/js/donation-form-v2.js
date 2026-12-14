@@ -785,6 +785,12 @@ function DonorAuthPanel( { auth, initialView, onSession, onClose } ) {
 			} )
 		);
 
+	const subtitles = {
+		login: 'Log in to fill in your details and keep your donations in one place.',
+		register: 'Create a donor account to track your donations.',
+		lost: 'Enter your email or username and we will send you a reset link.',
+	};
+
 	let body = null;
 	if ( 'login' === view ) {
 		body = h(
@@ -793,18 +799,27 @@ function DonorAuthPanel( { auth, initialView, onSession, onClose } ) {
 			field( 'gf-v2-auth-log', 'Email or username', 'text', 'log', 'username' ),
 			field( 'gf-v2-auth-pwd', 'Password', 'password', 'pwd', 'current-password' ),
 			h(
-				'label',
-				{ className: 'gf-v2-auth__remember' },
-				h( 'input', {
-					type: 'checkbox',
-					checked: values.remember,
-					onChange: set( 'remember' ),
-				} ),
-				' Keep me logged in'
+				'div',
+				{ className: 'gf-v2-auth__row' },
+				h(
+					'label',
+					{ className: 'gf-v2-auth__remember' },
+					h( 'input', {
+						type: 'checkbox',
+						checked: values.remember,
+						onChange: set( 'remember' ),
+					} ),
+					' Keep me logged in'
+				),
+				h(
+					'button',
+					{ type: 'button', className: 'gf-v2-auth-link', onClick: () => switchView( 'lost' ) },
+					'Forgot password?'
+				)
 			),
 			h(
 				'button',
-				{ type: 'button', className: 'gf-v2-btn gf-v2-auth__submit', disabled: busy, onClick: submit },
+				{ type: 'button', className: 'gf-v2-btn gf-v2-btn--primary gf-v2-auth__submit', disabled: busy, onClick: submit },
 				busy ? 'Logging in…' : 'Log in'
 			)
 		);
@@ -818,7 +833,7 @@ function DonorAuthPanel( { auth, initialView, onSession, onClose } ) {
 			field( 'gf-v2-auth-regpwd', 'Create a password (8 characters or more)', 'password', 'regPwd', 'new-password' ),
 			h(
 				'button',
-				{ type: 'button', className: 'gf-v2-btn gf-v2-auth__submit', disabled: busy, onClick: submit },
+				{ type: 'button', className: 'gf-v2-btn gf-v2-btn--primary gf-v2-auth__submit', disabled: busy, onClick: submit },
 				busy ? 'Creating account…' : 'Create account'
 			)
 		);
@@ -829,7 +844,7 @@ function DonorAuthPanel( { auth, initialView, onSession, onClose } ) {
 			field( 'gf-v2-auth-lost', 'Email or username', 'text', 'lostLogin', 'username' ),
 			h(
 				'button',
-				{ type: 'button', className: 'gf-v2-btn gf-v2-auth__submit', disabled: busy, onClick: submit },
+				{ type: 'button', className: 'gf-v2-btn gf-v2-btn--primary gf-v2-auth__submit', disabled: busy, onClick: submit },
 				busy ? 'Sending…' : 'Send reset link'
 			)
 		);
@@ -881,6 +896,7 @@ function DonorAuthPanel( { auth, initialView, onSession, onClose } ) {
 					)
 				)
 			),
+			h( 'p', { className: 'gf-v2-auth__sub' }, subtitles[ view ] ),
 			notice.text
 				? h(
 						'p',
@@ -891,7 +907,31 @@ function DonorAuthPanel( { auth, initialView, onSession, onClose } ) {
 						notice.text
 					)
 				: null,
-			body
+			body,
+			'login' === view && auth.canRegister
+				? h(
+						'p',
+						{ className: 'gf-v2-auth__footer' },
+						'New here? ',
+						h(
+							'button',
+							{ type: 'button', className: 'gf-v2-auth-link', onClick: () => switchView( 'register' ) },
+							'Create an account'
+						)
+					)
+				: null,
+			'register' === view
+				? h(
+						'p',
+						{ className: 'gf-v2-auth__footer' },
+						'Already have an account? ',
+						h(
+							'button',
+							{ type: 'button', className: 'gf-v2-auth-link', onClick: () => switchView( 'login' ) },
+							'Log in'
+						)
+					)
+				: null
 		)
 	);
 }
