@@ -1947,6 +1947,9 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 				)
 			),
 			h(
+				ScrollPanel,
+				null,
+				h(
 				'div',
 				{ className: 'gf-v2-main' },
 			h(
@@ -2228,6 +2231,7 @@ h(
 						  )
 				)
 			)
+			)
 		)
 	);
 }
@@ -2280,6 +2284,18 @@ function trapFocus( e, scope ) {
 	}
 }
 
+/**
+ * Scrollable right column. Its height is limited to the viewport on desktop, and the
+ * scrollbar is styled in CSS. The close button sits in the modal, outside this panel,
+ * so it stays in view while the panel scrolls.
+ *
+ * @param {Object} props
+ * @param {*}      props.children
+ */
+function ScrollPanel( { children } ) {
+	return h( 'div', { className: 'gf-v2-scroll' }, children );
+}
+
 function openModal( config ) {
 	const overlay = document.createElement( 'div' );
 	// Carries the form scope so the theme tokens and form rules apply inside the modal.
@@ -2321,7 +2337,8 @@ function openModal( config ) {
 	closePath.setAttribute( 'stroke-linecap', 'round' );
 	closeIcon.appendChild( closePath );
 	closeButton.appendChild( closeIcon );
-	overlay.insertBefore( closeButton, panel );
+	// Inside the panel, top right. The panel is the positioning context, so the button stays in its corner.
+	panel.appendChild( closeButton );
 
 	// Bridge inputs sit outside the React root, like inline mode, so React never removes them.
 	panel.insertAdjacentHTML( 'beforeend', config.bridgeHtml || '' );
