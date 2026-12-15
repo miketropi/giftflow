@@ -635,6 +635,31 @@ const RECOVERY_TIPS = [
 ];
 
 /**
+ * Load Google Identity Services once. Resolves when window.google.accounts.id is ready.
+ *
+ * @return {Promise<void>}
+ */
+function loadGoogleIdentity() {
+	if ( window.google && window.google.accounts && window.google.accounts.id ) {
+		return Promise.resolve();
+	}
+	if ( ! window.gfGoogleIdentityLoading ) {
+		window.gfGoogleIdentityLoading = new Promise( ( resolve, reject ) => {
+			const script = document.createElement( 'script' );
+			script.src = 'https://accounts.google.com/gsi/client';
+			script.async = true;
+			script.onload = () => resolve();
+			script.onerror = () => {
+				window.gfGoogleIdentityLoading = null;
+				reject( new Error( 'Google Identity Services failed to load' ) );
+			};
+			document.head.appendChild( script );
+		} );
+	}
+	return window.gfGoogleIdentityLoading;
+}
+
+/**
  * Sign-in, registration and password reset over the form. It posts to the Donation Form v2
  * auth endpoints and never reloads the page, so what the donor has typed stays put.
  *
@@ -648,15 +673,35 @@ function DonorAuthPanel( { auth, initialView, onSession, onClose } ) {
 	const [ view, setView ] = useState( initialView || 'login' );
 	const [ busy, setBusy ] = useState( false );
 	const panelRef = useRef( null );
+	// The element that had focus when the panel opened gets focus back when it closes.
+	const openerRef = useRef( typeof document !== 'undefined' ? document.activeElement : null );
 
-	// Focus the first field when the panel opens or changes tab, so Escape and Enter reach it.
 	useEffect( () => {
+		const opener = openerRef.current;
+		return () => {
+			if ( opener && typeof opener.focus === 'function' && document.contains( opener ) ) {
+				opener.focus();
+			}
+		};
+	}, [] );
+
+	// Set by the tab keys, so the tab that got focus keeps it when the view changes.
+	const keepTabFocusRef = useRef( false );
+
+	// Focus the first field when the panel opens or changes view, so Escape and Enter reach it.
+	useEffect( () => {
+		if ( keepTabFocusRef.current ) {
+			keepTabFocusRef.current = false;
+			return;
+		}
 		const first = panelRef.current && panelRef.current.querySelector( 'input' );
 		if ( first ) {
 			first.focus();
 		}
 	}, [ view ] );
 	const [ notice, setNotice ] = useState( { type: '', text: '' } );
+	// Inline error under the confirmation field. Cleared when the donor edits it.
+	const [ confirmError, setConfirmError ] = useState( '' );
 	const [ values, setValues ] = useState( {
 		log: '',
 		pwd: '',
@@ -665,6 +710,7 @@ function DonorAuthPanel( { auth, initialView, onSession, onClose } ) {
 		firstName: '',
 		lastName: '',
 		regPwd: '',
+		regPwdConfirm: '',
 		lostLogin: '',
 	} );
 
@@ -684,6 +730,68 @@ function DonorAuthPanel( { auth, initialView, onSession, onClose } ) {
 		setView( id );
 		setNotice( { type: '', text: '' } );
 	};
+
+	// Google sign-in: the button is shown on the login and register views when the site has it on.
+	const googleRef = useRef( null );
+	const googleEnabled = Boolean( auth.google && auth.google.enabled ) && ( 'login' === view || 'register' === view );
+
+	// Sends the Google ID token. A reply that fails carries a fresh nonce, so the button is armed again.
+	const onGoogle = async ( credential, nonce ) => {
+		setNotice( { type: '', text: '' } );
+		const json = await post( auth.endpoints.google, { credential, google_nonce: nonce } );
+		if ( json.success ) {
+			onSession( json.data );
+			return;
+		}
+		setNotice( { type: 'error', text: json.data?.message || 'Google sign-in failed. Try again.' } );
+		if ( json.data?.google?.enabled ) {
+			armGoogle( json.data.google, view );
+		}
+	};
+
+	// Initialise Google with a one-time nonce and render the official button into googleRef.
+	const armGoogle = ( google, currentView ) => {
+		const gis = window.google.accounts.id;
+		gis.initialize( {
+			client_id: google.clientId,
+			nonce: google.nonce,
+			callback: ( response ) => onGoogle( response.credential, google.nonce ),
+		} );
+		if ( googleRef.current ) {
+			googleRef.current.innerHTML = '';
+			gis.renderButton( googleRef.current, {
+				type: 'standard',
+				theme: 'outline',
+				size: 'large',
+				shape: 'rectangular',
+				text: 'register' === currentView ? 'signup_with' : 'continue_with',
+				width: Math.min( 400, googleRef.current.offsetWidth || 320 ),
+			} );
+		}
+	};
+
+	useEffect( () => {
+		if ( ! googleEnabled ) {
+			return undefined;
+		}
+		let cancelled = false;
+		loadGoogleIdentity()
+			.then( () => {
+				if ( ! cancelled ) {
+					armGoogle( auth.google, view );
+				}
+			} )
+			.catch( () => {
+				if ( ! cancelled ) {
+					setNotice( { type: 'error', text: 'Google sign-in could not load. Use your email and password.' } );
+				}
+			} );
+		return () => {
+			cancelled = true;
+		};
+		// The button is armed again when the view changes; armGoogle reads the latest props it needs.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [ googleEnabled, view ] );
 
 	// Sends the form as multipart data with the auth nonce. Errors come back as JSON too.
 	const post = async ( url, body ) => {
@@ -727,15 +835,33 @@ function DonorAuthPanel( { auth, initialView, onSession, onClose } ) {
 				return;
 			}
 			setNotice( { type: 'error', text: json.data?.message || 'Log in failed.' } );
+			// The password is cleared on a failed login and the field gets focus again. The typed email stays.
+			setValues( ( prev ) => ( { ...prev, pwd: '' } ) );
+			const pwdField = panelRef.current && panelRef.current.querySelector( '#gf-v2-auth-pwd' );
+			if ( pwdField ) {
+				pwdField.focus();
+			}
 			return;
 		}
 
 		if ( 'register' === view ) {
+			// The two passwords must match. The check runs here first, and the server repeats it.
+			if ( values.regPwd !== values.regPwdConfirm ) {
+				setBusy( false );
+				setConfirmError( 'The passwords do not match.' );
+				const confirmField = panelRef.current && panelRef.current.querySelector( '#gf-v2-auth-regpwd2' );
+				if ( confirmField ) {
+					confirmField.focus();
+				}
+				return;
+			}
+			setConfirmError( '' );
 			const json = await post( auth.endpoints.register, {
 				email: values.email.trim(),
 				first_name: values.firstName.trim(),
 				last_name: values.lastName.trim(),
 				pwd: values.regPwd,
+				pwd_confirm: values.regPwdConfirm,
 			} );
 			setBusy( false );
 			if ( json.success ) {
@@ -769,7 +895,7 @@ function DonorAuthPanel( { auth, initialView, onSession, onClose } ) {
 		}
 	};
 
-	const field = ( id, label, type, key, autoComplete ) =>
+	const field = ( id, label, type, key, autoComplete, error = '' ) =>
 		h(
 			'div',
 			{ className: 'gf-v2-field' },
@@ -780,10 +906,33 @@ function DonorAuthPanel( { auth, initialView, onSession, onClose } ) {
 				type,
 				value: values[ key ],
 				autoComplete,
-				onChange: set( key ),
+				onChange: ( e ) => {
+					set( key )( e );
+					if ( 'regPwdConfirm' === key || 'regPwd' === key ) {
+						setConfirmError( '' );
+					}
+				},
 				required: true,
-			} )
+				'aria-invalid': error ? 'true' : undefined,
+				'aria-describedby': error ? id + '-error' : undefined,
+			} ),
+			error ? h( 'p', { id: id + '-error', className: 'gf-v2-error', role: 'alert' }, error ) : null
 		);
+
+	// Divider and the Google button container. Rendered only when Google sign-in is on for this view.
+	const googleBlock = () =>
+		googleEnabled
+			? h(
+					Fragment,
+					null,
+					h(
+						'div',
+						{ className: 'gf-v2-auth__or', role: 'separator' },
+						h( 'span', null, 'or' )
+					),
+					h( 'div', { ref: googleRef, className: 'gf-v2-auth__google' } )
+			  )
+			: null;
 
 	const subtitles = {
 		login: 'Log in to fill in your details and keep your donations in one place.',
@@ -821,21 +970,28 @@ function DonorAuthPanel( { auth, initialView, onSession, onClose } ) {
 				'button',
 				{ type: 'button', className: 'gf-v2-btn gf-v2-btn--primary gf-v2-auth__submit', disabled: busy, onClick: submit },
 				busy ? 'Logging in…' : 'Log in'
-			)
+			),
+			googleBlock()
 		);
 	} else if ( 'register' === view ) {
 		body = h(
 			Fragment,
 			null,
 			field( 'gf-v2-auth-email', 'Email address', 'email', 'email', 'email' ),
-			field( 'gf-v2-auth-first', 'First name', 'text', 'firstName', 'given-name' ),
-			field( 'gf-v2-auth-last', 'Last name', 'text', 'lastName', 'family-name' ),
+			h(
+				'div',
+				{ className: 'gf-v2-auth__cols' },
+				field( 'gf-v2-auth-first', 'First name', 'text', 'firstName', 'given-name' ),
+				field( 'gf-v2-auth-last', 'Last name', 'text', 'lastName', 'family-name' )
+			),
 			field( 'gf-v2-auth-regpwd', 'Create a password (8 characters or more)', 'password', 'regPwd', 'new-password' ),
+			field( 'gf-v2-auth-regpwd2', 'Confirm password', 'password', 'regPwdConfirm', 'new-password', confirmError ),
 			h(
 				'button',
 				{ type: 'button', className: 'gf-v2-btn gf-v2-btn--primary gf-v2-auth__submit', disabled: busy, onClick: submit },
 				busy ? 'Creating account…' : 'Create account'
-			)
+			),
+			googleBlock()
 		);
 	} else {
 		body = h(
@@ -875,12 +1031,35 @@ function DonorAuthPanel( { auth, initialView, onSession, onClose } ) {
 						'aria-label': 'Close',
 						onClick: onClose,
 					},
-					'×'
+					h(
+						'svg',
+						{ viewBox: '0 0 16 16', 'aria-hidden': 'true', focusable: 'false' },
+						h( 'path', { d: 'M3.5 3.5l9 9M12.5 3.5l-9 9', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round' } )
+					)
 				)
 			),
 			h(
 				'div',
-				{ className: 'gf-v2-auth__tabs', role: 'tablist' },
+				{
+					className: 'gf-v2-auth__tabs',
+					role: 'tablist',
+					onKeyDown: ( e ) => {
+						if ( 'ArrowRight' !== e.key && 'ArrowLeft' !== e.key ) {
+							return;
+						}
+						e.preventDefault();
+						const index = views.findIndex( ( v ) => v.id === view );
+						const step = 'ArrowRight' === e.key ? 1 : -1;
+						const next = views[ ( index + step + views.length ) % views.length ];
+						const tabs = panelRef.current ? panelRef.current.querySelectorAll( '[role="tab"]' ) : [];
+						const target = Array.from( tabs ).find( ( tab ) => tab.textContent === next.label );
+						if ( target ) {
+							keepTabFocusRef.current = true;
+							target.focus();
+						}
+						switchView( next.id );
+					},
+				},
 				views.map( ( v ) =>
 					h(
 						'button',

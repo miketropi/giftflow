@@ -15,6 +15,15 @@
 ( function () {
 	const settings = window.giftflowDonationFormV2 || {};
 
+	// The nonce in the page was made for a visitor. After a donor signs in, the form sends fresh
+	// nonces with giftflow:donor-auth-changed. Keep them here, or the next popup fails the nonce check.
+	document.addEventListener( 'giftflow:donor-auth-changed', function ( event ) {
+		const nonces = event.detail && event.detail.nonces;
+		if ( nonces && nonces.getForm ) {
+			settings.nonce = nonces.getForm;
+		}
+	} );
+
 	function showError( button, message ) {
 		let note = button.parentNode.querySelector(
 			`[data-giftflow-v2-error="${ button.dataset.campaignId }"]`
@@ -48,13 +57,26 @@
 			},
 			body: params,
 		} );
-		const json = await response.json();
+		// A rejected nonce comes back as a plain "-1" with status 403, not JSON.
+		let json = null;
+		try {
+			json = await response.json();
+		} catch ( e ) {
+			json = null;
+		}
+
+		if ( ! json ) {
+			return {
+				message:
+					'Your session has changed. Reload the page and try again.',
+			};
+		}
 
 		if ( ! json.success ) {
 			return {
 				message:
 					( json.data && json.data.message ) ||
-					'This campaign is not accepting donations.',
+					'Something went wrong. Please try again.',
 			};
 		}
 		return { config: json.data.config };

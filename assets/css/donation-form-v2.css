@@ -615,16 +615,23 @@
 }
 .gf-v2-auth__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .gf-v2-auth__title { margin: 0; font-size: 18px; line-height: 1.3; font-weight: 600; color: var(--gf-v2-ink); }
+/* Same look as the modal close (.gf-v2-close), at the auth panel's 32px size. */
 .gf-v2-auth__close {
-	width: 32px; height: 32px; border: 0; border-radius: 999px; cursor: pointer; font-size: 20px; line-height: 1;
-	background: var(--gf-v2-surface); color: var(--gf-v2-ink);
+	width: 32px; height: 32px; box-sizing: border-box; padding: 0; flex: 0 0 auto;
+	display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--gf-v2-line); border-radius: 50%;
+	background: var(--gf-v2-paper); color: var(--gf-v2-ink); cursor: pointer;
+	box-shadow: 0 2px 6px rgba(20, 12, 6, 0.12), 0 1px 2px rgba(20, 12, 6, 0.08);
+	transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
-.gf-v2-auth__tabs { display: flex; gap: 6px; flex-wrap: wrap; }
-.gf-v2-auth__tab {
-	border: 1px solid var(--gf-v2-line); border-radius: 999px; padding: 6px 12px; cursor: pointer;
-	background: transparent; color: var(--gf-v2-muted); font-size: 13px;
-}
-.gf-v2-auth__tab.is-active { background: var(--gf-v2-ink); color: var(--gf-v2-paper); border-color: var(--gf-v2-ink); }
+.gf-v2-auth__close svg { display: block; width: 14px; height: 14px; pointer-events: none; }
+.gf-v2-auth__close:hover { background: var(--gf-v2-surface); border-color: var(--gf-v2-line-strong); box-shadow: 0 4px 12px rgba(20, 12, 6, 0.16), 0 1px 2px rgba(20, 12, 6, 0.08); }
+.gf-v2-auth__close:active { background: var(--gf-v2-line); transform: scale(0.94); }
+.gf-v2-auth__close:focus-visible { outline: 2px solid var(--gf-v2-accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .gf-v2-auth__close { transition: none; } .gf-v2-auth__close:active { transform: none; } }
+
+/* Register: first and last name share one row. */
+.gf-v2-auth__cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.gf-v2-auth__cols .gf-v2-field { min-width: 0; }
 .gf-v2-auth__remember { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--gf-v2-muted); }
 .gf-v2-auth__submit { width: 100%; }
 .gf-v2-auth__notice { margin: 0; font-size: 14px; line-height: 1.4; }
@@ -649,10 +656,11 @@
 .gf-v2-auth__sub { margin: -6px 0 0; font-size: 14px; line-height: 1.45; color: var(--gf-v2-muted); }
 .gf-v2-auth__tabs {
 	display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px;
-	border-radius: 999px; background: var(--gf-v2-surface); border: 1px solid var(--gf-v2-line);
+	border-radius: var(--gf-v2-radius-control); background: var(--gf-v2-surface); border: 1px solid var(--gf-v2-line);
 }
+/* Concentric corners: tab radius = container radius minus the 4px padding. */
 .gf-v2-auth__tab {
-	border: 0; border-radius: 999px; padding: 8px 10px; min-height: 36px; cursor: pointer;
+	border: 0; border-radius: calc(var(--gf-v2-radius-control) - 4px); padding: 8px 10px; min-height: 36px; cursor: pointer;
 	background: transparent; color: var(--gf-v2-muted); font-size: 14px; font-weight: 500; white-space: nowrap;
 }
 .gf-v2-auth__tab:hover { color: var(--gf-v2-ink); }
@@ -665,3 +673,10 @@
 .gf-v2-auth__footer { margin: 0; text-align: center; font-size: 14px; color: var(--gf-v2-muted); }
 .gf-v2-auth .gf-v2-field { gap: 6px; }
 .gf-v2-auth .gf-v2-input { min-height: 44px; }
+
+/* Google sign-in: divider and the Google button container (login and register views). */
+.gf-v2-auth__or { display: flex; align-items: center; gap: 12px; margin: 4px 0 0; font-size: 13px; color: var(--gf-v2-muted); }
+.gf-v2-auth__or::before,
+.gf-v2-auth__or::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--gf-v2-line); }
+.gf-v2-auth__google { display: flex; justify-content: center; min-height: 44px; width: 100%; }
+.gf-v2-auth__google > div { margin: 0 auto; }

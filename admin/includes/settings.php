@@ -756,6 +756,33 @@ function giftflow_options_with_api_keys_options() {
 				),
 			),
 		),
+		'google_login' => array(
+			'id'    => 'giftflow_google_login',
+			'name'  => 'giftflow_options_with_api_keys_options[google_login]',
+			'type'  => 'accordion',
+			'label' => __( 'Google sign-in', 'giftflow' ),
+			'description' => __( 'Let donors log in or sign up with their Google account in the donation form. To get a Client ID: go to https://console.cloud.google.com/apis/credentials, create an OAuth client ID of type "Web application", and add this site\'s address (and your production domain) under Authorised JavaScript origins. Copy the Client ID here. No client secret is needed.', 'giftflow' ),
+			'accordion_settings' => array(
+				'label'   => __( 'Google sign-in settings', 'giftflow' ),
+				'is_open' => true,
+				'fields'  => array(
+					'google_login_enabled' => array(
+						'id'          => 'giftflow_google_login_enabled',
+						'type'        => 'switch',
+						'label'       => __( 'Enable Google sign-in', 'giftflow' ),
+						'value'       => isset( $options_with_api_keys_options['google_login']['google_login_enabled'] ) ? $options_with_api_keys_options['google_login']['google_login_enabled'] : false,
+						'description' => __( 'Show the Continue with Google button on the donor login and register views. Needs a Client ID below.', 'giftflow' ),
+					),
+					'google_login_client_id' => array(
+						'id'          => 'giftflow_google_login_client_id',
+						'type'        => 'text',
+						'label'       => __( 'Client ID', 'giftflow' ),
+						'value'       => isset( $options_with_api_keys_options['google_login']['google_login_client_id'] ) ? $options_with_api_keys_options['google_login']['google_login_client_id'] : '',
+						'description' => __( 'The OAuth 2.0 Client ID (Web application) from Google Cloud Console.', 'giftflow' ),
+					),
+				),
+			),
+		),
 	);
 
 	return array(
