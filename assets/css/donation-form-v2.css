@@ -686,3 +686,8 @@
    late render from changing the card height, which would shift the card and make it jump. */
 .gf-v2-auth__google { display: flex; justify-content: center; align-items: center; height: 44px; overflow: hidden; width: 100%; }
 .gf-v2-auth__google > div { margin: 0 auto; }
+/* Loading: a neutral placeholder the same size as the button; the button fades in once Google has drawn it. */
+.gf-v2-auth__google:not(.is-ready) { background: var(--gf-v2-surface); border-radius: var(--gf-v2-radius-control); }
+.gf-v2-auth__google > * { opacity: 0; transition: opacity 180ms ease-out; }
+.gf-v2-auth__google.is-ready > * { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .gf-v2-auth__google > * { transition: none; } }

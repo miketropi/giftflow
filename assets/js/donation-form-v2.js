@@ -733,6 +733,8 @@ function DonorAuthPanel( { auth, initialView, onSession, onClose } ) {
 
 	// Google sign-in: the button is shown on the login and register views when the site has it on.
 	const googleRef = useRef( null );
+	// Stops the render watch started by the last armGoogle() call (a new view, a retry, or unmount).
+	const googleWatchRef = useRef( null );
 	const googleEnabled = Boolean( auth.google && auth.google.enabled ) && ( 'login' === view || 'register' === view );
 
 	// Sends the Google ID token. A reply that fails carries a fresh nonce, so the button is armed again.
@@ -757,15 +759,46 @@ function DonorAuthPanel( { auth, initialView, onSession, onClose } ) {
 			nonce: google.nonce,
 			callback: ( response ) => onGoogle( response.credential, google.nonce ),
 		} );
-		if ( googleRef.current ) {
-			googleRef.current.innerHTML = '';
-			gis.renderButton( googleRef.current, {
+		const box = googleRef.current;
+		if ( box ) {
+			if ( googleWatchRef.current ) {
+				googleWatchRef.current.stop();
+			}
+			box.innerHTML = '';
+			box.classList.remove( 'is-ready' );
+
+			// Google inserts its iframe at 0x0 and sizes it a moment later. Fade the button in only once the
+			// iframe has a real size; until then the box shows a neutral placeholder of the same size.
+			let poll = null;
+			let timeout = null;
+			const stop = () => {
+				window.clearInterval( poll );
+				window.clearTimeout( timeout );
+				googleWatchRef.current = null;
+			};
+			googleWatchRef.current = { stop };
+			poll = window.setInterval( () => {
+				const frame = box.querySelector( 'iframe' );
+				if ( frame && frame.offsetWidth > 0 && frame.offsetHeight > 0 ) {
+					box.classList.add( 'is-ready' );
+					stop();
+				}
+			}, 100 );
+			timeout = window.setTimeout( () => {
+				if ( ! box.classList.contains( 'is-ready' ) ) {
+					stop();
+					setNotice( { type: 'error', text: 'Google sign-in could not load. Use your email and password.' } );
+				}
+			}, 5000 );
+
+			gis.renderButton( box, {
 				type: 'standard',
 				theme: 'outline',
 				size: 'large',
 				shape: 'rectangular',
 				text: 'register' === currentView ? 'signup_with' : 'continue_with',
-				width: Math.min( 400, googleRef.current.offsetWidth || 320 ),
+				// Google adds 20px to the width it is given, so subtract it to keep the button inside the box.
+				width: Math.min( 400, Math.max( 200, ( box.offsetWidth || 340 ) - 20 ) ),
 			} );
 		}
 	};
@@ -788,6 +821,9 @@ function DonorAuthPanel( { auth, initialView, onSession, onClose } ) {
 			} );
 		return () => {
 			cancelled = true;
+			if ( googleWatchRef.current ) {
+				googleWatchRef.current.stop();
+			}
 		};
 		// The button is armed again when the view changes; armGoogle reads the latest props it needs.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
