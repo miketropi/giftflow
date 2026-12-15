@@ -6,7 +6,7 @@ Tags: donations, fundraising, campaigns, charity, nonprofit
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4.0
+Stable tag: 1.4.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -310,6 +310,12 @@ Site administrators are responsible for ensuring compliance with applicable priv
 * Reviewing each service's data processing agreements
 
 == Changelog ==
+
+= 1.4.1 =
+* Changed: the donation form fields are white with black text.
+* Changed: the donation form's scrolling column is 868px tall at most.
+* Changed: the campaign image box no longer has a shadow.
+* Fixed: the footer of the donation form stays above the content on desktop.
 
 = 1.4.0 =
 * Added: donor accounts in Donation Form v2. Donors can log in, create an account, and reset their password from a popup over the form. Registration is available when WordPress allows it.
