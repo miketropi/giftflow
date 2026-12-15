@@ -1192,6 +1192,7 @@ class Donation_Form_V2 extends Base {
 				'getForm' => wp_create_nonce( self::NONCE_GET_FORM ),
 				'submit'  => wp_create_nonce( self::NONCE_SUBMIT ),
 			),
+			'auth'            => Donation_Form_V2_Auth::config(),
 			'recaptcha'       => array(
 				'siteKey' => self::recaptcha_site_key(),
 			),
