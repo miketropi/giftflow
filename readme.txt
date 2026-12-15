@@ -6,7 +6,7 @@ Tags: donations, fundraising, campaigns, charity, nonprofit
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -310,6 +310,13 @@ Site administrators are responsible for ensuring compliance with applicable priv
 * Reviewing each service's data processing agreements
 
 == Changelog ==
+
+= 1.4.0 =
+* Added: donor accounts in Donation Form v2. Donors can log in, create an account, and reset their password from a popup over the form. Registration is available when WordPress allows it.
+* Added: optional Google sign-in for donors. Set it up in the settings under Options with API Keys > Google login.
+* Added: the donor's first and last name are on one row at registration, with a password confirmation field.
+* Fixed: after a donor signs in, reward choices and reopening the form work without a reload.
+* Fixed: the sign-in popup no longer jumps while the Google button loads.
 
 = 1.3.0 =
 * Added: Apple Pay and Google Pay in Donation Form v2, with the Stripe setting "Enable Apple Pay + Google Pay". This is a GiftFlow Pro feature and needs an active Pro licence.
