@@ -1385,14 +1385,29 @@ class Stripe_Gateway extends Gateway_Base {
 	 * @throws \Exception If there is an error canceling the subscription.
 	 */
 	public function ajax_cancel_subscription() {
-		check_ajax_referer( 'giftflow_stripe_nonce', 'nonce' );
-
-		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_send_json_error( array( 'message' => __( 'Unauthorized', 'giftflow' ) ) );
+		// A stale nonce returns a JSON error the page can show, not WordPress's bare "-1".
+		if ( ! check_ajax_referer( 'giftflow_stripe_nonce', 'nonce', false ) ) {
+			wp_send_json_error( array( 'message' => __( 'Your session has expired. Reload the page and try again.', 'giftflow' ) ) );
 		}
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing
-		$donation_id     = isset( $_POST['donation_id'] ) ? absint( $_POST['donation_id'] ) : 0;
+		$donation_id = isset( $_POST['donation_id'] ) ? absint( $_POST['donation_id'] ) : 0;
+		$is_admin    = current_user_can( 'manage_options' );
+
+		if ( ! $is_admin ) {
+			// Donors may cancel only their own subscription. Same rule as the PayPal branch:
+			// the donation's donor must match the donor record for the current user's email.
+			$current_user      = wp_get_current_user();
+			$donor_id          = $current_user && $current_user->user_email
+				? giftflow_get_donor_id_by_email( $current_user->user_email )
+				: 0;
+			$donation_donor_id = $donation_id ? absint( get_post_meta( $donation_id, '_donor_id', true ) ) : 0;
+
+			if ( ! $donor_id || ! $donation_donor_id || $donor_id !== $donation_donor_id ) {
+				wp_send_json_error( array( 'message' => __( 'Unauthorized', 'giftflow' ) ) );
+			}
+		}
+
 		$subscription_id = $donation_id ? get_post_meta( $donation_id, '_stripe_subscription_id', true ) : '';
 
 		if ( empty( $subscription_id ) ) {
@@ -1413,11 +1428,14 @@ class Stripe_Gateway extends Gateway_Base {
 				$donation_id,
 				'recurring_subscription_cancelled',
 				'cancelled',
-				__( 'Subscription cancelled by admin.', 'giftflow' ),
+				$is_admin
+					? __( 'Subscription cancelled by admin.', 'giftflow' )
+					: __( 'Subscription cancelled by donor.', 'giftflow' ),
 				array(
 					'subscription_id' => $subscription_id,
-					'gateway' => 'stripe',
-					'environment' => $environment,
+					'gateway'         => 'stripe',
+					'environment'     => $environment,
+					'actor'           => $is_admin ? 'admin' : 'donor',
 				)
 			);
 			wp_send_json_success( array( 'message' => __( 'Subscription cancelled successfully.', 'giftflow' ) ) );
