@@ -177,7 +177,7 @@ $detail_rows = apply_filters( 'giftflow_donation_detail_table_rows', $detail_row
 					$format    = $row['format'] ?? 'text';
 					$dd_class  = 'gfw-donation-detail-field__value' . ( ! empty( $row['td_class'] ) ? ' ' . $row['td_class'] : '' );
 					if ( 'yesno' === $format ) {
-						$display = $val ? __( 'Yes', 'giftflow' ) : __( 'No', 'giftflow' );
+						$display = 'yes' === strtolower( trim( (string) $val ) ) ? __( 'Yes', 'giftflow' ) : __( 'No', 'giftflow' );
 					} elseif ( 'html' === $format ) {
 						$display = wp_kses_post( $val );
 					} elseif ( 'status' === $format ) {
