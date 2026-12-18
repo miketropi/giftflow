@@ -6,7 +6,7 @@ Tags: donations, fundraising, campaigns, charity, nonprofit
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4.2
+Stable tag: 1.4.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -310,6 +310,9 @@ Site administrators are responsible for ensuring compliance with applicable priv
 * Reviewing each service's data processing agreements
 
 == Changelog ==
+
+= 1.4.3 =
+* Fixed: the donor account donation detail shows Anonymous: No for donations that are not anonymous. It previously showed Yes for every donation.
 
 = 1.4.2 =
 * Fixed: donors can cancel their own Stripe subscription from the donor page. Donors can only cancel subscriptions for donations that belong to them. Admins are unaffected.
