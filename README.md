@@ -16,6 +16,8 @@ A comprehensive WordPress plugin for managing donations, donors, and campaigns w
 
 [Landing Page](https://giftflow.beplus-agency.cloud/) | [Live Demo](https://giftflow.beplusthemes.com/) | [GiftFlow Pro](https://beplusthemes.com/products/giftflow-donation-fundraising/)
 
+[![GiftFlow – 85-second tour](https://img.youtube.com/vi/zPSbGdzSw4g/maxresdefault.jpg)](https://www.youtube.com/watch?v=zPSbGdzSw4g)
+
 GiftFlow is a powerful WordPress plugin designed to help organizations manage donations, donors, and fundraising campaigns efficiently. Built with modern WordPress standards and an extensible architecture, GiftFlow provides everything you need to accept donations, track campaigns, and manage donor relationships.
 
 = Key Features =

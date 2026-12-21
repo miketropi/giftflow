@@ -18,7 +18,7 @@ GiftFlow is built on the block editor. Every part of a campaign page, from the d
 
 Live demo: [giftflow.beplusthemes.com](https://giftflow.beplusthemes.com/)
 
-Video overview: [Watch the GiftFlow tour (85 seconds)](https://pub-0645c3b9d3674132af6b362484df0f3c.r2.dev/giftflow-via-mcp/giftflow-promo-v3.mp4)
+https://www.youtube.com/watch?v=zPSbGdzSw4g
 
 = Free features =
 
