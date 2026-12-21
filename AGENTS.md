@@ -48,7 +48,7 @@ vendor-prefixed/              # Scoped Composer deps (Stripe SDK via Strauss)
 ## Coding Standards
 
 - **PHP**: WordPress Coding Standards via `phpcs.xml.dist` (WordPress, WordPress-Core, WordPress-Extra, WordPress-Docs)
-- **PHP Version**: 7.4 minimum, 8.3 tested
+- **PHP Version**: 8.2 minimum, 8.3 tested
 - **WordPress Version**: 6.0+ minimum
 - **Lint**: `composer lint` (phpcs), `composer lint:fix` (phpcbf)
 - **Build**: `npm run build` (Laravel Mix), `composer run build` (install + Strauss prefix)

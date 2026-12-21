@@ -5,8 +5,8 @@ Author URI: https://beplusthemes.com
 Tags: donations, fundraising, campaigns, charity, nonprofit
 Requires at least: 6.0
 Tested up to: 7.2
-Requires PHP: 7.4
-Stable tag: 1.4.3
+Requires PHP: 8.2
+Stable tag: 1.4.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -155,7 +155,7 @@ Yes, GiftFlow can send email notifications for donations, campaign updates, and 
 
 = What are the system requirements? =
 
-GiftFlow requires WordPress 6.0 or higher, PHP 7.4 or higher, and an SSL certificate for secure payment processing.
+GiftFlow requires WordPress 6.0 or higher, PHP 8.2 or higher, and an SSL certificate for secure payment processing.
 
 == Screenshots ==
 
