@@ -433,6 +433,71 @@ function giftflow_sanitize_setting_value( $value, $key = '' ) {
 }
 
 /**
+ * Apply the keep rules for gateway option groups declared through a filter.
+ *
+ * A gateway returns a map of gateway ID => array( 'keep_keys' => string[], 'marker' => string ). A group
+ * that is not submitted (or has no marker field) is kept from the stored value, and a blank secret means "keep the saved value",
+ * because the screen never renders secrets back. Keys listed in keep_keys are never posted by the form
+ * in full: an absent or blank value keeps the stored one. Gateways without a declaration are not affected.
+ *
+ * @param array $sanitized Sanitized submission.
+ * @param array $existing  Stored payment options.
+ * @return array
+ */
+function giftflow_sanitize_payment_option_groups( $sanitized, $existing ) {
+	$groups = apply_filters( 'giftflow_payment_option_groups', array() );
+
+	if ( ! is_array( $groups ) ) {
+		return $sanitized;
+	}
+
+	foreach ( $groups as $gateway_id => $rules ) {
+		$gateway_id = sanitize_key( (string) $gateway_id );
+
+		if ( '' === $gateway_id ) {
+			continue;
+		}
+
+		$stored = isset( $existing[ $gateway_id ] ) && is_array( $existing[ $gateway_id ] ) ? $existing[ $gateway_id ] : array();
+
+		// A group counts as submitted only when its marker field is present. Groups made of checkboxes
+		// post nothing when unchecked, so without a marker they could never be turned off.
+		$marker = isset( $rules['marker'] ) ? sanitize_key( (string) $rules['marker'] ) : '';
+
+		$submitted_group = isset( $sanitized[ $gateway_id ] ) && is_array( $sanitized[ $gateway_id ] )
+			&& ( '' === $marker || isset( $sanitized[ $gateway_id ][ $marker ] ) );
+
+		if ( ! $submitted_group ) {
+			if ( ! empty( $stored ) ) {
+				$sanitized[ $gateway_id ] = $stored;
+			}
+			continue;
+		}
+
+		$keep_keys = isset( $rules['keep_keys'] ) && is_array( $rules['keep_keys'] ) ? $rules['keep_keys'] : array();
+
+		foreach ( $keep_keys as $secret_key ) {
+			$secret_key = sanitize_key( (string) $secret_key );
+			$submitted  = isset( $sanitized[ $gateway_id ][ $secret_key ] ) && is_string( $sanitized[ $gateway_id ][ $secret_key ] )
+				? trim( $sanitized[ $gateway_id ][ $secret_key ] )
+				: '';
+
+			if ( '' !== $submitted ) {
+				continue;
+			}
+
+			if ( isset( $stored[ $secret_key ] ) && is_string( $stored[ $secret_key ] ) && '' !== trim( $stored[ $secret_key ] ) ) {
+				$sanitized[ $gateway_id ][ $secret_key ] = trim( $stored[ $secret_key ] );
+			} else {
+				unset( $sanitized[ $gateway_id ][ $secret_key ] );
+			}
+		}
+	}
+
+	return $sanitized;
+}
+
+/**
  * Sanitize payment options while protecting panel-owned connection state.
  *
  * The bulk settings form must not overwrite environment-scoped connection
@@ -542,7 +607,8 @@ function giftflow_sanitize_payment_options( $data ) {
 
 	$sanitized['paypal'] = $submitted;
 
-	return $sanitized;
+	// Generic rules for gateways that declare their own option groups (see giftflow_payment_option_groups).
+	return giftflow_sanitize_payment_option_groups( $sanitized, $existing );
 }
 
 /**

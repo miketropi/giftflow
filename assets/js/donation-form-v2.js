@@ -63,6 +63,10 @@ const registry = {
 
 const eventHubListeners = {};
 
+// Client-side gateway handlers, registered with registerGateway(). Stripe and PayPal do not
+// register one, so their flows are unchanged.
+const gatewayHandlers = new Map();
+
 const api = {
 	contractVersion: CONTRACT_VERSION,
 
@@ -100,6 +104,34 @@ const api = {
 		( registry.actions[ name ] = registry.actions[ name ] || [] ).push(
 			fn
 		);
+	},
+
+	/**
+	 * Register client-side behaviour for a gateway whose checkout runs in the browser
+	 * (for example, a payment modal). The gateway's server side still runs through
+	 * `giftflow_register_gateways`.
+	 *
+	 * handler.prepareBody( body, context ) may return an extended request body (or a promise of one).
+	 * handler.handleResult( json, context ) gets the server response of a successful submit. Return true
+	 * when the handler took over the flow. Call context.complete( data ) or context.fail( message, code )
+	 * to finish it, so the form shows the same success and error states as the built-in gateways.
+	 *
+	 * @param {string} id      Gateway ID, as registered on the server.
+	 * @param {Object} handler Handler with prepareBody and/or handleResult.
+	 */
+	registerGateway( id, handler ) {
+		if (
+			typeof id !== 'string' ||
+			! id ||
+			! handler ||
+			( typeof handler.prepareBody !== 'function' &&
+				typeof handler.handleResult !== 'function' )
+		) {
+			throw new Error(
+				'GiftFlowDonationFormV2.registerGateway needs an id and { prepareBody?, handleResult? }.'
+			);
+		}
+		gatewayHandlers.set( id, handler );
 	},
 
 	// Adapter for the v1 event names, so v1 gateway scripts keep working on v2 forms.
@@ -430,6 +462,19 @@ function formatMoney( value, config ) {
 	return `${ symbol }${ number }`;
 }
 
+// Recurring donations through a gateway in config.presetAmountGateways use a campaign preset only.
+// No presets on the campaign: the rule cannot apply, so nothing is forced (the server does the same).
+function presetAmountOnly( state, config ) {
+	const ids = Array.isArray( config.presetAmountGateways )
+		? config.presetAmountGateways
+		: [];
+	return (
+		state.type === 'recurring' &&
+		ids.includes( state.method ) &&
+		config.amounts.presets.length > 0
+	);
+}
+
 function clientAmount( raw ) {
 	const s = String( raw ).trim();
 	if ( ! /^\d{1,9}(\.\d{1,2})?$/.test( s ) ) {
@@ -454,6 +499,11 @@ function clientValidate( state, config, options = {} ) {
 	} else if (
 		! config.amounts.allowCustom &&
 		config.amounts.presets.length &&
+		! config.amounts.presets.includes( amount )
+	) {
+		errors.donation_amount = 'amount_not_preset';
+	} else if (
+		presetAmountOnly( state, config ) &&
 		! config.amounts.presets.includes( amount )
 	) {
 		errors.donation_amount = 'amount_not_preset';
@@ -1721,6 +1771,17 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 		}
 	}, [ selectedMethod, methods ] );
 
+	// Recurring through a preset-amount gateway: a custom amount becomes the first preset.
+	const presetOnly = presetAmountOnly( state, config );
+	useEffect( () => {
+		if (
+			presetOnly &&
+			! config.amounts.presets.includes( clientAmount( state.amount ) )
+		) {
+			update( { amount: String( config.amounts.presets[ 0 ] ) } );
+		}
+	}, [ presetOnly, state.amount, config ] );
+
 	const submit = async ( event ) => {
 		event.preventDefault();
 		if ( submitting ) {
@@ -1761,8 +1822,39 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 		runActions( 'beforeSubmit', payload );
 
 		setSubmitting( true );
+		// Set when handleResult takes over: Submit then stays disabled until complete() or fail().
+		let handedOff = false;
+		let settled = false;
 		try {
-			const body = { ...payload };
+			let body = { ...payload };
+			const gatewayHandler = gatewayHandlers.get( state.method );
+			const gatewayContext = {
+				config,
+				state,
+				complete( data = {} ) {
+					settled = true;
+					handedOff = false;
+					setSubmitting( false );
+					setResult( {
+						...data,
+						amount: clientAmount( state.amount ),
+					} );
+					emitEvent( 'success', { donationId: data.donation_id } );
+					runActions( 'success', data );
+				},
+				fail( message, code ) {
+					settled = true;
+					handedOff = false;
+					setSubmitting( false );
+					setServerError(
+						message || 'The payment could not be completed.'
+					);
+					emitEvent( 'error', {
+						code: code || 'error',
+						message: message || '',
+					} );
+				},
+			};
 			const bankGateway = config.gateways.find(
 				( g ) => g.id === 'direct_bank_transfer'
 			);
@@ -1804,10 +1896,6 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 				body.return_url = window.location.href;
 			}
 
-			// PayPal monthly donations start a subscription and redirect the donor to PayPal.
-			const isPaypalSubscription =
-				state.method === 'paypal' && state.type === 'recurring';
-
 			// One key per attempt. A network failure keeps it, so a retry cannot create a second donation.
 			// A new key whenever the donor's choices change, so an edited retry is never matched to the first attempt.
 			const signature = JSON.stringify(
@@ -1824,6 +1912,25 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 			) {
 				attemptKeyRef.current = { key: newSubmissionKey(), signature };
 			}
+
+			// Add-on fields join the body after the signature, so they never change the key on a retry.
+			if (
+				gatewayHandler &&
+				typeof gatewayHandler.prepareBody === 'function'
+			) {
+				const prepared = await gatewayHandler.prepareBody(
+					body,
+					gatewayContext
+				);
+				if ( prepared && typeof prepared === 'object' ) {
+					body = prepared;
+				}
+			}
+
+			// PayPal monthly donations start a subscription and redirect the donor to PayPal.
+			const isPaypalSubscription =
+				state.method === 'paypal' && state.type === 'recurring';
+
 			body.submission_key = attemptKeyRef.current.key;
 			const response = await fetch(
 				isPaypalSubscription
@@ -1862,6 +1969,16 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 					code: data.code || 'error',
 					message: data.message || '',
 				} );
+				return;
+			}
+
+			if (
+				gatewayHandler &&
+				typeof gatewayHandler.handleResult === 'function' &&
+				( await gatewayHandler.handleResult( json, gatewayContext ) )
+			) {
+				// The handler may already have called complete() or fail() before returning.
+				handedOff = ! settled;
 				return;
 			}
 
@@ -1978,7 +2095,9 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 			setServerError( message );
 			emitEvent( 'error', { code, message: String( e ) } );
 		} finally {
-			setSubmitting( false );
+			if ( ! handedOff ) {
+				setSubmitting( false );
+			}
 		}
 	};
 
@@ -2647,12 +2766,53 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 										  '-donation_amount'
 										: undefined,
 									value: state.amount,
+											disabled: presetOnly,
+											'aria-disabled': presetOnly
+												? 'true'
+												: undefined,
 									onChange: ( e ) =>
 										update( { amount: e.target.value } ),
-								} )
-							)
+										} ),
+										presetOnly &&
+											h(
+												'button',
+												{
+													type: 'button',
+													className:
+														'gf-v2-tip gf-v2-amount-tip',
+													'aria-label':
+														'Why is the custom amount unavailable?',
+													'aria-describedby': `gf-v2-amount-tip-${ config.campaign.id }`,
+												},
+												h( CircleAlert, {
+													size: 14,
+													strokeWidth: 2.25,
+													'aria-hidden': 'true',
+												} )
+											)
+									),
+								presetOnly &&
+									h(
+										'span',
+										{
+											className:
+												'gf-v2-tip__bubble gf-v2-amount-tip__bubble',
+											role: 'tooltip',
+											id: `gf-v2-amount-tip-${ config.campaign.id }`,
+										},
+										config.amounts.presetOnlyTip ||
+											'Monthly donations with this payment method use one of the suggested amounts. Pick one above.'
+									)
 					),
-					config.amounts.allowCustom &&
+							presetOnly &&
+								h(
+									'p',
+									{ className: 'gf-v2-muted' },
+									config.amounts.presetOnlyHint ||
+										'For a monthly donation, pick one of the suggested amounts.'
+								),
+							! presetOnly &&
+								config.amounts.allowCustom &&
 						h( 'p', { className: 'gf-v2-muted' }, amountHint ),
 					errors.donation_amount &&
 						h(

@@ -1463,6 +1463,7 @@ function giftflow_recaptcha_configuration_notice() {
 	echo '</p></div>';
 }
 add_action( 'admin_notices', 'giftflow_recaptcha_configuration_notice' );
+add_action( 'admin_notices', array( \GiftFlow\Gateways\Gateway_API::class, 'admin_notices' ) );
 
 /**
  * Enqueue custom scripts for donation form
@@ -1760,6 +1761,48 @@ function giftflow_render_current_user_info() {
 }
 
 /**
+ * Labels for the recurring status of a parent donation (`_recurring_status`).
+ *
+ * @return array<string,string> Status value => translated label.
+ */
+function giftflow_get_recurring_status_labels() {
+	$labels = array(
+		'pending'   => __( 'Pending', 'giftflow' ),
+		'active'    => __( 'Active', 'giftflow' ),
+		'past_due'  => __( 'Past due', 'giftflow' ),
+		'unpaid'    => __( 'Unpaid', 'giftflow' ),
+		'suspended' => __( 'Suspended', 'giftflow' ),
+		'cancelled' => __( 'Cancelled', 'giftflow' ),
+		'expired'   => __( 'Expired', 'giftflow' ),
+		'completed' => __( 'Completed', 'giftflow' ),
+	);
+
+	/**
+	 * Filters the recurring status labels. Add-ons can add or replace labels.
+	 *
+	 * @param array<string,string> $labels Status value => label.
+	 */
+	return (array) apply_filters( 'giftflow_recurring_status_labels', $labels );
+}
+
+/**
+ * Label for a recurring status value. Unknown values fall back to the raw value with its first letter capitalised.
+ *
+ * @param string $status Recurring status value.
+ * @return string
+ */
+function giftflow_get_recurring_status_label( $status ) {
+	$status = (string) $status;
+	$labels = giftflow_get_recurring_status_labels();
+
+	if ( isset( $labels[ $status ] ) && is_string( $labels[ $status ] ) && '' !== $labels[ $status ] ) {
+		return $labels[ $status ];
+	}
+
+	return ucfirst( $status );
+}
+
+/**
  * Render the payment method and donation type as HTML template tags.
  *
  * @param object $d Donation data object, expects ->payment_method_label and ->donation_type.
@@ -1795,7 +1838,7 @@ function giftflow_donation_payment_template_tags( $d ) {
 		if ( ! empty( $recurring_status ) ) :
 			?>
 			<div class="gfw-recurring-status gfw-tag-status status-closed gfw-recurring-status-<?php echo esc_attr( strtolower( $recurring_status ) ); ?>" title="<?php echo esc_attr__( 'Recurring Status', 'giftflow' ); ?>">
-				<?php echo esc_html( ucfirst( $recurring_status ) ); ?>
+				<?php echo esc_html( giftflow_get_recurring_status_label( $recurring_status ) ); ?>
 			</div>
 			<?php
 		endif;

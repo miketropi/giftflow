@@ -385,6 +385,34 @@
 }
 .gf-v2-tip:hover .gf-v2-tip__bubble,
 .gf-v2-tip:focus .gf-v2-tip__bubble { opacity: 1; visibility: visible; transform: none; }
+/* Payment method tooltip: anchored to the whole card and as wide as it, so it never runs past the card's edges. */
+.gf-v2-radio { position: relative; }
+.gf-v2-radio .gf-v2-tip { position: static; }
+.gf-v2-radio .gf-v2-tip__bubble { left: 0; right: 0; width: auto; max-width: none; }
+/* Custom amount disabled by the preset-only rule (recurring donation through a preset-amount gateway). */
+.gf-v2-amount-input .gf-v2-input:disabled {
+	background: var(--gf-v2-surface); color: var(--gf-v2-muted); -webkit-text-fill-color: var(--gf-v2-muted);
+	border-color: var(--gf-v2-line); cursor: not-allowed; opacity: 1; padding-right: 38px;
+}
+/* The "?" uses the payment method "!" look (.gf-v2-tip: 14px Lucide circle icon, muted colour, same focus ring); this only
+   resets the button and places it inside the field, as far from the right edge as the "!" is from its card edge (card padding + 1px border). */
+.gf-v2-amount-tip {
+	position: absolute; right: 13px; top: 50%; transform: translateY(-50%); margin: 0; padding: 0;
+	border: 0; background: transparent; font: inherit; line-height: 0;
+}
+/* Mobile: the amount input is a ~70px grid cell, so the disabled field uses tighter padding. Right padding = card offset (15px)
+   + icon (14px) + 2px gap; the value is not focusable here, so 14px text does not trigger iOS zoom. */
+@media (max-width: 767px) {
+	.gf-v2-amount-input .gf-v2-input:disabled { padding-left: 18px; padding-right: 31px; font-size: 14px; }
+	.gf-v2-amount-input:has(.gf-v2-input:disabled) .gf-v2-amount-input__prefix { left: 7px; }
+	.gf-v2-amount-tip { right: 15px; }
+}
+/* The amount input is one cell of the chip grid and can sit in any column, so its bubble is anchored to the whole grid
+   (right edge, below it) and is never wider than the grid. */
+.gf-v2-chips:has(.gf-v2-amount-tip) { position: relative; }
+.gf-v2-amount-tip__bubble { top: calc(100% + 8px); bottom: auto; right: 0; left: auto; max-width: min(300px, 100%); box-sizing: border-box; transform: translateY(-4px); }
+.gf-v2-chips:has(.gf-v2-amount-tip:hover) .gf-v2-amount-tip__bubble,
+.gf-v2-chips:has(.gf-v2-amount-tip:focus) .gf-v2-amount-tip__bubble { opacity: 1; visibility: visible; transform: none; }
 @media (prefers-reduced-motion: reduce) {
 	.gf-v2-radio input[type="radio"]::before, .gf-v2-checkbox input[type="checkbox"]::before,
 	.gf-v2-tip__bubble { transition: none; }

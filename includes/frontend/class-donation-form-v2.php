@@ -14,6 +14,7 @@ namespace GiftFlow\Frontend;
 
 use GiftFlow\Core\Base;
 use GiftFlow\Core\Donations;
+use GiftFlow\Gateways\Gateway_API;
 use GiftFlow\Gateways\Gateway_Base;
 use GiftFlow\Services\CheckoutExtension;
 
@@ -663,6 +664,7 @@ class Donation_Form_V2 extends Base {
 				422
 			);
 		}
+		self::refuse_non_preset_recurring( $fields ); // Recurring via a preset-amount gateway: preset amounts only.
 
 		if ( function_exists( 'giftflow_donation_form_validate_recaptcha' ) ) {
 			giftflow_donation_form_validate_recaptcha( $fields ); // Exits with a JSON error on failure.
@@ -684,6 +686,7 @@ class Donation_Form_V2 extends Base {
 				422
 			);
 		}
+		self::refuse_non_preset_recurring( $fields ); // Recurring via a preset-amount gateway: preset amounts only.
 		do_action( 'giftflow_donation_form_v2_before_process_donation', $fields );
 
 		$gateway = Gateway_Base::get_gateway( 'paypal' );
@@ -923,6 +926,7 @@ class Donation_Form_V2 extends Base {
 				422
 			);
 		}
+		self::refuse_non_preset_recurring( $fields ); // Recurring via a preset-amount gateway: preset amounts only.
 
 		// PayPal pays through its own button flow (create order, then capture), never through submit.
 		if ( 'paypal' === ( $fields['payment_method'] ?? '' ) ) {
@@ -969,6 +973,7 @@ class Donation_Form_V2 extends Base {
 				422
 			);
 		}
+		self::refuse_non_preset_recurring( $fields ); // Recurring via a preset-amount gateway: preset amounts only.
 
 		/**
 		 * Fires before the v2 donation is processed. Reserved for integrations (e.g. reCAPTCHA by other providers).
@@ -1156,6 +1161,9 @@ class Donation_Form_V2 extends Base {
 				'min'         => self::min_amount(),
 				'max'         => self::max_amount(),
 				'step'        => (float) apply_filters( 'giftflow_donation_form_v2_amount_step', 0.01 ),
+				'presetOnlyHint' => __( 'For a monthly donation, pick one of the suggested amounts.', 'giftflow' ),
+				// Tooltip on the "?" icon inside the disabled custom amount input.
+				'presetOnlyTip'  => __( 'Monthly donations with this payment method use one of the suggested amounts. Pick one above.', 'giftflow' ),
 			),
 			'donationTypes'   => $donation_types,
 			'initialType'     => $initial_type,
@@ -1170,6 +1178,8 @@ class Donation_Form_V2 extends Base {
 			'gateways'        => self::gateways_for_config(),
 			// Gateway ids that can take a monthly donation. Bank transfer is not one of them.
 			'recurringGateways' => self::recurring_gateway_ids(),
+			// Gateway ids whose recurring donations use a campaign preset amount (custom amount disabled).
+			'presetAmountGateways' => self::preset_amount_gateway_ids(),
 			'donor'           => array(
 				'name'     => $user ? (string) $user->display_name : (string) ( $args['donor_name'] ?? '' ),
 				'email'    => $user ? (string) $user->user_email : (string) ( $args['donor_email'] ?? '' ),
@@ -1576,11 +1586,8 @@ class Donation_Form_V2 extends Base {
 			}
 		}
 
-		$currency = 'stripe' === $gateway_id
-			? (string) apply_filters( 'giftflow_stripe_currency', giftflow_get_current_currency() )
-			: ( 'paypal' === $gateway_id
-				? (string) apply_filters( 'giftflow_paypal_currency', giftflow_get_current_currency() )
-				: (string) giftflow_get_current_currency() );
+		// Per-gateway currency through giftflow_{id}_currency. Stripe and PayPal keep their existing filters.
+		$currency = Gateway_API::gateway_currency( $gateway_id );
 
 		$type = (string) $fields['donation_type'];
 
@@ -1767,6 +1774,72 @@ class Donation_Form_V2 extends Base {
 		}
 
 		return $gateway->process_payment( $fields, $donation_id );
+	}
+
+	/**
+	 * Gateway IDs whose recurring donations use a campaign preset amount.
+	 *
+	 * @return string[]
+	 */
+	public static function preset_amount_gateway_ids() {
+		/**
+		 * Filters the gateways whose recurring donations must use one of the campaign's preset amounts.
+		 * For these gateways the form disables the custom amount on a recurring donation and the server
+		 * rejects any other amount with `amount_not_preset`.
+		 *
+		 * @param string[] $gateway_ids Gateway IDs. Default array( 'paypal' ).
+		 */
+		$ids = apply_filters( 'giftflow_donation_form_v2_preset_amount_gateways', array( 'paypal' ) );
+
+		return array_values( array_unique( array_filter( array_map( 'strval', (array) $ids ) ) ) );
+	}
+
+	/**
+	 * Whether a submission breaks the preset rule: a recurring donation through a preset-amount
+	 * gateway whose amount is not one of the campaign presets. With no presets the rule does not apply.
+	 *
+	 * @param array    $fields   Submission fields (donation_type, payment_method, donation_amount).
+	 * @param float[]  $presets  Campaign preset amounts, as returned by preset_amounts().
+	 * @param string[] $gateways Gateway IDs from preset_amount_gateway_ids().
+	 * @return bool
+	 */
+	public static function recurring_amount_not_preset( array $fields, array $presets, array $gateways ) {
+		if ( 'recurring' !== (string) ( $fields['donation_type'] ?? '' ) ) {
+			return false;
+		}
+		if ( ! in_array( (string) ( $fields['payment_method'] ?? '' ), $gateways, true ) || empty( $presets ) ) {
+			return false;
+		}
+
+		$allowed = array_map(
+			static function ( $preset ) {
+				return round( (float) $preset, 2 );
+			},
+			$presets
+		);
+
+		return ! in_array( round( (float) ( $fields['donation_amount'] ?? 0 ), 2 ), $allowed, true );
+	}
+
+	/**
+	 * Send a validation error and stop when a recurring amount breaks the preset rule.
+	 *
+	 * @param array $fields Submission fields.
+	 * @return void
+	 */
+	private static function refuse_non_preset_recurring( array $fields ) {
+		$presets = self::preset_amounts( absint( $fields['campaign_id'] ?? 0 ) );
+
+		if ( self::recurring_amount_not_preset( $fields, $presets, self::preset_amount_gateway_ids() ) ) {
+			wp_send_json_error(
+				array(
+					'code'    => 'validation_failed',
+					'message' => __( 'Please check the highlighted fields.', 'giftflow' ),
+					'errors'  => array( 'donation_amount' => 'amount_not_preset' ),
+				),
+				422
+			);
+		}
 	}
 
 	/**
