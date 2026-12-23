@@ -317,6 +317,21 @@ function wp_json_encode( $value, $flags = 0, $depth = 512 ) {
 }
 
 /**
+ * Current time in the requested format.
+ *
+ * @param string $type Format: 'mysql', 'timestamp' or a date format.
+ * @param bool   $gmt  Unused.
+ * @return string|int
+ */
+function current_time( $type, $gmt = false ) {
+	if ( 'timestamp' === $type || 'U' === $type ) {
+		return time();
+	}
+
+	return gmdate( 'mysql' === $type ? 'Y-m-d H:i:s' : $type );
+}
+
+/**
  * Generate a UUID v4.
  *
  * @return string
@@ -457,6 +472,19 @@ function __( $text, $domain = 'default' ) {
 }
 
 /**
+ * Translate a singular or plural string.
+ *
+ * @param string $single Singular text.
+ * @param string $plural Plural text.
+ * @param int    $number Count.
+ * @param string $domain Text domain.
+ * @return string
+ */
+function _n( $single, $plural, $number, $domain = 'default' ) {
+	return 1 === (int) $number ? $single : $plural;
+}
+
+/**
  * Translate and escape a string.
  *
  * @param string $text   Text.
@@ -475,6 +503,140 @@ function esc_html__( $text, $domain = 'default' ) {
  */
 function esc_html( $text ) {
 	return $text;
+}
+
+if ( ! function_exists( 'absint' ) ) {
+	/**
+	 * Non-negative integer.
+	 *
+	 * @param mixed $value Value.
+	 * @return int
+	 */
+	function absint( $value ) {
+		return abs( (int) $value );
+	}
+}
+
+if ( ! function_exists( 'get_post_type' ) ) {
+	/**
+	 * Post type from the post store.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string|false
+	 */
+	function get_post_type( $post_id ) {
+		return $GLOBALS['gf_stub_posts'][ (int) $post_id ]['post_type'] ?? false;
+	}
+}
+
+if ( ! function_exists( 'get_post_status' ) ) {
+	/**
+	 * Post status from the post store.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string|false
+	 */
+	function get_post_status( $post_id ) {
+		return $GLOBALS['gf_stub_posts'][ (int) $post_id ]['post_status'] ?? false;
+	}
+}
+
+if ( ! function_exists( 'get_the_title' ) ) {
+	/**
+	 * Title from the post store.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string
+	 */
+	function get_the_title( $post_id = 0 ) {
+		return (string) ( $GLOBALS['gf_stub_posts'][ (int) $post_id ]['post_title'] ?? '' );
+	}
+}
+
+if ( ! function_exists( 'get_user_meta' ) ) {
+	/**
+	 * User meta from $GLOBALS['gf_stub_user_meta'].
+	 *
+	 * @param int    $user_id User ID.
+	 * @param string $key     Meta key.
+	 * @param bool   $single  Single value.
+	 * @return mixed
+	 */
+	function get_user_meta( $user_id, $key = '', $single = false ) {
+		$value = $GLOBALS['gf_stub_user_meta'][ (int) $user_id ][ $key ] ?? null;
+
+		if ( null === $value ) {
+			return $single ? '' : array();
+		}
+
+		return $single ? $value : array( $value );
+	}
+}
+
+if ( ! function_exists( 'update_user_meta' ) ) {
+	/**
+	 * Store user meta.
+	 *
+	 * @param int    $user_id User ID.
+	 * @param string $key     Meta key.
+	 * @param mixed  $value   Value.
+	 * @return bool
+	 */
+	function update_user_meta( $user_id, $key, $value ) {
+		$GLOBALS['gf_stub_user_meta'][ (int) $user_id ][ $key ] = $value;
+		return true;
+	}
+}
+
+if ( ! function_exists( 'delete_user_meta' ) ) {
+	/**
+	 * Delete user meta.
+	 *
+	 * @param int    $user_id User ID.
+	 * @param string $key     Meta key.
+	 * @return bool
+	 */
+	function delete_user_meta( $user_id, $key ) {
+		unset( $GLOBALS['gf_stub_user_meta'][ (int) $user_id ][ $key ] );
+		return true;
+	}
+}
+
+if ( ! function_exists( 'current_user_can' ) ) {
+	/**
+	 * Capabilities from $GLOBALS['gf_stub_caps'].
+	 *
+	 * @param string $capability Capability.
+	 * @return bool
+	 */
+	function current_user_can( $capability ) {
+		return in_array( $capability, (array) ( $GLOBALS['gf_stub_caps'] ?? array() ), true );
+	}
+}
+
+if ( ! function_exists( 'wp_verify_nonce' ) ) {
+	/**
+	 * Valid when the nonce equals "valid-{action}".
+	 *
+	 * @param string $nonce  Nonce.
+	 * @param string $action Action.
+	 * @return int|false
+	 */
+	function wp_verify_nonce( $nonce, $action = -1 ) {
+		return 'valid-' . $action === $nonce ? 1 : false;
+	}
+}
+
+if ( ! function_exists( 'get_edit_post_link' ) ) {
+	/**
+	 * Edit link of a post.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string
+	 */
+	function get_edit_post_link( $post_id ) {
+		return 'post.php?post=' . (int) $post_id . '&action=edit';
+	}
 }
 
 /**
@@ -594,6 +756,165 @@ class WP_Error {
 		$this->code    = $code;
 		$this->message = $message;
 	}
+
+	/**
+	 * Error code.
+	 *
+	 * @return string
+	 */
+	public function get_error_code() {
+		return $this->code;
+	}
+
+	/**
+	 * Error message.
+	 *
+	 * @return string
+	 */
+	public function get_error_message() {
+		return $this->message;
+	}
 }
 
 // phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound.
+
+/**
+ * Query posts from the unit-test store `$GLOBALS['gf_stub_posts']` (id => post_type, post_status, post_date).
+ *
+ * Supports post_type, post_status, meta_query clauses with `=` (default), EXISTS and NOT EXISTS against
+ * `$GLOBALS['gf_stub_meta']`, orderby date (newest first, then ID) or ID, posts_per_page and fields ids.
+ *
+ * @param array $args Query arguments.
+ * @return array
+ */
+function get_posts( $args = array() ) {
+	$type     = $args['post_type'] ?? 'post';
+	$statuses = (array) ( $args['post_status'] ?? array( 'publish' ) );
+	$matches  = array();
+
+	foreach ( (array) ( $GLOBALS['gf_stub_posts'] ?? array() ) as $id => $post ) {
+		if ( ( $post['post_type'] ?? '' ) !== $type ) {
+			continue;
+		}
+
+		if ( ! in_array( $post['post_status'] ?? 'publish', $statuses, true ) ) {
+			continue;
+		}
+
+		$ok = true;
+
+		foreach ( (array) ( $args['meta_query'] ?? array() ) as $key => $clause ) {
+			if ( 'relation' === $key || ! is_array( $clause ) ) {
+				continue;
+			}
+
+			$value   = $GLOBALS['gf_stub_meta'][ (int) $id ][ $clause['key'] ] ?? '';
+			$exists  = '' !== $value && null !== $value;
+			$compare = $clause['compare'] ?? '=';
+
+			if ( 'EXISTS' === $compare ) {
+				$ok = $ok && $exists;
+			} elseif ( 'NOT EXISTS' === $compare ) {
+				$ok = $ok && ! $exists;
+			} else {
+				$ok = $ok && $exists && (string) $value === (string) $clause['value'];
+			}
+		}
+
+		if ( $ok ) {
+			$matches[ (int) $id ] = $post;
+		}
+	}
+
+	$by_date = isset( $args['orderby'] ) && is_array( $args['orderby'] ) && isset( $args['orderby']['date'] );
+
+	uksort(
+		$matches,
+		static function ( $a, $b ) use ( $matches, $by_date ) {
+			if ( $by_date ) {
+				$cmp = strcmp( (string) ( $matches[ $b ]['post_date'] ?? '' ), (string) ( $matches[ $a ]['post_date'] ?? '' ) );
+
+				return 0 !== $cmp ? $cmp : $b <=> $a;
+			}
+
+			return $a <=> $b;
+		}
+	);
+
+	$limit = (int) ( $args['posts_per_page'] ?? 5 );
+	$ids   = array_keys( $matches );
+
+	if ( $limit > 0 ) {
+		$ids = array_slice( $ids, 0, $limit );
+	}
+
+	return $ids;
+}
+
+/**
+ * Current user ID.
+ *
+ * @return int
+ */
+function get_current_user_id() {
+	return (int) ( $GLOBALS['gf_stub_user_id'] ?? 1 );
+}
+
+/**
+ * Allow post HTML (identity in unit tests).
+ *
+ * @param string $content Content.
+ * @return string
+ */
+function wp_kses_post( $content ) {
+	return (string) $content;
+}
+
+if ( ! function_exists( 'get_bloginfo' ) ) {
+	/**
+	 * Site info stub: only the version is used by the unit tests.
+	 *
+	 * @param string $show Field name.
+	 * @return string
+	 */
+	function get_bloginfo( $show = '' ) {
+		return 'version' === $show ? '6.9' : '';
+	}
+}
+
+if ( ! function_exists( 'wp_strip_all_tags' ) ) {
+	/**
+	 * Strip tags stub.
+	 *
+	 * @param string $text Text.
+	 * @return string
+	 */
+	function wp_strip_all_tags( $text ) {
+		return trim( strip_tags( (string) $text ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- This is the stub of wp_strip_all_tags().
+	}
+}
+
+if ( ! function_exists( 'is_email' ) ) {
+	/**
+	 * Email check stub.
+	 *
+	 * @param string $email Email.
+	 * @return string|false
+	 */
+	function is_email( $email ) {
+		return filter_var( $email, FILTER_VALIDATE_EMAIL ) ? $email : false;
+	}
+}
+
+if ( ! function_exists( 'get_avatar_url' ) ) {
+	/**
+	 * Avatar URL stub: a fake Gravatar URL that carries the requested default.
+	 *
+	 * @param string $id_or_email Email.
+	 * @param array  $args        Arguments.
+	 * @return string
+	 */
+	function get_avatar_url( $id_or_email, $args = array() ) {
+		return 'https://avatar.test/' . md5( strtolower( trim( (string) $id_or_email ) ) ) . '?d=' . ( $args['default'] ?? 'mm' );
+	}
+}

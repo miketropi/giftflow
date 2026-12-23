@@ -1,132 +1,198 @@
-import React from 'react';
-import { BookOpen, Flag, Layout, Code, MessageCircle, ExternalLink } from 'lucide-react';
+import { useState } from 'react';
+import { Copy, Check } from 'lucide-react';
 
-const HelpTab = () => {
-  const admin = typeof giftflow_admin !== 'undefined' ? giftflow_admin : {};
-  const docs_url = admin.docs_url || 'https://giftflow-doc.beplus-agency.cloud/';
-  const support_url = admin.support_url || 'https://giftflow.beplus-agency.cloud/contact';
+// Help (v3): one document column. Each section has a heading (20px), one short paragraph (16px)
+// and links (14px). Copy and link targets are placeholders until the copy review (spec note 13).
+function getSections( admin ) {
+	const docs = admin.docs_url || 'https://giftflow-doc.beplus-agency.cloud/';
+	const support =
+		admin.support_url || 'https://giftflow.beplus-agency.cloud/contact';
+	const changelog =
+		admin.changelog_url ||
+		'https://wordpress.org/plugins/giftflow/#developers';
 
-  const docs = [
-    {
-      title: 'Introduction: platform overview & quick start',
-      description: 'Learn how GiftFlow fits together — campaigns, donations, and donor records — and what you need to go live. Includes payment options, reCAPTCHA setup, and a step-by-step quick start.',
-      url: docs_url,
-      tag: 'Essentials',
-      icon: BookOpen,
-    },
-    {
-      title: 'Creating your first campaign (walkthrough)',
-      description: 'From a blank campaign to a published page: set goals, add images and galleries, configure preset amounts, choose payment methods, and embed the donation experience.',
-      url: docs_url + 'usage/guide-first-campaign',
-      tag: 'Tutorial',
-      icon: Flag,
-    },
-    {
-      title: 'Blocks, shortcodes & block templates',
-      description: 'Add donation buttons, campaign content, progress bars, galleries, donor account areas, and sharing. Reference covers attributes and template overrides.',
-      url: docs_url + 'blocks-and-shortcodes',
-      tag: 'Frontend',
-      icon: Layout,
-    },
-    {
-      title: 'Payment hooks, filters & gateway behavior',
-      description: 'Register custom gateways, react to payment success or failure, adjust form data, and work with webhooks. Covers one-time and recurring flow patterns.',
-      url: docs_url + 'hooks-and-filters/payment-hooks-filters',
-      tag: 'Developer',
-      icon: Code,
-    },
-  ];
+	return [
+		{
+			id: 'getting-started',
+			title: 'Getting started',
+			text: 'Connect a payment gateway, then run one test donation before you go live.',
+			links: [
+				{
+					label: 'Set up a payment gateway',
+					url: `${ docs }hooks-and-filters/payment-hooks-filters`,
+					note: 'Read the steps for Stripe or PayPal, then check the test donation.',
+				},
+			],
+		},
+		{
+			id: 'currency',
+			title: 'Currency',
+			text: 'Each campaign has one currency. Donations keep the currency they were made in.',
+			links: [ { label: 'Currency rules explained', url: docs } ],
+		},
+		{
+			id: 'campaign-tracking',
+			title: 'Campaign tracking',
+			text: 'Choose up to six campaigns to follow on the overview. The choice is saved to your account.',
+			links: [
+				{
+					label: 'Managing tracked campaigns',
+					url: `${ docs }usage/guide-first-campaign`,
+				},
+			],
+		},
+		{
+			id: 'troubleshooting',
+			title: 'Troubleshooting',
+			text: 'If a donation stays Pending, check the webhook and the gateway dashboard first.',
+			links: [
+				{ label: 'Contact support', url: support },
+				{ label: 'View the changelog', url: changelog },
+			],
+		},
+	];
+}
 
-  const devLinks = [
-    { label: 'Helper functions', url: docs_url + 'helper-functions-reference' },
-    { label: 'Template overrides', url: docs_url + 'hooks-and-filters/developer-guide-template-override' },
-    { label: 'Metabox & settings', url: docs_url + 'hooks-and-filters/developer-guide-metabox-settings' },
-  ];
+const HelpTab = ( { query = '' } ) => {
+	const admin = window.giftflow_admin || {};
+	const sections = getSections( admin );
+	const needle = query.trim().toLowerCase();
+	const visible = needle
+		? sections.filter( ( section ) =>
+				[
+					section.title,
+					section.text,
+					...section.links.map(
+						( link ) => `${ link.label } ${ link.note || '' }`
+					),
+				]
+					.join( ' ' )
+					.toLowerCase()
+					.includes( needle )
+		  )
+		: sections;
 
-  return (
-    <div className="giftflow-dashboard-helps">
+	return (
+		<div className="giftflow-help">
+			<p className="screen-reader-text" aria-live="polite">
+				{ needle
+					? `${
+							visible.length
+					  } help sections match “${ query.trim() }”.`
+					: '' }
+			</p>
 
-      {/* Jump links */}
-      <nav className="giftflow-dashboard-helps__jump" aria-label="Quick links to documentation">
-        <span className="giftflow-dashboard-helps__jump-label">Jump to</span>
-        <ul className="giftflow-dashboard-helps__jump-list">
-          {docs.map((doc, i) => (
-            <li key={i}>
-              <a className="giftflow-dashboard-helps__jump-link" href={doc.url} target="_blank" rel="noopener noreferrer">
-                {doc.title}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </nav>
+			{ visible.length === 0 && (
+				<p className="giftflow-help__none">
+					{ `No help sections match “${ query.trim() }”. ` }
+					<a
+						href={
+							admin.docs_url ||
+							'https://giftflow-doc.beplus-agency.cloud/'
+						}
+						target="_blank"
+						rel="noopener noreferrer"
+					>
+						Search the docs site
+					</a>
+				</p>
+			) }
 
-      <div className="giftflow-dashboard-helps__body">
-        <div className="giftflow-dashboard-helps__primary">
+			{ visible.map( ( section ) => (
+				<section
+					key={ section.id }
+					className="giftflow-help__section"
+					aria-labelledby={ `giftflow-help-${ section.id }` }
+				>
+					<h3
+						id={ `giftflow-help-${ section.id }` }
+						className="giftflow-help__heading"
+					>
+						{ section.title }
+					</h3>
+					<p className="giftflow-help__lead">{ section.text }</p>
+					<ul className="giftflow-help__links">
+						{ section.links.map( ( link ) => (
+							<li key={ link.label }>
+								<a
+									href={ link.url }
+									target="_blank"
+									rel="noopener noreferrer"
+								>
+									{ `${ link.label } →` }
+									<span className="screen-reader-text">
+										{ ' (opens in a new tab)' }
+									</span>
+								</a>
+								{ link.note && (
+									<span className="description giftflow-help__note">
+										{ link.note }
+									</span>
+								) }
+							</li>
+						) ) }
+					</ul>
+				</section>
+			) ) }
 
-          {/* Featured */}
-          <a className="giftflow-dashboard-helps__featured" href={docs_url} target="_blank" rel="noopener noreferrer">
-            <span className="giftflow-dashboard-helps__featured-icon" aria-hidden="true">
-              <BookOpen size={20} strokeWidth={1.5} />
-            </span>
-            <span className="giftflow-dashboard-helps__featured-text">
-              <span className="giftflow-dashboard-helps__featured-title">Browse all guides &amp; API reference</span>
-              <span className="giftflow-dashboard-helps__featured-desc">
-                Usage, sandbox setup, blocks, hooks, examples, and helper functions — searchable on the docs site.
-              </span>
-            </span>
-            <span className="giftflow-dashboard-helps__featured-arrow" aria-hidden="true">
-              <ExternalLink size={14} strokeWidth={2} />
-            </span>
-          </a>
-
-          {/* Doc tiles */}
-          <div className="giftflow-dashboard-helps__grid" role="list">
-            {docs.map((doc, i) => (
-              <a key={i} className="giftflow-dashboard-helps__tile" href={doc.url} target="_blank" rel="noopener noreferrer" role="listitem">
-                {doc.tag && <span className="giftflow-dashboard-helps__tile-tag">{doc.tag}</span>}
-                <span className="giftflow-dashboard-helps__tile-icon" aria-hidden="true">
-                  <doc.icon size={18} strokeWidth={1.5} />
-                </span>
-                <span className="giftflow-dashboard-helps__tile-body">
-                  <span className="giftflow-dashboard-helps__tile-title">{doc.title}</span>
-                  {doc.description && <span className="giftflow-dashboard-helps__tile-desc">{doc.description}</span>}
-                </span>
-              </a>
-            ))}
-          </div>
-        </div>
-
-        {/* Rail */}
-        <aside className="giftflow-dashboard-helps__rail" aria-labelledby="giftflow-helps-dev-heading">
-          <div className="giftflow-dashboard-helps__rail-card">
-            <h3 id="giftflow-helps-dev-heading" className="giftflow-dashboard-helps__rail-title">
-              <span className="giftflow-dashboard-helps__rail-title-icon" aria-hidden="true"><Code size={16} strokeWidth={2} /></span>
-              Developers
-            </h3>
-            <p className="giftflow-dashboard-helps__rail-text">Hooks, theme overrides, and admin extensions.</p>
-            <ul className="giftflow-dashboard-helps__rail-links">
-              {devLinks.map((link, i) => (
-                <li key={i}>
-                  <a href={link.url} target="_blank" rel="noopener noreferrer">{link.label}</a>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="giftflow-dashboard-helps__rail-card">
-            <h3 className="giftflow-dashboard-helps__rail-title">
-              <span className="giftflow-dashboard-helps__rail-title-icon" aria-hidden="true"><MessageCircle size={16} strokeWidth={2} /></span>
-              Need help?
-            </h3>
-            <p className="giftflow-dashboard-helps__rail-text">Setup, bugs, or custom work — talk to our team.</p>
-            <a className="button button-primary giftflow-dashboard-helps__rail-btn" href={support_url} target="_blank" rel="noopener noreferrer">
-              Contact support
-            </a>
-          </div>
-        </aside>
-      </div>
-    </div>
-  );
+			<SystemInfo lines={ admin.system_info || [] } />
+		</div>
+	);
 };
+
+// System info as a plain block (no card): one line, and a link-style copy button.
+function SystemInfo( { lines } ) {
+	const [ copied, setCopied ] = useState( false );
+	const list = Array.isArray( lines ) ? lines : [];
+	const summary = list
+		.map( ( line ) => `${ line.label } ${ line.value }` )
+		.join( ' · ' );
+
+	const copy = async () => {
+		const text = list
+			.map( ( line ) => `${ line.label }: ${ line.value }` )
+			.join( '\n' );
+		try {
+			await window.navigator.clipboard.writeText( text );
+		} catch {
+			// Older browsers or a non-secure origin: fall back to a hidden textarea.
+			const area = window.document.createElement( 'textarea' );
+			area.value = text;
+			area.setAttribute( 'readonly', '' );
+			area.style.position = 'absolute';
+			area.style.left = '-9999px';
+			window.document.body.appendChild( area );
+			area.select();
+			window.document.execCommand( 'copy' );
+			area.remove();
+		}
+		setCopied( true );
+		window.setTimeout( () => setCopied( false ), 2000 );
+	};
+
+	return (
+		<section className="giftflow-help__system" aria-label="System info">
+			<p className="giftflow-help__system-summary">
+				{ summary || 'System info is not available on this screen.' }
+			</p>
+			<button
+				type="button"
+				className="giftflow-btn giftflow-btn--link"
+				onClick={ copy }
+				disabled={ list.length === 0 }
+			>
+				{ copied ? (
+					<Check size={ 14 } aria-hidden="true" />
+				) : (
+					<Copy size={ 14 } aria-hidden="true" />
+				) }
+				{ copied ? 'Copied' : 'Copy system info' }
+			</button>
+			<span className="screen-reader-text" aria-live="polite">
+				{ copied ? 'System info copied to the clipboard.' : '' }
+			</span>
+		</section>
+	);
+}
 
 export default HelpTab;

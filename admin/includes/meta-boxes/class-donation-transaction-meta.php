@@ -127,6 +127,11 @@ class Donation_Transaction_Meta extends Base_Meta_Box {
 		foreach ( $fields as $field_id => $field_args ) {
 			$value = get_post_meta( $post->ID, '_' . $field_id, true );
 
+			// The amount is shown in the donation's own currency.
+			if ( 'amount' === $field_id ) {
+				$field_args['currency_symbol'] = giftflow_get_currency_symbol( giftflow_get_donation_currency( $post->ID ) );
+			}
+
 			// Create and render the field.
 			$field_instance = new \GiftFlow_Field(
 				$field_id,

@@ -77,12 +77,6 @@ return array(
 		'symbol'    => '&#66;&#68;&#36;',
 	),
 	array(
-		'code'      => 'BOP',
-		'countries' => array( 'Bolivia' ),
-		'name'      => 'Boliviano',
-		'symbol'    => '&#66;&#115;',
-	),
-	array(
 		'code'      => 'BAM',
 		'countries' => array( 'Bosnia', 'Herzegovina' ),
 		'name'      => 'Bosnia-Herzegovina Convertible Marka',
@@ -93,12 +87,6 @@ return array(
 		'countries' => array( 'Botswana' ),
 		'name'      => 'Botswana pula',
 		'symbol'    => '&#80;',
-	),
-	array(
-		'code'      => 'BGN',
-		'countries' => array( 'Bulgaria' ),
-		'name'      => 'Bulgarian lev',
-		'symbol'    => '&#1083;&#1074;',
 	),
 	array(
 		'code'      => 'BRL',
@@ -155,12 +143,6 @@ return array(
 		'symbol'    => '&#8353;',
 	),
 	array(
-		'code'      => 'HRK',
-		'countries' => array( 'Croatia' ),
-		'name'      => 'Croatian kuna',
-		'symbol'    => '&#107;&#110;',
-	),
-	array(
 		'code'      => 'CUP',
 		'countries' => array( 'Cuba' ),
 		'name'      => 'Cuban peso',
@@ -203,12 +185,6 @@ return array(
 		'symbol'    => '&#36;',
 	),
 	array(
-		'code'      => 'EEK',
-		'countries' => array( 'Estonia' ),
-		'name'      => 'Estonian kroon',
-		'symbol'    => '&#75;&#114;',
-	),
-	array(
 		'code'      => 'EUR',
 		'countries' => array( 'European Union', 'Italy', 'Belgium', 'Bulgaria', 'Croatia', 'Cyprus', 'Czechia', 'Denmark', 'Estonia', 'Finland', 'France', 'Germany', 'Greece', 'Hungary', 'Ireland', 'Latvia', 'Lithuania', 'Luxembourg', 'Malta', 'Netherlands', 'Poland', 'Portugal', 'Romania', 'Slovakia', 'Slovenia', 'Spain', 'Sweden' ),
 		'name'      => 'Euro',
@@ -227,12 +203,6 @@ return array(
 		'symbol'    => '&#70;&#74;&#36;',
 	),
 	array(
-		'code'      => 'GHC',
-		'countries' => array( 'Ghana' ),
-		'name'      => 'Ghanaian cedi',
-		'symbol'    => '&#71;&#72;&#162;',
-	),
-	array(
 		'code'      => 'GIP',
 		'countries' => array( 'Gibraltar' ),
 		'name'      => 'Gibraltar pound',
@@ -242,12 +212,6 @@ return array(
 		'code'      => 'GTQ',
 		'countries' => array( 'Guatemala' ),
 		'name'      => 'Guatemalan quetzal',
-		'symbol'    => '&#81;',
-	),
-	array(
-		'code'      => 'GGP',
-		'countries' => array( 'Guernsey' ),
-		'name'      => 'Guernsey pound',
 		'symbol'    => '&#81;',
 	),
 	array(
@@ -299,12 +263,6 @@ return array(
 		'symbol'    => '&#65020;',
 	),
 	array(
-		'code'      => 'IMP',
-		'countries' => array( 'Isle of Man' ),
-		'name'      => 'Manx pound',
-		'symbol'    => '&#163;',
-	),
-	array(
 		'code'      => 'ILS',
 		'countries' => array( 'Israel', 'Palestinian territories of the West Bank', 'The Gaza Strip' ),
 		'name'      => 'Israeli Shekel',
@@ -323,12 +281,6 @@ return array(
 		'symbol'    => '&#165;',
 	),
 	array(
-		'code'      => 'JEP',
-		'countries' => array( 'Jersey' ),
-		'name'      => 'Jersey pound',
-		'symbol'    => '&#163;',
-	),
-	array(
 		'code'      => 'KZT',
 		'countries' => array( 'Kazakhstan' ),
 		'name'      => 'Kazakhstani tenge',
@@ -341,7 +293,7 @@ return array(
 		'symbol'    => '&#8361;',
 	),
 	array(
-		'code'      => 'KPW',
+		'code'      => 'KRW',
 		'countries' => array( 'South Korea' ),
 		'name'      => 'South Korean won',
 		'symbol'    => '&#8361;',
@@ -359,18 +311,6 @@ return array(
 		'symbol'    => '&#8365;',
 	),
 	array(
-		'code'      => 'LAK',
-		'countries' => array( 'Laos' ),
-		'name'      => 'Latvian lats',
-		'symbol'    => '&#8364;',
-	),
-	array(
-		'code'      => 'LVL',
-		'countries' => array( 'Laos' ),
-		'name'      => 'Latvian lats',
-		'symbol'    => '&#8364;',
-	),
-	array(
 		'code'      => 'LBP',
 		'countries' => array( 'Lebanon' ),
 		'name'      => 'Lebanese pound',
@@ -381,12 +321,6 @@ return array(
 		'countries' => array( 'Liberia' ),
 		'name'      => 'Liberian dollar',
 		'symbol'    => '&#76;&#68;&#36;',
-	),
-	array(
-		'code'      => 'LTL',
-		'countries' => array( 'Lithuania' ),
-		'name'      => 'Lithuanian litas',
-		'symbol'    => '&#8364;',
 	),
 	array(
 		'code'      => 'MKD',
@@ -435,12 +369,6 @@ return array(
 		'countries' => array( 'Federal Democratic Republic of Nepal' ),
 		'name'      => 'Nepalese rupee',
 		'symbol'    => '&#82;&#115;&#46;',
-	),
-	array(
-		'code'      => 'ANG',
-		'countries' => array( 'Curaçao', 'Sint Maarten' ),
-		'name'      => 'Netherlands Antillean guilder',
-		'symbol'    => '&#402;',
 	),
 	array(
 		'code'      => 'NZD',
@@ -629,12 +557,6 @@ return array(
 		'symbol'    => '&#8378;',
 	),
 	array(
-		'code'      => 'TVD',
-		'countries' => array( 'Tuvalu' ),
-		'name'      => 'Tuvaluan dollar',
-		'symbol'    => '&#84;&#86;&#36;',
-	),
-	array(
 		'code'      => 'UAH',
 		'countries' => array( 'Ukraine' ),
 		'name'      => 'Ukrainian hryvnia',
@@ -671,12 +593,6 @@ return array(
 		'symbol'    => '&#1083;&#1074;',
 	),
 	array(
-		'code'      => 'VEF',
-		'countries' => array( 'Venezuela' ),
-		'name'      => 'Venezuelan bolívar',
-		'symbol'    => '&#66;&#115;',
-	),
-	array(
 		'code'      => 'VND',
 		'countries' => array( 'Vietnam' ),
 		'name'      => 'Vietnamese dong (Đồng)',
@@ -687,11 +603,5 @@ return array(
 		'countries' => array( 'Yemen' ),
 		'name'      => 'Yemeni rial',
 		'symbol'    => '&#65020;',
-	),
-	array(
-		'code'      => 'ZWD',
-		'countries' => array( 'Zimbabwe' ),
-		'name'      => 'Zimbabwean dollar',
-		'symbol'    => '&#90;&#36;',
 	),
 );

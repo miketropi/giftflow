@@ -1,59 +1,40 @@
-import React from 'react';
 import QuickActions from './QuickActions';
 import CampaignTracking from './CampaignTracking';
 import useBasedata from '../hooks/useBasedata';
-import Card from './Card';
+import KpiRow from './KpiRow';
 import RecentDonations from './RecentDonations';
 import DonationsOverviewChart from './DonationsOverviewChart';
-import { DollarSign, ClipboardCheck, Users } from 'lucide-react';
 
+// Mockup order: KPIs, then the chart beside the sidebar, then recent donations.
 const OverView = () => {
-  const { basedata, error, loading } = useBasedata();
+	const { basedata, loading } = useBasedata();
 
-  const cards = [
-    {
-      icon: <DollarSign size={ 24 } />,
-      value: basedata?.__total_raised,
-      title: 'Total Raised'
-    },
-    {
-      icon: <ClipboardCheck size={ 24 } />,
-      value: basedata?.total_active_campaigns,
-      title: 'Active Campaigns'
-    },
-    {
-      icon: <Users size={ 24 } />,
-      value: basedata?.total_donors,
-      title: 'Total Donors'
-    },
-  ];
+	return (
+		<div className="giftflow-overview">
+			<KpiRow basedata={ basedata } loading={ loading } />
 
-  return (
-    <div className="giftflow-overview">
-      <div className="giftflow-overview__main">
-        <h3 className="giftflow-overview__title">Dashboard Overview</h3>
+			<div className="giftflow-overview__row">
+				<section
+					className="giftflow-overview__card giftflow-overview__chart"
+					aria-label="Revenue chart"
+				>
+					<DonationsOverviewChart />
+				</section>
 
-        <div className="giftflow-overview__chart">
-          <DonationsOverviewChart />
-        </div>
-        
-        <div className="giftflow-overview__stats">
-          { cards.map((card, index) => (
-            <Card key={index} icon={card.icon} value={card.value} title={card.title} isLoading={loading} />
-          )) }
-        </div>
+				<div className="giftflow-overview__sidebar">
+					<QuickActions />
+					<CampaignTracking />
+				</div>
+			</div>
 
-        <div className="giftflow-overview__recent-activity">
-          <RecentDonations donations={basedata?.recent_donations} />
-        </div>
-      </div>
-
-      <div className="giftflow-overview__sidebar">
-        <QuickActions />
-        <CampaignTracking />
-      </div>
-    </div>
-  );
+			<section
+				className="giftflow-overview__card giftflow-overview__recent-activity"
+				aria-label="Recent donations"
+			>
+				<RecentDonations donations={ basedata?.recent_donations } />
+			</section>
+		</div>
+	);
 };
 
 export default OverView;

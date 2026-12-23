@@ -154,14 +154,14 @@ $block_wrapper_attrs = get_block_wrapper_attributes(
 
 				<?php if ( $gf_show_meta ) : ?>
 				<div class="giftflow-campaigns-grid__meta">
-					<span class="giftflow-campaigns-grid__raised"><?php echo wp_kses_post( giftflow_render_currency_formatted_amount( $gf_raised ) ); ?> <?php esc_html_e( 'raised', 'giftflow' ); ?></span>
+					<span class="giftflow-campaigns-grid__raised"><?php echo wp_kses_post( giftflow_render_currency_formatted_amount( $gf_raised, 2, giftflow_get_campaign_currency( $gf_campaign_id ) ) ); ?> <?php esc_html_e( 'raised', 'giftflow' ); ?></span>
 					<?php if ( $gf_goal > 0 ) : ?>
 						<span class="giftflow-campaigns-grid__goal">
 							<?php
 							printf(
 								/* translators: %s: formatted goal amount */
 								esc_html__( 'Goal %s', 'giftflow' ),
-								wp_kses_post( giftflow_render_currency_formatted_amount( $gf_goal ) )
+								wp_kses_post( giftflow_render_currency_formatted_amount( $gf_goal, 2, giftflow_get_campaign_currency( $gf_campaign_id ) ) )
 							);
 							?>
 						</span>

@@ -168,11 +168,11 @@ $block_wrapper_attrs = get_block_wrapper_attributes(
 							<ul class="gf-cc-meta">
 								<li class="gf-cc-meta-item">
 									<span class="gf-cc-meta-label"><?php esc_html_e( 'Raised', 'giftflow' ); ?></span>
-									<strong class="gf-cc-meta-value"><?php echo wp_kses_post( giftflow_render_currency_formatted_amount( $gf_raised ) ); ?></strong>
+									<strong class="gf-cc-meta-value"><?php echo wp_kses_post( giftflow_render_currency_formatted_amount( $gf_raised, 2, giftflow_get_campaign_currency( $gf_post_id ) ) ); ?></strong>
 								</li>
 								<li class="gf-cc-meta-item">
 									<span class="gf-cc-meta-label"><?php esc_html_e( 'Goal', 'giftflow' ); ?></span>
-									<strong class="gf-cc-meta-value"><?php echo wp_kses_post( giftflow_render_currency_formatted_amount( $gf_goal ) ); ?></strong>
+									<strong class="gf-cc-meta-value"><?php echo wp_kses_post( giftflow_render_currency_formatted_amount( $gf_goal, 2, giftflow_get_campaign_currency( $gf_post_id ) ) ); ?></strong>
 								</li>
 								<li class="gf-cc-meta-item">
 									<span class="gf-cc-meta-label"><?php esc_html_e( 'Days left', 'giftflow' ); ?></span>

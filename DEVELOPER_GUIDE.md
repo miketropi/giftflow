@@ -60,7 +60,11 @@ Gateway API v1 is the contract that add-ons rely on:
 | `giftflow_payment_methods_settings` | filter | Gateway settings fields. `Gateway_Base` hooks `register_settings_fields()`, which receives the fields array and must return it. |
 | `giftflow_donation_form_v2_supported_gateways` | filter | Add your gateway ID to the list of gateways that the v2 form shows. |
 | `giftflow_donation_form_v2_preset_amount_gateways` | filter | Gateway IDs whose recurring donations must use one of the campaign's preset amounts. Default `array( 'paypal' )`. See below. |
-| `giftflow_{id}_currency` | filter | Currency that donations through the gateway are recorded in. Defaults to the site currency. |
+| `giftflow_gateway_supports_currency` | filter | `( bool $supported, string $gateway_id, string $currency )`, default `true`. Return `false` when your gateway cannot take the campaign currency. See "Currency rule" below. |
+| `giftflow_campaign_currency_lock_reason` | filter | `( string $reason, int $campaign_id )`. Return a message to lock the campaign currency, for attempts or subscriptions your add-on keeps outside donation posts. |
+| `giftflow_campaign_currency_history` | filter | `( string $currency, int $campaign_id )`. Used by the migration when no donation of the campaign recorded a currency: return the currency of your latest record (for example a P2P attribution). |
+| `giftflow_campaign_currency_changed` | action | `( int $campaign_id, string $currency, string $previous )`. Fires after an unlocked campaign changed currency. Update records that follow the campaign currency. |
+| `giftflow_{id}_currency` | filter | Deprecated since 1.5.0. No longer changes the currency: every gateway uses the Default Currency. A hooked callback triggers a deprecation notice. |
 | `giftflow_payment_observed` | action | Receive a normalized, verified payment observation. Emit observations only after a verified server response or a verified webhook. |
 | `giftflow_gateway_api_requirements` | filter | Declare the minimum Gateway API version you need. See below. |
 
@@ -139,7 +143,8 @@ $all = $settings->get_all();
 $container = GiftFlow\Core\Plugin::instance()->container();
 
 $currency   = $container->get(\GiftFlow\Services\CurrencyService::class);
-$formatted  = $currency->format_amount(2500); // "$25.00"
+$formatted  = $currency->format_amount(2500); // "$25.00" (minor units of the Default Currency)
+$yen        = $currency->format_amount(1000, 'JPY'); // JPY symbol + "1,000": JPY has no decimals
 
 $gateways   = $container->get(\GiftFlow\Gateways\GatewayRegistry::class);
 $stripe     = $gateways->get_gateway('stripe');
@@ -154,9 +159,32 @@ GET  /wp-json/giftflow/v2/settings/defaults
 GET  /wp-json/giftflow/v2/campaigns?per_page=10
 GET  /wp-json/giftflow/v2/dashboard/overview
 GET  /wp-json/giftflow/v2/dashboard/charts?period=30d
+GET  /wp-json/giftflow/v2/dashboard/tracked-campaigns
+POST /wp-json/giftflow/v2/dashboard/tracked-campaigns   {"campaign_ids": [12, 7]}
 GET  /wp-json/giftflow/v2/campaign/{id}/settings
 POST /wp-json/giftflow/v2/campaign/{id}/settings
 ```
+
+### Dashboard overview page
+
+- `GET giftflow/v1/dashboard/overview` adds `donors_who_gave` (distinct donors with a completed donation, counted once across currencies), `campaigns_ending_month` (active campaigns whose `_end_date` is in the current month) and a `count` per `totals_by_currency` entry.
+- Each `recent_donations` row also has `gateway` (the gateway title, filter `giftflow_dashboard_gateway_label`), `avatar_url` (a Gravatar URL that returns 404 when the donor has no image, empty when site avatars are off; filter `giftflow_dashboard_donor_avatar_url`) and `date_short` ("23 Dec, 09:14").
+- Overview v3 (F-16): type scale 12, 13, 14, 16, 20 and 28 px only; square cards with a 1px #dcdcde border; Gutenberg-style buttons (`.giftflow-btn`, `--primary`, `--small`, `--block`, `--link`).
+- Help tab system info comes from `giftflow_get_dashboard_system_info()` (filter `giftflow_dashboard_system_info`). It is localized as `giftflow_admin.system_info` on the dashboard screen only and holds versions, the Default Currency and enabled gateways with their mode. It holds no keys or URLs.
+- Styles: `.__monospace` (amounts, dates, percentages) and the `--gfh-font-sans` / `--gfh-font-mono` system stacks are in `admin/css/_dashboard-view.scss`. No font files.
+- The dashboard loads `build/admin.js` and `build/admin.css`. `build/` is git-ignored, so a release must run `npm run build`.
+
+### Tracked campaigns (dashboard)
+
+The "Campaigns Tracking" widget shows campaigns the admin picks, stored per user in the user meta `giftflow_tracked_campaigns` (an ordered array of campaign IDs). `GiftFlow\Services\TrackedCampaigns` reads and saves it.
+
+- Both routes need `manage_options` and the REST nonce (`X-WP-Nonce`, action `wp_rest`). Every ID goes through `absint`; duplicates and zeros are dropped.
+- At most 6 campaigns. Saving 7 or more returns `400 giftflow_tracked_campaigns_limit`.
+- Only published `campaign` posts can be saved. Others return `400 giftflow_tracked_campaigns_unavailable`, with the IDs in `data.unavailable`.
+- Reading never writes. Stored IDs that are no longer published (draft, trash or deleted) come back in `unavailable`, so the settings modal can show them as "Unavailable" for the admin to remove.
+- Saving an empty list deletes the meta, and the widget shows the default: the 3 published campaigns with status `active` and the highest progress, ties by newest ID, labelled "Top 3 of N" (N active campaigns).
+- The response has `selection`, `unavailable` (`id`, `title`, `post_status`), `is_default`, `campaigns` (with `currency`, and `__goal_amount` and `__raised_amount` formatted in the campaign's currency), `total_active` (default list only), `max` and `campaigns_url`.
+- Before 1.5.0 the selection lived in the browser (`localStorage` key `giftflow_dashboard_store`). On the first dashboard load the old list is sent to the account once, only if the account has no selection yet; unpublished IDs are dropped. Then the key is removed.
 
 ### Hook Reference
 
@@ -200,6 +228,71 @@ add_filter( 'giftflow_recurring_status_labels', function ( $labels ) {
 ```
 
 A value without a label is shown as stored, with its first letter capitalised. The tag keeps the CSS class `gfw-recurring-status-{value}`.
+
+### Currency rule
+
+The currency belongs to the **campaign**. A new campaign stores the global **Default Currency** (GiftFlow > Settings > General) of that moment in the campaign meta `_giftflow_campaign_currency`. Donation form v2, the classic form, Stripe, PayPal, P2P, rewards and every checkout extension read the campaign currency. Changing the Default Currency later only affects campaigns created afterwards. A request never chooses its own currency.
+
+- **Supported list.** The admin currency list (`includes/currency.php`, filter `giftflow_common_currencies`) is the only list. `CheckoutMoney::supported_currencies()` returns it, limited to ISO 4217 codes, and `CheckoutMoney::is_supported_currency()` checks against it.
+- **Campaign currency.** `giftflow_get_campaign_currency( $campaign_id )` (or `CheckoutMoney::campaign_currency()`) returns it; without a campaign, the Default Currency. `CheckoutMoney::require_campaign_currency( $currency, $campaign_id )` returns `true` or a `WP_Error` with the message "This campaign accepts donations in USD only." `CheckoutExtension::prepare()` refuses a component in another currency, so P2P and rewards get the same rule. Form v2 submits the currency it shows (`currency`), and the classic form posts it as a hidden field: both servers refuse a different one. `CheckoutMoney::require_default_currency()` is kept for add-ons built on 1.5.0.
+- **Donation currency.** Every donation stores the campaign currency when it is created (`_giftflow_payment_currency`; renewals copy their parent's). `giftflow_get_donation_currency( $donation_id )` returns it, or the campaign currency for older donations. The donation list, the donation screen, receipts, emails and My Donations format the amount with it.
+- **Lock.** The currency can change on the campaign screen only while the campaign has no donation. A donation post of any status counts, so a pending checkout attempt and a subscription lock it too. Locked, the field is read-only with the reason "The currency cannot change after donations exist. Create a new campaign to use another currency." The lock is enforced on the meta itself (`update_post_metadata`, `add_post_metadata` and `delete_post_metadata` guards), so the REST API and WP-CLI cannot bypass it. Change it in code with `CampaignCurrency::change( $campaign_id, $currency )`, which returns `true` or a `WP_Error`. Add-ons add their own lock with `giftflow_campaign_currency_lock_reason`.
+- **Totals.** Amounts in different currencies are never added together and never converted. `giftflow_get_total_donations_by_currency()` returns the completed donations' totals in major units keyed by currency code, for example `[ 'USD' => 12504.0, 'INR' => 990.0 ]`, most donations first. Each donation counts in its own currency (donation meta, else campaign meta, else the Default Currency), in one query. `giftflow_format_totals_by_currency( $totals )` gives one line per currency joined with " · ", for example "$12,504.00 · ₹990.00". The dashboard overview (`giftflow/v1/dashboard/overview` and `giftflow/v2/dashboard/overview`) returns `total_raised` only when every donation shares one currency; otherwise `total_raised` is `null`. It also returns `totals_by_currency` (a list of `currency`, `total` and `__total`), and `__total_raised` (v1) or `total_raised_formatted` (v2) holds the joined string. `giftflow_get_total_donations_amount()` and its wrapper `GiftFlow\Functions\get_total_donations_amount()` are deprecated since 1.5.0 and kept for third-party code. They return the completed total in the Default Currency only, leaving other currencies out; use `giftflow_get_total_donations_by_currency()` instead.
+- **Dashboard chart.** `giftflow_get_donations_overview_stats_by_period( $period )` (`giftflow/v1/dashboard/statistics/charts` as `donations_overview_chart_by_period`, `giftflow/v2/dashboard/charts` as `donations_overview`) returns one amount series per currency and one donor series. The response has:
+  - `labels`
+  - `currencies`: the codes with donations in the range, most donations first
+  - `currency_formats`: per code, `symbol`, `template` and `decimals`
+  - `donationsByCurrency`: per code, one amount per label, 0 for an empty period
+  - `donorsData`
+  - `buckets`: per label, `label`, `donation_amount_by_currency` and `donors_count`
+
+  A currency without donations in the range is left out. `donorsData` counts distinct donors who gave in the period across all currencies; a donation without a donor ID counts as one donor. Before 1.5.0 it counted new donor records. The summed `donationsData` key is removed. The chart draws one line per currency, each on its own axis with its own symbol, plus the donor bars.
+- **Campaign raised amount.** `giftflow_get_campaign_raised_amount( $campaign_id )` adds only completed donations in the campaign currency: a donation's `_giftflow_payment_currency`, or the campaign currency when the donation has none. A legacy donation recorded in another currency is left out, not converted. The return value is still a float in the campaign currency, and the `giftflow_campaign_raised_amount` filter still runs.
+- **Top donors.** `giftflow_get_top_donors()` groups by donor and currency. A donor who gave in two currencies appears once per currency, and each row has a `currency` key next to `amount`.
+- **Migration.** `CampaignCurrency::migrate()` gives every campaign without the meta a currency, once and in batches: the currency of its most recent donation that recorded one, else the add-on history (`giftflow_campaign_currency_history`), else the Default Currency at the time of the first run (kept in the option `giftflow_campaign_currency_migration`). A campaign that already has a currency is never changed, so running it again changes nothing. Until it runs, `giftflow_get_campaign_currency()` reads the same rule without writing.
+
+```php
+use GiftFlow\Services\CampaignCurrency;
+
+giftflow_get_campaign_currency( 123 );          // "USD"
+giftflow_get_donation_currency( 456 );          // "USD", even after the Default Currency moved to INR
+CampaignCurrency::lock_reason( 123 );           // '' while unlocked, else the message
+CampaignCurrency::change( 123, 'EUR' );         // true, or WP_Error 'giftflow_campaign_currency_locked'
+
+add_filter( 'giftflow_campaign_currency_lock_reason', function ( $reason, $campaign_id ) {
+    return my_addon_has_open_attempts( $campaign_id ) ? CampaignCurrency::lock_message() : $reason;
+}, 10, 2 );
+```
+- **Minor units.** `CheckoutMoney::EXPONENTS` is the ISO 4217 table of decimals (from List One, published 2026-09-17). It is the only source for minor units. Never multiply by 100.
+
+```php
+use GiftFlow\Services\CheckoutMoney;
+
+CheckoutMoney::exponent( 'JPY' );          // 0  (USD 2, KWD 3)
+CheckoutMoney::to_minor( '19.99', 'USD' ); // 1999
+CheckoutMoney::to_minor( '1000', 'JPY' );  // 1000
+CheckoutMoney::to_minor( '1.234', 'KWD' ); // 1234
+CheckoutMoney::from_minor( 1234, 'KWD' );  // "1.234"
+CheckoutMoney::to_minor( '10', 'XYZ' );    // WP_Error: unknown codes never fall back to two decimals
+```
+
+`to_minor()` works on the decimal text, so there is no float drift. Extra digits round half away from zero, as the old `round( $amount * 100 )` did, so two-decimal currencies give the same result as before.
+
+**Provider rules on top of ISO.** Stripe takes ISK and UGX in two-decimal form (`Stripe_Gateway::stripe_amount()`, see docs.stripe.com/currencies). PayPal takes HUF and TWD in whole units only (`PayPal_Gateway::paypal_amount_value()`, see developer.paypal.com/reference/currency-codes). Add a gateway's own exceptions in that gateway, after `to_minor()`.
+
+**Gateways that cannot take the currency.** Return `false` from `giftflow_gateway_supports_currency`:
+
+```php
+add_filter( 'giftflow_gateway_supports_currency', function ( $supported, $gateway_id, $currency ) {
+    return 'mygateway' === $gateway_id ? 'INR' === $currency : $supported;
+}, 10, 3 );
+```
+
+`$currency` is the campaign currency. Donation form v2 then shows the method as disabled, with the reason "This payment method does not support {CURRENCY}." (`Gateway_API::unsupported_currency_message()`). The v2 and classic form servers refuse the same request with that message. `Gateway_API::gateway_currency( $gateway_id, $campaign_id )` returns the currency a gateway charges for a campaign.
+
+**One currency per page for PayPal.** The PayPal JavaScript SDK takes one currency per page load. GiftFlow loads it with the currency of the campaign on a single campaign page, and with the Default Currency elsewhere. On a page that lists campaigns in different currencies, a PayPal payment for a campaign in another currency can fail, because the order currency differs from the SDK currency. This is not tested yet.
+
+**Withdrawn codes.** Codes with no current ISO 4217 entry were removed from the admin list: BOP, BGN, HRK, EEK, GHC, LVL, LTL, ANG, VEF and ZWD (withdrawn), plus GGP, IMP, JEP and TVD (never ISO codes). A site that still stores one keeps it selected, marked "no longer supported", and admins see a notice until they choose a current currency.
 
 ## Class Architecture
 

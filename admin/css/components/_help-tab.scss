@@ -1,0 +1,105 @@
+// Help tab: one document column in one white card (F-17); the text column stays 760px wide.
+// Item 9 (revised by the user): headings, paragraphs and links use the WordPress admin defaults,
+// so no font-size, line-height or font-weight is set on Help elements. Links are left out of the
+// dashboard link rule in _dashboard.scss, so the admin colour scheme styles them as on any admin page.
+.giftflow-help {
+  padding: 24px 28px;
+  background: #fff;
+  border: 1px solid #dcdcde;
+  border-radius: 0;
+
+  > * {
+    max-width: 760px;
+  }
+
+  &__section {
+    margin: 0 0 32px;
+  }
+
+  @media (max-width: 600px) {
+    padding: 16px;
+  }
+
+  &__heading {
+    margin-top: 0;
+  }
+
+  &__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 24px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      margin: 0;
+    }
+  }
+
+  &__none {
+    margin-top: 0;
+  }
+
+  // System info block on #f6f7f7 (F-17).
+  &__system {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 24px;
+    padding: 14px 16px;
+    background: #f6f7f7;
+  }
+
+  &__system-summary {
+    flex: 1 1 320px;
+    min-width: 0;
+    margin: 0;
+    color: var(--gfh-text-muted, #646970);
+    overflow-wrap: anywhere;
+  }
+
+  // Search field in the page header.
+  &__search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 290px;
+    max-width: 100%;
+
+    svg {
+      position: absolute;
+      left: 10px;
+      color: var(--gfh-text-muted, #646970);
+      pointer-events: none;
+    }
+
+    input[type="search"] {
+      width: 100%;
+      height: 36px;
+      min-height: 36px;
+      padding: 0 10px 0 32px;
+      font-family: inherit;
+      color: var(--gfh-text, #1d2327);
+      background: #fff;
+      border: 1px solid #8c8f94;
+      border-radius: 2px;
+      box-shadow: none;
+
+      &::placeholder {
+        color: var(--gfh-text-muted, #646970);
+      }
+
+      &:focus {
+        border-color: var(--gfh-theme);
+        outline: 2px solid var(--gfh-theme);
+        outline-offset: 0;
+        box-shadow: none;
+      }
+    }
+  }
+}

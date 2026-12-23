@@ -138,17 +138,8 @@ function giftflow_initialize_settings() {
 					'type'        => 'select',
 					'label'       => __( 'Default Currency', 'giftflow' ),
 					'value'       => giftflow_get_current_currency(),
-					'options'     => array_combine(
-						array_column( giftflow_get_common_currency(), 'code' ),
-						array_map(
-							function ( $currency ) {
-								// countries.
-								return $currency['countries'][0] . ' (' . $currency['code'] . ' ' . $currency['symbol'] . ')';
-							},
-							giftflow_get_common_currency()
-						)
-					),
-					'description' => __( 'Select the default currency for donations', 'giftflow' ),
+					'options'     => giftflow_currency_select_options(),
+					'description' => giftflow_currency_field_description(),
 				),
 				// currency template.
 				'currency_template'       => array(
@@ -610,6 +601,90 @@ function giftflow_sanitize_payment_options( $data ) {
 	// Generic rules for gateways that declare their own option groups (see giftflow_payment_option_groups).
 	return giftflow_sanitize_payment_option_groups( $sanitized, $existing );
 }
+
+/**
+ * Options for the Default Currency select: the admin currency list.
+ *
+ * A stored code that is no longer in the list (for example a currency withdrawn from ISO 4217) stays in the select
+ * and selected, marked as no longer supported, so saving the settings page never changes it silently.
+ *
+ * @return array<string,string> Code => label.
+ */
+function giftflow_currency_select_options() {
+	$options = array();
+
+	foreach ( giftflow_get_common_currency() as $currency ) {
+		$options[ $currency['code'] ] = $currency['countries'][0] . ' (' . $currency['code'] . ' ' . $currency['symbol'] . ')';
+	}
+
+	$current = (string) giftflow_get_current_currency();
+
+	if ( '' !== $current && ! isset( $options[ $current ] ) ) {
+		$options = array(
+			/* translators: %s: currency code. */
+			$current => sprintf( __( '%s (no longer supported)', 'giftflow' ), $current ),
+		) + $options;
+	}
+
+	return $options;
+}
+
+/**
+ * Whether the stored Default Currency is missing from the supported list.
+ *
+ * @return bool
+ */
+function giftflow_default_currency_unsupported() {
+	return ! \GiftFlow\Services\CheckoutMoney::is_supported_currency( (string) giftflow_get_current_currency() );
+}
+
+/**
+ * Text shown to admins when the stored Default Currency is no longer supported.
+ *
+ * @return string
+ */
+function giftflow_unsupported_currency_message() {
+	return sprintf(
+		/* translators: %s: currency code. */
+		__( 'The Default Currency %s is no longer an ISO 4217 currency and is not supported. Donations in it can fail or be charged with the wrong amount. Choose a current currency in GiftFlow > Settings > General.', 'giftflow' ),
+		(string) giftflow_get_current_currency()
+	);
+}
+
+/**
+ * Description under the Default Currency select, with the notice when the stored code is unsupported.
+ *
+ * @return string
+ */
+function giftflow_currency_field_description() {
+	$text = __( 'Select the default currency for donations. Every donation path (forms, P2P, rewards) uses this currency only.', 'giftflow' );
+
+	if ( giftflow_default_currency_unsupported() ) {
+		$text .= ' <strong>' . esc_html( giftflow_unsupported_currency_message() ) . '</strong>';
+	}
+
+	return $text;
+}
+
+/**
+ * Admin notice on GiftFlow screens when the stored Default Currency is no longer supported.
+ *
+ * @return void
+ */
+function giftflow_unsupported_currency_notice() {
+	if ( ! current_user_can( 'manage_options' ) || ! giftflow_default_currency_unsupported() ) {
+		return;
+	}
+
+	$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+
+	if ( $screen && false === strpos( (string) $screen->id, 'giftflow' ) && 'dashboard' !== $screen->id && 'plugins' !== $screen->id ) {
+		return;
+	}
+
+	echo '<div class="notice notice-warning"><p>' . esc_html( giftflow_unsupported_currency_message() ) . '</p></div>';
+}
+add_action( 'admin_notices', 'giftflow_unsupported_currency_notice' );
 
 /**
  * General settings callback.

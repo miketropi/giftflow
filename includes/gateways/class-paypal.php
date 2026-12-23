@@ -419,7 +419,7 @@ class PayPal_Gateway extends Gateway_Base {
 
 		$paypal_data = array(
 			'amount' => number_format( (float) $data['donation_amount'], 2, '.', '' ),
-			'currency' => strtolower( $this->get_currency() ),
+			'currency' => strtolower( $this->get_currency( (int) ( $data['campaign_id'] ?? 0 ) ) ),
 			'description' => sprintf(
 				// translators: 1: donor name, 2: campaign id or name.
 				__( 'Donation from %1$s for campaign %2$s', 'giftflow' ),
@@ -767,7 +767,7 @@ class PayPal_Gateway extends Gateway_Base {
 		$campaign_id  = (int) ( $fields['campaign_id'] ?? 0 );
 		$num_of_times = $campaign_id ? absint( get_post_meta( $campaign_id, '_recurring_number_of_times', true ) ) : 0;
 		$amount       = (float) $fields['donation_amount'];
-		$currency     = strtoupper( $this->get_currency() );
+		$currency     = strtoupper( $this->get_currency( $campaign_id ) );
 
 		$plan_id = $this->get_or_create_paypal_plan( $amount, $currency, $interval, $num_of_times );
 		if ( is_wp_error( $plan_id ) ) {
@@ -924,11 +924,16 @@ class PayPal_Gateway extends Gateway_Base {
 
 		if ( ! empty( $extension ) ) {
 			// Extended checkouts charge the exact server-resolved integer amount.
-			$purchase_value    = \GiftFlow\Services\CheckoutMoney::format( (int) $extension['amount_minor'] );
 			$purchase_currency = strtoupper( (string) $extension['currency'] );
+			$purchase_value    = self::paypal_amount_value( (int) $extension['amount_minor'], $purchase_currency );
 		} else {
-			$purchase_value    = number_format( (float) $donation_data['donation_amount'], 2, '.', '' );
-			$purchase_currency = strtoupper( $this->get_currency() );
+			$purchase_currency = strtoupper( $this->get_currency( (int) ( $donation_data['campaign_id'] ?? 0 ) ) );
+			$purchase_minor    = \GiftFlow\Services\CheckoutMoney::to_minor( (string) $donation_data['donation_amount'], $purchase_currency );
+			$purchase_value    = is_wp_error( $purchase_minor ) ? $purchase_minor : self::paypal_amount_value( $purchase_minor, $purchase_currency );
+		}
+
+		if ( is_wp_error( $purchase_value ) ) {
+			throw new \Exception( esc_html( $purchase_value->get_error_message() ) );
 		}
 
 		$purchase_unit = array(
@@ -1456,12 +1461,17 @@ class PayPal_Gateway extends Gateway_Base {
 			return new \WP_Error( 'paypal_token_error', __( 'Failed to authenticate with PayPal', 'giftflow' ) );
 		}
 		$paypal_interval = $this->map_interval_to_paypal( $interval );
-		$amount_minor = null === $exact_minor ? (int) round( (float) $amount * 100 ) : (int) $exact_minor;
+		// Minor units follow the ISO 4217 exponent of the currency (JPY 1000 stays 1000, not 100000).
+		$amount_minor = null === $exact_minor ? \GiftFlow\Services\CheckoutMoney::to_minor( (string) $amount, $currency ) : (int) $exact_minor;
 
-		if ( null === $exact_minor ) {
-			$amount_value = number_format( (float) $amount, 2, '.', '' );
-		} else {
-			$amount_value = \GiftFlow\Services\CheckoutMoney::format( $amount_minor );
+		if ( is_wp_error( $amount_minor ) ) {
+			return $amount_minor;
+		}
+
+		$amount_value = self::paypal_amount_value( $amount_minor, $currency );
+
+		if ( is_wp_error( $amount_value ) ) {
+			return $amount_value;
 		}
 		$option_key = $this->get_repository()->plan_option_key( $environment, $currency, $amount_minor, $interval, (int) $number_of_times );
 		$cached_plan_id = get_option( $option_key, '' );
@@ -1683,8 +1693,8 @@ class PayPal_Gateway extends Gateway_Base {
 
 		try {
 			$interval     = $donation_data['recurring_interval'];
-			$currency     = strtoupper( $this->get_currency() );
 			$campaign_id  = intval( $donation_data['campaign_id'] );
+			$currency     = strtoupper( $this->get_currency( $campaign_id ) );
 			$num_of_times = 0;
 
 			if ( $campaign_id ) {
@@ -2067,7 +2077,7 @@ class PayPal_Gateway extends Gateway_Base {
 		$context = array(
 			'gateway'          => 'paypal',
 			'environment'      => $environment,
-			'currency'         => strtoupper( $this->get_currency() ),
+			'currency'         => strtoupper( $this->get_currency( (int) $campaign_id ) ),
 			'raw_amount'       => (string) $raw_amount,
 			'donation_type'    => isset( $data['donation_type'] ) ? sanitize_text_field( $data['donation_type'] ) : '',
 			'is_recurring'     => (bool) $is_recurring,
@@ -2210,12 +2220,51 @@ class PayPal_Gateway extends Gateway_Base {
 	}
 
 	/**
-	 * Get currency code
+	 * Currencies PayPal accepts in whole units only, although ISO 4217 gives them two decimals.
 	 *
+	 * Source: https://developer.paypal.com/reference/currency-codes/ (HUF, JPY and TWD: "Zero-digit currency: no
+	 * decimal places or fractions"). JPY already has no decimals in ISO 4217, so only HUF and TWD need this.
+	 *
+	 * @var string[]
+	 */
+	const WHOLE_UNIT_CURRENCIES = array( 'HUF', 'TWD' );
+
+	/**
+	 * PayPal `amount.value` text for integer ISO minor units.
+	 *
+	 * @param int    $minor    Integer minor units (ISO 4217 exponent of the currency).
+	 * @param string $currency Currency code.
+	 * @return string|\WP_Error
+	 */
+	public static function paypal_amount_value( $minor, $currency ) {
+		$currency = strtoupper( (string) $currency );
+		$minor    = (int) $minor;
+
+		if ( in_array( $currency, self::WHOLE_UNIT_CURRENCIES, true ) ) {
+			if ( 0 !== $minor % 100 ) {
+				return new \WP_Error(
+					'paypal_whole_amount_required',
+					/* translators: %s: currency code, for example HUF. */
+					sprintf( __( 'PayPal accepts whole %s amounts only. Enter an amount without decimals.', 'giftflow' ), $currency )
+				);
+			}
+
+			return (string) intdiv( $minor, 100 );
+		}
+
+		return \GiftFlow\Services\CheckoutMoney::from_minor( $minor, $currency );
+	}
+
+	/**
+	 * Currency code: the campaign currency (the old giftflow_paypal_currency filter is deprecated).
+	 *
+	 * @param int $campaign_id Campaign ID (0 = the campaign of the current page, else the Default Currency).
 	 * @return string
 	 */
-	private function get_currency() {
-		return apply_filters( 'giftflow_paypal_currency', giftflow_get_current_currency() );
+	private function get_currency( $campaign_id = 0 ) {
+		$campaign_id = (int) $campaign_id > 0 ? (int) $campaign_id : Gateway_API::page_campaign_id();
+
+		return Gateway_API::gateway_currency( 'paypal', $campaign_id );
 	}
 
 	/**

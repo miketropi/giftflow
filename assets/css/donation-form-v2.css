@@ -198,7 +198,7 @@
 .gf-v2-bottom { order: 4; }
 .gf-v2-top, .gf-v2-bottom, .gf-v2-donor { display: grid; gap: 16px; align-content: start; }
 /* Modal footer: sits below the payment section, separated by a rule. */
-.gf-v2-footer { order: 5; margin-top: auto; border-top: 1px solid var(--gf-v2-line); padding-top: 16px; z-index: 100; }
+.gf-v2-footer { order: 5; margin-top: auto; border-top: 1px solid var(--gf-v2-line); padding-top: 16px; z-index: 999; }
 .gf-v2-campaign { display: grid; gap: 12px; padding: 20px; border-radius: var(--gf-v2-radius-modal); background: var(--gf-v2-surface); }
 .gf-v2-campaign__image { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--gf-v2-radius-card); }
 .gf-v2-campaign__title { margin: 0; font-size: 17px; line-height: 1.3; font-weight: 600; font-family: inherit; color: var(--gf-v2-ink); }
@@ -294,7 +294,7 @@
 	.gf-v2-card-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
 	.gf-v2-footer { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
 	/* Desktop: the footer stays pinned to the bottom of the scrolling column while the fields scroll above it. */
-	.gf-v2-footer { position: sticky; bottom: 0; z-index: 100; background: var(--gf-v2-paper); padding-bottom: 4px; }
+	.gf-v2-footer { position: sticky; bottom: 0; z-index: 999; background: var(--gf-v2-paper); padding-bottom: 4px; }
 	.gf-v2-footer__copy { display: grid; gap: 0; min-width: 0; }
 	.gf-v2-footer .gf-v2-btn { flex: 0 0 269px; }
 	.gf-v2-campaign { padding: 20px 18px; }

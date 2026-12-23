@@ -17,6 +17,7 @@ use GiftFlow\Core\Donations;
 use GiftFlow\Gateways\Gateway_API;
 use GiftFlow\Gateways\Gateway_Base;
 use GiftFlow\Services\CheckoutExtension;
+use GiftFlow\Services\CheckoutMoney;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -512,7 +513,7 @@ class Donation_Form_V2 extends Base {
 			wp_send_json_error(
 				array(
 					'code' => 'validation_failed',
-					'message' => __( 'Please check the highlighted fields.', 'giftflow' ),
+					'message' => self::validation_message( $result['errors'], $context['currency'] ),
 					'errors' => $result['errors'],
 				),
 				422
@@ -539,12 +540,13 @@ class Donation_Form_V2 extends Base {
 		// Same extension points as submit, in the same order.
 		$fields = apply_filters( 'giftflow_donation_form_v2_fields', $fields, self::build_checkout_context( $fields ) );
 		unset( $fields['_checkout_extension'] );
-		$recheck = Donation_Form_V2_Validator::validate( $fields, self::resolve_validation_context( absint( $fields['campaign_id'] ?? 0 ) ) );
+		$recheck_context = self::resolve_validation_context( absint( $fields['campaign_id'] ?? 0 ) );
+		$recheck         = Donation_Form_V2_Validator::validate( $fields, $recheck_context );
 		if ( ! $recheck['valid'] ) {
 			wp_send_json_error(
 				array(
 					'code'    => 'validation_failed',
-					'message' => __( 'Please check the highlighted fields.', 'giftflow' ),
+					'message' => self::validation_message( $recheck['errors'], $recheck_context['currency'] ),
 					'errors'  => $recheck['errors'],
 				),
 				422
@@ -658,7 +660,7 @@ class Donation_Form_V2 extends Base {
 			wp_send_json_error(
 				array(
 					'code'    => 'validation_failed',
-					'message' => __( 'Please check the highlighted fields.', 'giftflow' ),
+					'message' => self::validation_message( $result['errors'], $context['currency'] ),
 					'errors'  => $result['errors'],
 				),
 				422
@@ -675,12 +677,13 @@ class Donation_Form_V2 extends Base {
 		// Same extension points as submit, in the same order.
 		$fields = apply_filters( 'giftflow_donation_form_v2_fields', $fields, self::build_checkout_context( $fields ) );
 		unset( $fields['_checkout_extension'] ); // Only the prepare step below may set it.
-		$recheck = Donation_Form_V2_Validator::validate( $fields, self::resolve_validation_context( absint( $fields['campaign_id'] ?? 0 ) ) );
+		$recheck_context = self::resolve_validation_context( absint( $fields['campaign_id'] ?? 0 ) );
+		$recheck         = Donation_Form_V2_Validator::validate( $fields, $recheck_context );
 		if ( ! $recheck['valid'] ) {
 			wp_send_json_error(
 				array(
 					'code'    => 'validation_failed',
-					'message' => __( 'Please check the highlighted fields.', 'giftflow' ),
+					'message' => self::validation_message( $recheck['errors'], $recheck_context['currency'] ),
 					'errors'  => $recheck['errors'],
 				),
 				422
@@ -920,7 +923,7 @@ class Donation_Form_V2 extends Base {
 			wp_send_json_error(
 				array(
 					'code'    => 'validation_failed',
-					'message' => __( 'Please check the highlighted fields.', 'giftflow' ),
+					'message' => self::validation_message( $result['errors'], $context['currency'] ),
 					'errors'  => $result['errors'],
 				),
 				422
@@ -967,7 +970,7 @@ class Donation_Form_V2 extends Base {
 			wp_send_json_error(
 				array(
 					'code'    => 'validation_failed',
-					'message' => __( 'Please check the highlighted fields.', 'giftflow' ),
+					'message' => self::validation_message( $recheck['errors'], $recheck_context['currency'] ),
 					'errors'  => $recheck['errors'],
 				),
 				422
@@ -1120,6 +1123,7 @@ class Donation_Form_V2 extends Base {
 	 */
 	public static function build_config( $campaign_id, array $args = array() ) {
 		$campaign_id = absint( $campaign_id );
+		$currency    = CheckoutMoney::campaign_currency( $campaign_id );
 		$state       = self::campaign_state( $campaign_id );
 		$presets     = self::preset_amounts( $campaign_id );
 		$default     = ! empty( $args['default_amount'] ) && (float) $args['default_amount'] > 0
@@ -1149,10 +1153,15 @@ class Donation_Form_V2 extends Base {
 				'raised' => (float) giftflow_get_campaign_raised_amount( $campaign_id ),
 				'image'  => (string) get_the_post_thumbnail_url( $campaign_id, 'large' ),
 			),
+			// The campaign currency: stored on the campaign, submitted back and checked by the server.
 			'currency'        => array(
-				'code'     => strtoupper( (string) giftflow_get_current_currency() ),
+				'code'     => $currency,
+				// ISO 4217 decimals: JPY 0, USD 2, KWD 3. The form validates and converts amounts with it.
+				'exponent' => self::currency_exponent( $campaign_id ),
+				'unsupportedMessage' => Gateway_API::unsupported_currency_message( $currency ),
+				'mismatchMessage'    => CheckoutMoney::campaign_currency_message( $currency ),
 				// Stored as an HTML entity (e.g. &#36;). The browser needs the plain character.
-				'symbol'   => html_entity_decode( (string) giftflow_get_global_currency_symbol(), ENT_QUOTES | ENT_HTML5, 'UTF-8' ),
+				'symbol'   => html_entity_decode( (string) giftflow_get_currency_symbol( $currency ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ),
 			),
 			'amounts'         => array(
 				'presets'     => $presets,
@@ -1160,7 +1169,7 @@ class Donation_Form_V2 extends Base {
 				'default'     => $default,
 				'min'         => self::min_amount(),
 				'max'         => self::max_amount(),
-				'step'        => (float) apply_filters( 'giftflow_donation_form_v2_amount_step', 0.01 ),
+				'step'        => (float) apply_filters( 'giftflow_donation_form_v2_amount_step', 1 / pow( 10, self::currency_exponent( $campaign_id ) ) ),
 				'presetOnlyHint' => __( 'For a monthly donation, pick one of the suggested amounts.', 'giftflow' ),
 				// Tooltip on the "?" icon inside the disabled custom amount input.
 				'presetOnlyTip'  => __( 'Monthly donations with this payment method use one of the suggested amounts. Pick one above.', 'giftflow' ),
@@ -1175,7 +1184,7 @@ class Donation_Form_V2 extends Base {
 				'adverb'        => strtolower( self::interval_label( self::campaign_interval( $campaign_id ) ) ),
 				'numberOfTimes' => absint( get_post_meta( $campaign_id, '_recurring_number_of_times', true ) ),
 			),
-			'gateways'        => self::gateways_for_config(),
+			'gateways'        => self::gateways_for_config( $currency ),
 			// Gateway ids that can take a monthly donation. Bank transfer is not one of them.
 			'recurringGateways' => self::recurring_gateway_ids(),
 			// Gateway ids whose recurring donations use a campaign preset amount (custom amount disabled).
@@ -1487,6 +1496,8 @@ class Donation_Form_V2 extends Base {
 			'payment_method_id'  => $payment_id,
 			'reference_number'   => $str( 'reference_number', 32 ),
 			'recaptcha_token'    => $str( 'recaptcha_token', 2048 ),
+			// Currency the form was shown in. The validator compares it with the campaign currency.
+			'currency'           => strtoupper( $str( 'currency', 3 ) ),
 		);
 	}
 
@@ -1497,7 +1508,8 @@ class Donation_Form_V2 extends Base {
 	 * @return array
 	 */
 	public static function resolve_validation_context( $campaign_id ) {
-		$state = self::campaign_state( $campaign_id );
+		$state    = self::campaign_state( $campaign_id );
+		$currency = CheckoutMoney::campaign_currency( (int) $campaign_id );
 
 		return array(
 			'campaign_publish' => self::is_campaign_published( $campaign_id ),
@@ -1510,7 +1522,63 @@ class Donation_Form_V2 extends Base {
 			'max_amount'       => self::max_amount(),
 			'enabled_gateways' => array_keys( self::enabled_gateway_map() ),
 			'recurring_gateways' => self::recurring_gateway_ids(),
+			'currency'           => $currency,
+			'currency_exponent'  => self::currency_exponent( $campaign_id ),
+			'currency_unsupported_gateways' => self::currency_unsupported_gateway_ids( $campaign_id ),
 		);
+	}
+
+	/**
+	 * Top-level message for a failed validation: the currency messages when the request is in another currency
+	 * or the payment method cannot take the campaign currency, otherwise the generic prompt.
+	 *
+	 * @param array  $errors   Error codes per field.
+	 * @param string $currency Campaign currency.
+	 * @return string
+	 */
+	private static function validation_message( array $errors, $currency = '' ) {
+		$currency = '' !== (string) $currency ? (string) $currency : CheckoutMoney::default_currency();
+
+		if ( 'currency_mismatch' === ( $errors['currency'] ?? '' ) ) {
+			return CheckoutMoney::campaign_currency_message( $currency );
+		}
+
+		if ( 'gateway_currency' === ( $errors['payment_method'] ?? '' ) ) {
+			return Gateway_API::unsupported_currency_message( $currency );
+		}
+
+		return __( 'Please check the highlighted fields.', 'giftflow' );
+	}
+
+	/**
+	 * ISO 4217 decimals of the campaign currency (2 when the stored code is not a current ISO 4217 code).
+	 *
+	 * @param int $campaign_id Campaign ID (0 = the Default Currency).
+	 * @return int
+	 */
+	public static function currency_exponent( $campaign_id = 0 ) {
+		$exponent = CheckoutMoney::exponent( CheckoutMoney::campaign_currency( (int) $campaign_id ) );
+
+		return is_wp_error( $exponent ) ? 2 : (int) $exponent;
+	}
+
+	/**
+	 * Enabled gateways that do not support the campaign currency (filter giftflow_gateway_supports_currency).
+	 *
+	 * @param int $campaign_id Campaign ID (0 = the Default Currency).
+	 * @return string[]
+	 */
+	public static function currency_unsupported_gateway_ids( $campaign_id = 0 ) {
+		$ids      = array();
+		$currency = CheckoutMoney::campaign_currency( (int) $campaign_id );
+
+		foreach ( array_keys( self::enabled_gateway_map() ) as $id ) {
+			if ( ! Gateway_API::supports_currency( (string) $id, $currency ) ) {
+				$ids[] = (string) $id;
+			}
+		}
+
+		return $ids;
 	}
 
 	/**
@@ -1586,8 +1654,8 @@ class Donation_Form_V2 extends Base {
 			}
 		}
 
-		// Per-gateway currency through giftflow_{id}_currency. Stripe and PayPal keep their existing filters.
-		$currency = Gateway_API::gateway_currency( $gateway_id );
+		// Campaign currency rule: every gateway charges in the currency of the campaign.
+		$currency = Gateway_API::gateway_currency( $gateway_id, (int) $fields['campaign_id'] );
 
 		$type = (string) $fields['donation_type'];
 
@@ -2120,10 +2188,12 @@ class Donation_Form_V2 extends Base {
 	/**
 	 * Gateway list for the config. Each entry carries its own supports flags.
 	 *
+	 * @param string $currency Campaign currency.
 	 * @return array
 	 */
-	private static function gateways_for_config() {
-		$list = array();
+	private static function gateways_for_config( $currency = '' ) {
+		$list     = array();
+		$currency = '' !== (string) $currency ? (string) $currency : CheckoutMoney::default_currency();
 
 		foreach ( self::enabled_gateway_map() as $id => $gateway ) {
 			$item = array(
@@ -2132,6 +2202,12 @@ class Donation_Form_V2 extends Base {
 				'description' => (string) $gateway->get_description(),
 				'supports'    => (array) $gateway->get_supports(),
 			);
+
+			// A gateway that cannot take the campaign currency stays listed, disabled, with the reason.
+			if ( ! Gateway_API::supports_currency( (string) $id, $currency ) ) {
+				$item['currencyUnsupported'] = true;
+				$item['currencyReason']      = Gateway_API::unsupported_currency_message( $currency );
+			}
 
 			// Publishable key is public by design (Stripe.js needs it in the browser). Never the secret key.
 			if ( 'stripe' === $id && method_exists( $gateway, 'get_publishable_key' ) ) {

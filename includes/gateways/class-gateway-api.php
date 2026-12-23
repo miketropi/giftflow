@@ -108,29 +108,85 @@ final class Gateway_API {
 	}
 
 	/**
-	 * Currency a donation to this gateway is recorded in.
+	 * Currency a donation to this gateway is charged in: the currency of the campaign. Without a campaign (page-level
+	 * scripts outside a campaign), the site's Default Currency.
 	 *
-	 * Defaults to the site currency. Each gateway can change it through its own filter
-	 * (`giftflow_{id}_currency`), which keeps the existing Stripe and PayPal filters working.
+	 * The per-gateway filters (`giftflow_{id}_currency`, including `giftflow_stripe_currency` and
+	 * `giftflow_paypal_currency`) are deprecated since 1.5.0 and no longer change the currency: a campaign has one
+	 * currency, and a gateway that cannot take it is turned off through `giftflow_gateway_supports_currency`
+	 * instead. A callback still hooked to an old filter gets a notice.
 	 *
-	 * @param string $gateway_id Gateway ID.
-	 * @return string
+	 * @param string $gateway_id  Gateway ID.
+	 * @param int    $campaign_id Campaign ID (0 = no campaign).
+	 * @return string Upper-case currency code.
 	 */
-	public static function gateway_currency( $gateway_id ) {
-		$default = (string) giftflow_get_current_currency();
-		$filter  = self::currency_filter_name( $gateway_id );
+	public static function gateway_currency( $gateway_id, $campaign_id = 0 ) {
+		$filter = self::currency_filter_name( $gateway_id );
 
-		if ( '' === $filter ) {
-			return $default;
+		if ( '' !== $filter && function_exists( 'has_filter' ) && has_filter( $filter ) && function_exists( '_deprecated_hook' ) ) {
+			_deprecated_hook(
+				esc_html( $filter ),
+				'1.5.0',
+				'giftflow_gateway_supports_currency',
+				esc_html__( 'GiftFlow uses the Default Currency for every gateway. This filter no longer changes the currency.', 'giftflow' )
+			);
 		}
 
+		return \GiftFlow\Services\CheckoutMoney::campaign_currency( (int) $campaign_id );
+	}
+
+	/**
+	 * Campaign shown on the current page: the queried campaign on a single campaign page, else 0. Page-level
+	 * gateway scripts (for example the PayPal SDK, which takes one currency per page) use its currency.
+	 *
+	 * @return int
+	 */
+	public static function page_campaign_id() {
+		if ( ! function_exists( 'is_singular' ) || ! is_singular( 'campaign' ) ) {
+			return 0;
+		}
+
+		return (int) get_queried_object_id();
+	}
+
+	/**
+	 * Whether a gateway can take payments in a currency.
+	 *
+	 * @param string      $gateway_id Gateway ID.
+	 * @param string|null $currency   Currency code. Defaults to the site's Default Currency.
+	 * @return bool
+	 */
+	public static function supports_currency( $gateway_id, $currency = null ) {
+		$currency = null === $currency
+			? \GiftFlow\Services\CheckoutMoney::default_currency()
+			: \GiftFlow\Services\CheckoutMoney::normalize_currency( $currency );
+
 		/**
-		 * Filters the currency used for donations through one gateway.
+		 * Filters whether a gateway supports a currency. Gateways that cannot take the campaign currency return
+		 * false: donation form v2 then disables them with a message, and the server refuses them.
 		 *
-		 * @param string $currency   Currency code. Defaults to the site currency.
+		 * @since 1.5.0
+		 *
+		 * @param bool   $supported  Default true.
 		 * @param string $gateway_id Gateway ID.
+		 * @param string $currency   Upper-case currency code.
 		 */
-		return (string) apply_filters( $filter, $default, self::sanitize_slug( (string) $gateway_id ) );
+		return (bool) apply_filters( 'giftflow_gateway_supports_currency', true, self::sanitize_slug( (string) $gateway_id ), $currency );
+	}
+
+	/**
+	 * Donor message for a gateway that does not support the currency.
+	 *
+	 * @param string|null $currency Currency code. Defaults to the site's Default Currency.
+	 * @return string
+	 */
+	public static function unsupported_currency_message( $currency = null ) {
+		$currency = null === $currency
+			? \GiftFlow\Services\CheckoutMoney::default_currency()
+			: \GiftFlow\Services\CheckoutMoney::normalize_currency( $currency );
+
+		/* translators: %s: currency code, for example JPY. */
+		return sprintf( __( 'This payment method does not support %s.', 'giftflow' ), $currency );
 	}
 
 	/**

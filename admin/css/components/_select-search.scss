@@ -26,8 +26,8 @@
     }
 
     &:focus {
-      border-color: var(--gfh-theme, #2271b1);
-      box-shadow: 0 0 0 1px var(--gfh-theme, #2271b1);
+      border-color: var(--gfh-theme);
+      box-shadow: 0 0 0 1px var(--gfh-theme);
     }
   }
 
@@ -40,7 +40,7 @@
 
   &__value-text {
     color: var(--gfh-text, #1d2327);
-    font-size: 0.875rem;
+    font-size: 14px;
     font-weight: 500;
     line-height: 1.4;
     white-space: nowrap;
@@ -50,7 +50,7 @@
 
   &__placeholder {
     color: var(--gfh-text-muted, #646970);
-    font-size: 0.875rem;
+    font-size: 14px;
     line-height: 1.4;
     white-space: nowrap;
     overflow: hidden;
@@ -132,14 +132,14 @@
     background: var(--gfh-bg, #fff);
     border: 1px solid var(--gfh-line-strong, #c3c4c7);
     border-radius: var(--gfh-radius-sm, 6px);
-    font-size: 0.875rem;
+    font-size: 14px;
     color: var(--gfh-text, #1d2327);
     outline: none;
     transition: border-color var(--gfh-dur, 0.2s) var(--gfh-ease, ease), box-shadow var(--gfh-dur, 0.2s) var(--gfh-ease, ease);
 
     &:focus {
-      border-color: var(--gfh-theme, #2271b1);
-      box-shadow: 0 0 0 1px var(--gfh-theme, #2271b1);
+      border-color: var(--gfh-theme);
+      box-shadow: 0 0 0 1px var(--gfh-theme);
     }
 
     &::placeholder {
@@ -190,18 +190,18 @@
     }
 
     &--selected {
-      background: color-mix(in srgb, var(--gfh-theme, #2271b1) 12%, var(--gfh-bg, #fff));
-      color: var(--gfh-theme, #2271b1);
+      background: color-mix(in srgb, var(--gfh-theme) 12%, var(--gfh-bg, #fff));
+      color: var(--gfh-theme);
       font-weight: 600;
 
       .giftflow-select-search__option-label {
-        color: var(--gfh-theme, #2271b1);
+        color: var(--gfh-theme);
       }
     }
   }
 
   &__option-label {
-    font-size: 0.875rem;
+    font-size: 14px;
     font-weight: 500;
     color: var(--gfh-text, #1d2327);
     line-height: 1.4;
@@ -209,7 +209,7 @@
   }
 
   &__option-description {
-    font-size: 0.75rem;
+    font-size: 12px;
     color: var(--gfh-text-muted, #646970);
     line-height: 1.3;
   }
@@ -220,7 +220,7 @@
     gap: 0.75rem;
     padding: 1rem;
     color: var(--gfh-text-muted, #646970);
-    font-size: 0.875rem;
+    font-size: 14px;
     justify-content: center;
   }
 
@@ -228,7 +228,7 @@
     width: 16px;
     height: 16px;
     border: 2px solid var(--gfh-line, #dcdcde);
-    border-top: 2px solid var(--gfh-theme, #2271b1);
+    border-top: 2px solid var(--gfh-theme);
     border-radius: 50%;
     animation: giftflow-select-search-spin 1s linear infinite;
   }
@@ -237,7 +237,7 @@
     padding: 1rem;
     text-align: center;
     color: var(--gfh-text-muted, #646970);
-    font-size: 0.875rem;
+    font-size: 14px;
     font-style: italic;
   }
 
@@ -248,7 +248,7 @@
     border: 1px solid #f0b0b5;
     border-radius: var(--gfh-radius-sm, 6px);
     color: #d63638;
-    font-size: 0.75rem;
+    font-size: 12px;
     font-weight: 600;
     line-height: 1.4;
   }
@@ -328,7 +328,7 @@
 
     &__value-text,
     &__placeholder {
-      font-size: 0.8rem;
+      font-size: 13px;
     }
 
     &__search {
@@ -337,7 +337,7 @@
 
     &__search-input {
       padding: 0.5rem 0.5rem 0.5rem 2.25rem;
-      font-size: 0.8rem;
+      font-size: 13px;
     }
 
     &__option {
@@ -345,21 +345,21 @@
     }
 
     &__option-label {
-      font-size: 0.8rem;
+      font-size: 13px;
     }
 
     &__option-description {
-      font-size: 0.7rem;
+      font-size: 12px;
     }
 
     &__loading {
       padding: 0.875rem;
-      font-size: 0.8rem;
+      font-size: 13px;
     }
 
     &__no-options {
       padding: 0.875rem;
-      font-size: 0.8rem;
+      font-size: 13px;
     }
   }
 }
@@ -373,7 +373,7 @@
 
     &__value-text,
     &__placeholder {
-      font-size: 0.75rem;
+      font-size: 12px;
     }
 
     &__search {
@@ -382,7 +382,7 @@
 
     &__search-input {
       padding: 0.375rem 0.375rem 0.375rem 2rem;
-      font-size: 0.75rem;
+      font-size: 12px;
     }
 
     &__option {
@@ -390,21 +390,21 @@
     }
 
     &__option-label {
-      font-size: 0.75rem;
+      font-size: 12px;
     }
 
     &__option-description {
-      font-size: 0.65rem;
+      font-size: 12px;
     }
 
     &__loading {
       padding: 0.75rem;
-      font-size: 0.75rem;
+      font-size: 12px;
     }
 
     &__no-options {
       padding: 0.75rem;
-      font-size: 0.75rem;
+      font-size: 12px;
     }
   }
 }

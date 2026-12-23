@@ -1,33 +1,48 @@
 // GiftFlow Overview Dashboard Component (inherits --gfh-* from .giftflow-dashboard-view)
+// Layout per the F-15 mockup: KPI row, then the chart beside the sidebar, then recent donations.
+// 20px gutters everywhere; the chart card and the sidebar share the same bottom edge.
 .giftflow-overview {
-  display: grid;
-  grid-template-columns: 1fr 25%;
-  gap: 16px;
+  --gfo-gutter: 20px;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--gfo-gutter);
+  min-width: 0;
   margin-top: 0;
   box-sizing: border-box;
 
-  // Main content area (left column)
-  &__main {
+  // Chart (about 700 of 1080 in the mockup) beside the sidebar (about 360).
+  &__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.94fr) minmax(260px, 1fr);
+    gap: var(--gfo-gutter);
+    align-items: stretch;
+  }
+
+  // White card shared by the chart and the recent donations table.
+  // v3: square cards with a 1px #dcdcde border.
+  &__card {
+    min-width: 0;
+    padding: 18px 20px;
     background: var(--gfh-bg, #fff);
-    border: 1px solid var(--gfh-line, #dcdcde);
-    border-radius: var(--gfh-radius-lg, 8px);
-    padding: 20px;
-    box-shadow: var(--gfh-shade, 0 1px 3px rgba(0, 0, 0, 0.08));
+    border: 1px solid #dcdcde;
+    border-radius: 0;
   }
 
   &__widget-header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 8px;
     margin-bottom: 14px;
+
+    .giftflow-overview__widget-title {
+      margin: 0;
+    }
   }
 
   &__chart {
-    margin: 0 0 16px;
-    padding: 16px;
-    background: var(--gfh-bg-soft, #f6f7f7);
-    border: 1px solid var(--gfh-line, #dcdcde);
-    border-radius: var(--gfh-radius, 4px);
+    display: flex;
+    flex-direction: column;
   }
 
   &__widget-header-btn {
@@ -45,7 +60,7 @@
     transition: color var(--gfh-dur, 0.15s) var(--gfh-ease, ease), border-color var(--gfh-dur, 0.15s) var(--gfh-ease, ease);
 
     &:hover {
-      color: var(--gfh-theme, #2271b1);
+      color: var(--gfh-theme);
       border-color: var(--gfh-line-strong, #c3c4c7);
     }
 
@@ -54,7 +69,7 @@
     }
 
     &:focus-visible {
-      outline: 2px solid var(--gfh-theme, #2271b1);
+      outline: 2px solid var(--gfh-theme);
       outline-offset: 0;
     }
 
@@ -94,7 +109,7 @@
 
     &:hover {
       background: var(--gfh-bg, #fff);
-      border-color: color-mix(in srgb, var(--gfh-theme, #2271b1) 35%, var(--gfh-line, #dcdcde));
+      border-color: color-mix(in srgb, var(--gfh-theme) 35%, var(--gfh-line, #dcdcde));
       box-shadow: var(--gfh-shade-hover, 0 2px 8px rgba(0, 0, 0, 0.12));
     }
   }
@@ -105,7 +120,7 @@
     justify-content: center;
     width: 40px;
     height: 40px;
-    color: var(--gfh-theme, #2271b1);
+    color: var(--gfh-theme);
     background: var(--gfh-bg, #fff);
     border: 1px solid var(--gfh-line, #dcdcde);
     border-radius: var(--gfh-radius, 4px);
@@ -124,7 +139,7 @@
   }
 
   &__stat-value {
-    font-size: 18px;
+    font-size: 16px;
     font-weight: 700;
     color: var(--gfh-text, #1d2327);
     line-height: 1.2;
@@ -196,49 +211,84 @@
   &__sidebar {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: var(--gfo-gutter);
+    min-width: 0;
+
+    // The last widget grows so the sidebar ends on the chart's bottom edge.
+    > :last-child {
+      flex: 1 1 auto;
+    }
   }
 
   &__widget {
-    background: var(--gfh-bg-soft, #f6f7f7);
-    border: 1px solid var(--gfh-line, #dcdcde);
-    border-radius: var(--gfh-radius-lg, 8px);
-    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 18px 20px;
+    background: var(--gfh-bg, #fff);
+    border: 1px solid #dcdcde;
+    border-radius: 0;
   }
 
   &__widget-title {
     margin: 0 0 12px;
-    font-size: 14px;
-    font-weight: 600;
+    font-size: 20px;
+    font-weight: 400;
+    line-height: 1.3;
     color: var(--gfh-text, #1d2327);
   }
 
-  &__widget--actions {
-    background: var(--gfh-bg, #fff);
-    box-shadow: var(--gfh-shade, 0 1px 3px rgba(0, 0, 0, 0.08));
-  }
-
-  // Quick actions
+  // Quick actions: full-width rows, Lucide icon then label.
   &__action-list {
     display: flex;
     flex-direction: column;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      margin: 0;
+    }
+  }
+
+  // Link style (F-18): blue text, underline on hover and focus, no box. <a> and <button> look the same.
+  &__action-link {
+    display: inline-flex;
+    align-items: center;
     gap: 8px;
+    padding: 2px 0;
+    font: inherit;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--gfh-theme);
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
 
-    .button {
-      width: 100%;
-      display: inline-flex !important;
-      align-items: center;
-      justify-content: flex-start;
-      gap: 8px;
-      min-height: 34px;
-      padding: 4px 12px !important;
-      font-size: 13px;
-      font-weight: 500;
-      text-align: left;
+    svg {
+      flex-shrink: 0;
+    }
 
-      &:active {
-        transform: scale(0.98);
-      }
+    &:hover,
+    &:focus-visible {
+      color: var(--gfh-theme-2);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    &:focus {
+      box-shadow: none;
+      outline: none;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--gfh-theme);
+      outline-offset: 2px;
     }
   }
 
@@ -280,7 +330,7 @@
   &__campaign-progress {
     font-size: 12px;
     font-weight: 600;
-    color: var(--gfh-theme, #2271b1);
+    color: var(--gfh-theme);
   }
 
   &__progress-bar {
@@ -295,37 +345,39 @@
     height: 100%;
     background: linear-gradient(
       90deg,
-      var(--gfh-theme, #2271b1) 0%,
-      var(--gfh-theme-2, #135e96) 100%
+      var(--gfh-theme) 0%,
+      var(--gfh-theme-2) 100%
     );
     border-radius: 2px;
     transition: width 0.3s ease;
   }
 
-  // Responsive
+  // Responsive: below 960px the sidebar moves under the chart.
   @media (max-width: 960px) {
-    grid-template-columns: 1fr;
-    gap: 16px;
+    &__row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    &__sidebar > :last-child {
+      flex: 0 0 auto;
+    }
 
     &__stats {
       grid-template-columns: 1fr;
       gap: 8px;
     }
-
-    &__main,
-    &__widget {
-      padding: 14px;
-    }
   }
 
   @media (max-width: 480px) {
+    --gfo-gutter: 12px;
+
     &__title {
-      font-size: 15px;
+      font-size: 14px;
     }
 
-    &__main,
+    &__card,
     &__widget {
-      padding: 10px;
+      padding: 12px;
     }
 
     &__stat-card {
@@ -382,142 +434,196 @@
 }
 
 // Chart styles
-.giftflow-chart-container {
-  width: 100%;
-}
-
 .giftflow-chart-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 8px 16px;
   margin-bottom: 12px;
-  gap: 12px;
+  // Section size (20px) set on the header; the title inherits it. The :where() reset beats core's
+  // "h3 { font-size: 1.3em }" without adding weight, so legend items keep their own 12px.
+  font-size: var(--gfh-fs-section, 20px);
+
+  :where(h3) {
+    font-size: inherit;
+  }
 
   &__title {
     margin: 0;
-    font-size: 14px;
-    font-weight: 600;
+    font-weight: 400;
+    line-height: 1.3;
     color: var(--gfh-text, #1d2327);
   }
 
-  &__periods {
-    display: flex;
-    gap: 0;
-    border: 1px solid var(--gfh-line, #dcdcde);
-    border-radius: var(--gfh-radius, 4px);
-    overflow: hidden;
-  }
-
-  &__period {
-    display: inline-flex;
-    align-items: center;
-    padding: 4px 10px;
-    font-size: 12px;
-    font-weight: 500;
+  // The period reads as part of the title ("last 7 days") but is a native select.
+  // Scoped under the view so it outranks core's ".wp-core-ui select:focus".
+  .giftflow-dashboard-view &__period-select {
+    min-height: 0;
+    padding: 0 22px 0 2px;
     font-family: inherit;
-    color: var(--gfh-text-secondary, #50575e);
-    background: var(--gfh-bg, #fff);
-    border: none;
+    font-size: inherit;
+    font-weight: inherit;
+    line-height: inherit;
+    color: inherit;
+    vertical-align: baseline;
+    background-color: transparent;
+    background-position: right 2px top 55%;
+    border: 0;
+    border-bottom: 1px dashed var(--gfh-line-strong, #c3c4c7);
+    border-radius: 0;
+    box-shadow: none;
     cursor: pointer;
-    white-space: nowrap;
-    line-height: 1.5;
-    transition: background var(--gfh-dur, 0.15s) var(--gfh-ease, ease), color var(--gfh-dur, 0.15s) var(--gfh-ease, ease);
-
-    & + & {
-      border-left: 1px solid var(--gfh-line, #dcdcde);
-    }
 
     &:hover {
-      background: var(--gfh-bg-soft, #f6f7f7);
-      color: var(--gfh-text, #1d2327);
+      color: var(--gfh-theme);
+    }
+
+    &:focus {
+      color: inherit;
+      border-color: var(--gfh-theme);
+      box-shadow: none;
     }
 
     &:focus-visible {
-      outline: 2px solid var(--gfh-theme, #2271b1);
-      outline-offset: -2px;
-      border-radius: 0;
+      outline: 2px solid var(--gfh-theme);
+      outline-offset: 2px;
     }
+  }
 
-    &--active {
-      background: var(--gfh-theme, #2271b1);
-      color: #fff;
-      font-weight: 600;
+  &__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
 
-      &:hover {
-        background: var(--gfh-theme-2, #135e96);
-        color: #fff;
-      }
-    }
+  &__legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 12px;
+    color: var(--gfh-text-muted, #646970);
+  }
+
+  // Square chips (F-17): one per currency, plus grey for the donor columns.
+  &__legend-swatch {
+    display: inline-block;
+    flex-shrink: 0;
+    width: 10px;
+    height: 10px;
   }
 }
 
+.giftflow-chart-container {
+  display: flex;
+  flex: 1 1 auto;
+  width: 100%;
+  flex-direction: column;
+  min-height: 0;
+}
+
+// The chart fills the card down to the footer, so the card can end on the sidebar's bottom edge.
+// The canvas is taken out of the flow so its size never feeds back into the wrapper's height.
 .giftflow-chart-wrapper {
   position: relative;
-  height: 300px;
+  flex: 1 1 auto;
+  min-height: 180px;
   margin-bottom: 0;
 
-  @media (min-width: 782px) {
-    height: 400px;
+  canvas {
+    position: absolute;
+    inset: 0;
+  }
+}
+
+// Brush band (F-17): mini chart of the whole period with a draggable range window.
+.giftflow-chart-brush {
+  position: relative;
+  flex: 0 0 auto;
+  height: 40px;
+  margin-top: 12px;
+  background: #f6f7f7;
+  border: 1px solid #dcdcde;
+
+  &__mini {
+    position: absolute;
+    inset: 4px 0;
+
+    canvas {
+      position: absolute;
+      inset: 0;
+    }
+  }
+
+  &__track {
+    position: absolute;
+    inset: 0;
+  }
+
+  &__window {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    min-width: 12px;
+    cursor: grab;
+    touch-action: none;
+    background: color-mix(in srgb, var(--gfh-theme) 8%, transparent);
+    border-right: 1px solid #8c8f94;
+    border-left: 1px solid #8c8f94;
+
+    &:active {
+      cursor: grabbing;
+    }
+  }
+
+  &__handle {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    width: 6px;
+    cursor: ew-resize;
+    touch-action: none;
+    background: #8c8f94;
+
+    &--start {
+      left: -4px;
+    }
+
+    &--end {
+      right: -4px;
+    }
+
+    &:hover {
+      background: #50575e;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--gfh-theme);
+      outline-offset: 2px;
+    }
   }
 }
 
 .giftflow-chart-footer {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: 10px 16px;
-  margin-top: 8px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 12px;
   font-size: 12px;
   color: var(--gfh-text-muted, #646970);
 
-  &__legend {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  &__legend-swatch {
-    display: inline-block;
-    width: 10px;
-    height: 10px;
-    border-radius: 2px;
-    flex-shrink: 0;
-
-    &--donations {
-      background: var(--gfh-chart-donations, #007017);
-    }
-
-    &--donors {
-      background: var(--gfh-chart-donors, #2271b1);
-    }
-  }
-
   &__cache {
-    margin-left: auto;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
+    color: var(--gfh-text-muted, #868e96);
   }
 
   &__refresh-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 2px 8px;
-    font-size: 11px;
-    font-weight: 500;
-    font-family: inherit;
-    cursor: pointer;
-    border-radius: var(--gfh-radius-sm, 2px);
-    border: 1px solid var(--gfh-line, #dcdcde);
-    background: var(--gfh-bg, #fff);
-    color: var(--gfh-theme, #2271b1);
-    transition: background var(--gfh-dur, 0.15s) var(--gfh-ease, ease), border-color var(--gfh-dur, 0.15s) var(--gfh-ease, ease);
-
-    &:hover {
-      background: var(--gfh-bg-soft, #f6f7f7);
-      border-color: var(--gfh-theme, #2271b1);
-    }
+    margin-left: auto;
   }
 }
 
@@ -535,7 +641,7 @@
     width: 36px;
     height: 36px;
     border: 3px solid var(--gfh-bg-muted, #f0f0f1);
-    border-top: 3px solid var(--gfh-theme, #2271b1);
+    border-top: 3px solid var(--gfh-theme);
     border-radius: 50%;
     animation: giftflow-chart-spin 1s linear infinite;
     margin-bottom: 12px;
@@ -572,7 +678,7 @@
 
   h4 {
     margin: 0 0 6px;
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 600;
     color: #d63638;
   }
@@ -586,7 +692,7 @@
   }
 
   &__retry {
-    background: var(--gfh-theme, #2271b1);
+    background: var(--gfh-theme);
     color: #fff;
     border: none;
     border-radius: var(--gfh-radius, 4px);
@@ -598,7 +704,7 @@
     transition: background var(--gfh-dur, 0.15s) var(--gfh-ease, ease);
 
     &:hover {
-      background: var(--gfh-theme-2, #135e96);
+      background: var(--gfh-theme-2);
     }
 
     &:active {
@@ -627,7 +733,7 @@
 
   h4 {
     margin: 0 0 6px;
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 600;
     color: var(--gfh-text, #1d2327);
   }

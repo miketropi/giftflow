@@ -53,6 +53,10 @@ class Plugin {
 		$this->register_services_from_filter();
 		$this->boot_registered_modules();
 
+		// Campaign currency: stored on create, guarded by the lock.
+		\GiftFlow\Services\CampaignCurrency::init();
+		\GiftFlow\Services\CampaignCurrency::register_migration();
+
 		add_action( 'init', array( $this, 'on_init' ) );
 		add_action( 'init', array( $this, 'load_textdomain' ) );
 		add_filter( 'block_categories_all', array( $this, 'register_block_category' ) );

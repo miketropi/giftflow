@@ -97,10 +97,30 @@ class AssetLoader extends AbstractModule {
 				'rest_nonce'      => wp_create_nonce( 'wp_rest' ),
 				'admin_url'       => admin_url(),
 				'currency_symbol' => giftflow_get_global_currency_symbol(),
+				'default_currency' => strtoupper( (string) giftflow_get_current_currency() ),
 				'docs_url'        => trailingslashit( 'https://giftflow-doc.beplus-agency.cloud' ),
 				'support_url'     => 'https://giftflow.beplus-agency.cloud/contact',
+				'changelog_url'   => 'https://wordpress.org/plugins/giftflow/#developers',
+				'system_info'     => function_exists( 'giftflow_get_dashboard_system_info' ) && $this->is_dashboard_screen()
+					? giftflow_get_dashboard_system_info()
+					: array(),
 			)
 		);
+	}
+
+	/**
+	 * Whether the current admin screen is the GiftFlow dashboard (the only screen that shows system info).
+	 *
+	 * @return bool
+	 */
+	private function is_dashboard_screen(): bool {
+		if ( ! function_exists( 'get_current_screen' ) ) {
+			return false;
+		}
+
+		$screen = get_current_screen();
+
+		return is_object( $screen ) && isset( $screen->id ) && false !== strpos( (string) $screen->id, 'giftflow-dashboard' );
 	}
 
 	/**

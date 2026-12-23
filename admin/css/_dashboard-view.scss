@@ -2,33 +2,67 @@
  * GiftFlow — Dashboard (React) layout aligned with WP 2026 admin style
  */
 
+// UI accent (F-18): the admin colour scheme chosen in the user's profile. Links, buttons, tabs,
+// focus rings, progress bars and active states use these tokens only. Set on body because
+// WordPress sets the scheme variables on body.admin-color-*, and dropdowns render in a portal
+// outside the dashboard root. The fallbacks are core's default scheme, for admin pages that do not
+// load the scheme variables; this is the only place an accent hex appears.
+body {
+  --gfh-theme: var(--wp-admin-theme-color, #2271b1);
+  --gfh-theme-2: var(--wp-admin-theme-color-darker-10, #135e96);
+  --gfh-theme-3: var(--wp-admin-theme-color-darker-20, #0a4b78);
+}
+
 .giftflow-dashboard-view {
+  // Chart colours (F-18, revised by the user): the 1st currency uses the scheme accent; the others
+  // use distinct WordPress colours so series never look alike. Read by DonationsOverviewChart.jsx.
+  --gfh-chart-series-1: var(--gfh-theme);
+  --gfh-chart-series-2: #1d2327;
+  --gfh-chart-series-3: #00a32a;
+  --gfh-chart-series-4: #d63638;
+  --gfh-chart-series-5: #dba617;
+  --gfh-chart-donors: #dcdcde;
+  --gfh-chart-donor-label: #646970;
+  --gfh-chart-axis: #646970;
+  --gfh-chart-grid: #f0f0f1;
+  --gfh-chart-tooltip-bg: rgba(29, 35, 39, 0.92);
+  --gfh-chart-tooltip-text: #f0f0f1;
+
   --gfh-bg: #fff;
   --gfh-bg-soft: #f6f7f7;
   --gfh-bg-muted: #f0f0f1;
   --gfh-line: #dcdcde;
   --gfh-line-strong: #c3c4c7;
+  // v3 (F-16): cards are square with a 1px #dcdcde border; hairlines inside cards are #f0f0f1.
+  --gfh-line-soft: #dcdcde;
+  // F-15 step 8: system fonts only, no font files. Monospace for amounts, dates and percentages.
+  --gfh-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --gfh-font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --gfh-bg-subtle: #f6f7f7;
+  --gfh-line-faint: #f0f0f1;
+  // v3 type scale: 12 meta, 13 controls and table, 14 body, 16 lead, 20 section, 28 KPI and page title.
+  --gfh-fs-meta: 12px;
+  --gfh-fs-control: 13px;
+  --gfh-fs-body: 14px;
+  --gfh-fs-lead: 16px;
+  --gfh-fs-section: 20px;
+  --gfh-fs-kpi: 28px;
   --gfh-text: #1d2327;
   --gfh-text-secondary: #50575e;
   --gfh-text-muted: #646970;
-  --gfh-theme: var(--wp-admin-theme-color, #2271b1);
-  --gfh-theme-2: var(--wp-admin-theme-color-darker-10, #135e96);
-  --gfh-theme-3: var(--wp-admin-theme-color-darker-20, #0a4b78);
-  --gfh-radius: 4px;
+  --gfh-radius: 0;
   --gfh-radius-sm: 2px;
-  --gfh-radius-lg: 2px;
+  --gfh-radius-lg: 0;
   --gfh-ease: cubic-bezier(0.4, 0, 0.2, 1);
   --gfh-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --gfh-dur: 0.15s;
   --gfh-dur-slow: 0.25s;
   --gfh-shade: 0 1px 3px rgba(0, 0, 0, 0.08);
-  --gfh-chart-donations: #007017;
-  --gfh-chart-donors: var(--gfh-theme);
 
   // margin: 12px 20px 20px 2px; 
   padding: 0;
   font-size: 13px;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", sans-serif;
+  font-family: var(--gfh-font-sans);
   line-height: 1.5;
   color: var(--gfh-text-secondary);
   -webkit-font-smoothing: antialiased;
@@ -39,10 +73,49 @@
     box-sizing: border-box;
   }
 
+  .__monospace {
+    font-family: var(--gfh-font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
   &__shell {
     display: flex;
     flex-direction: column;
     gap: 16px;
+  }
+
+  // ---- Page header (F-15): title, date, primary action ----
+  &__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px 20px;
+  }
+
+  &__header-title {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1.2;
+    color: var(--gfh-text);
+  }
+
+  &__header-subtitle {
+    margin: 6px 0 0;
+    font-size: 14px;
+    color: var(--gfh-text-muted);
+  }
+
+  &__header-main {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  &__header-date {
+    margin: 6px 0 0;
+    font-size: 14px;
+    color: var(--gfh-text-muted);
   }
 
   // ---- Tabs ----
@@ -98,7 +171,7 @@
     min-width: 20px;
     height: 20px;
     padding: 0 5px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--gfh-text-muted);
     background: var(--gfh-bg-muted);
@@ -237,3 +310,90 @@
     }
   }
 }
+
+// Buttons (v3): Gutenberg style. 36px tall (28px small), 2px corners,
+// primary var(--gfh-theme) with white text, secondary white with a var(--gfh-theme) border and text.
+.giftflow-dashboard-view .giftflow-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0 12px;
+  font-family: var(--gfh-font-sans);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1;
+  color: var(--gfh-theme);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  background: #fff;
+  border: 1px solid var(--gfh-theme);
+  border-radius: 2px;
+  box-shadow: none;
+  transition: background-color var(--gfh-dur) var(--gfh-ease), color var(--gfh-dur) var(--gfh-ease);
+
+  &:hover {
+    color: var(--gfh-theme-2);
+    background: #f6f7f7;
+    border-color: var(--gfh-theme-2);
+  }
+
+  &:focus {
+    color: var(--gfh-theme-2);
+    box-shadow: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--gfh-theme);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  &--primary {
+    color: #fff;
+    background: var(--gfh-theme);
+
+    &:hover,
+    &:focus {
+      color: #fff;
+      background: var(--gfh-theme-2);
+      border-color: var(--gfh-theme-2);
+    }
+  }
+
+  &--small {
+    height: 28px;
+    min-height: 28px;
+    padding: 0 10px;
+  }
+
+  &--block {
+    justify-content: flex-start;
+    width: 100%;
+  }
+
+  // Looks like a link, behaves like a button (Copy system info).
+  &--link {
+    height: auto;
+    min-height: 0;
+    padding: 0;
+    color: var(--gfh-theme);
+    background: none;
+    border: 0;
+
+    &:hover,
+    &:focus {
+      color: var(--gfh-theme-2);
+      text-decoration: underline;
+      background: none;
+    }
+  }
+}
+

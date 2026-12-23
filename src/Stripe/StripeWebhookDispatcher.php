@@ -980,6 +980,7 @@ final class StripeWebhookDispatcher {
 			'_payment_method',
 			'_donation_type',
 			'_recurring_interval',
+			'_giftflow_payment_currency', // A renewal is charged in the parent's currency.
 			StripeDonationBinding::META_ACCOUNT,
 			StripeDonationBinding::META_BINDING,
 		);

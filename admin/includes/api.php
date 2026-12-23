@@ -156,8 +156,8 @@ function giftflow_get_campaigns( $request ) {
 			$percentage    = giftflow_get_campaign_progress_percentage( get_the_ID() );
 
 			// convert to currency.
-			$__goal_amount   = giftflow_render_currency_formatted_amount( $goal_amount, 2, null, '', false );
-			$__raised_amount = giftflow_render_currency_formatted_amount( $raised_amount, 2, null, '', false );
+			$__goal_amount   = giftflow_render_currency_formatted_amount( $goal_amount, 2, giftflow_get_campaign_currency( get_the_ID() ), '', false );
+			$__raised_amount = giftflow_render_currency_formatted_amount( $raised_amount, 2, giftflow_get_campaign_currency( get_the_ID() ), '', false );
 
 			$campaigns[] = array(
 				'id'              => strval( get_the_ID() ),
@@ -168,6 +168,7 @@ function giftflow_get_campaigns( $request ) {
 				'start_date'      => get_post_meta( get_the_ID(), '_start_date', true ),
 				'end_date'        => get_post_meta( get_the_ID(), '_end_date', true ),
 				'status'          => get_post_meta( get_the_ID(), '_status', true ),
+				'currency'        => giftflow_get_campaign_currency( get_the_ID() ),
 				'link'            => get_the_permalink(),
 				// Add more fields as needed, e.g. goal, raised, percent, etc.
 				'percentage'      => $percentage,
@@ -189,12 +190,16 @@ function giftflow_get_campaigns( $request ) {
  * @return WP_REST_Response The response object.
  */
 function giftflow_get_dashboard_overview() {
-	$total_raised = giftflow_get_total_donations_amount();
-	$data         = array(
-		'total_raised'           => $total_raised,
-		'__total_raised'         => giftflow_render_currency_formatted_amount( $total_raised, 2, null, '', false ),
+	// One total per currency: total_raised is null as soon as two currencies exist.
+	$raised = giftflow_get_dashboard_total_raised();
+	$data   = array(
+		'total_raised'           => $raised['total_raised'],
+		'totals_by_currency'     => $raised['totals_by_currency'],
+		'__total_raised'         => $raised['formatted'],
 		'total_active_campaigns' => giftflow_get_total_campaigns_by_status( 'active' ),
 		'total_donors'           => giftflow_get_total_donors_count(),
+		'donors_who_gave'        => giftflow_get_donors_who_gave_count(),
+		'campaigns_ending_month' => giftflow_get_campaigns_ending_this_month_count(),
 		'recent_donations'       => giftflow_get_recent_donations(),
 	);
 	return rest_ensure_response( $data );

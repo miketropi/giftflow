@@ -23,6 +23,10 @@ if ( count( $donation_types ) === 0 ) {
 // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
 $no_payment_methods = count( $gateways ) === 0;
 
+// Currency of the campaign (set by the shortcode; filtered atts may leave it out).
+// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound
+$currency = ! empty( $currency ) ? (string) $currency : giftflow_get_campaign_currency( $campaign_id );
+
 // is user logged in.
 ?>
 
@@ -44,7 +48,7 @@ $no_payment_methods = count( $gateways ) === 0;
 				<div class="donation-form__campaign-progress">
 					<?php
 					// Translators: %1$s is the amount raised, %2$s is the goal amount.
-					echo wp_kses_post( sprintf( __( '%1$s raised from %2$s goal', 'giftflow' ), giftflow_render_currency_formatted_amount( $raised_amount ), giftflow_render_currency_formatted_amount( $goal_amount ) ) );
+					echo wp_kses_post( sprintf( __( '%1$s raised from %2$s goal', 'giftflow' ), giftflow_render_currency_formatted_amount( $raised_amount, 2, $currency ), giftflow_render_currency_formatted_amount( $goal_amount, 2, $currency ) ) );
 					?>
 				</div>
 			</div>
@@ -133,14 +137,14 @@ $no_payment_methods = count( $gateways ) === 0;
 								</span>
 								<span class="notification-message-min">
 									<?php esc_html_e( 'The minimum amount you can donate is', 'giftflow' ); ?>
-									<strong class="gfw-monofont"><?php echo wp_kses_post( giftflow_render_currency_formatted_amount( $min_amount ) ); ?></strong>.
+									<strong class="gfw-monofont"><?php echo wp_kses_post( giftflow_render_currency_formatted_amount( $min_amount, 2, $currency ) ); ?></strong>.
 								</span>
 								<span class="notification-message-max">
 									<?php esc_html_e( 'The maximum amount you can donate is', 'giftflow' ); ?>
 									<strong class="gfw-monofont">
 										<?php
 										if ( $max_amount ) {
-											echo wp_kses_post( giftflow_render_currency_formatted_amount( $max_amount ) );
+											echo wp_kses_post( giftflow_render_currency_formatted_amount( $max_amount, 2, $currency ) );
 										} else {
 											esc_html_e( 'unlimited', 'giftflow' );
 										}
@@ -201,7 +205,7 @@ $no_payment_methods = count( $gateways ) === 0;
 										type="button" 
 										class="donation-form__preset-amount" 
 										data-amount="<?php echo esc_attr( $amount['amount'] ); ?>">
-										<?php echo wp_kses_post( giftflow_render_currency_formatted_amount( $amount['amount'] ) ); ?>
+										<?php echo wp_kses_post( giftflow_render_currency_formatted_amount( $amount['amount'], 2, $currency ) ); ?>
 									</button>
 								<?php endforeach; ?>
 							</div>
@@ -350,6 +354,7 @@ $no_payment_methods = count( $gateways ) === 0;
 				<div class="donation-form__step-actions">
 					<?php // hidden fields campaign id, wp nonce, form nonce, recurring interval. ?>
 					<input type="hidden" name="campaign_id" value="<?php echo esc_attr( $campaign_id ); ?>">
+					<input type="hidden" name="currency" value="<?php echo esc_attr( $currency ); ?>">
 					<input type="hidden" name="wp_nonce" value="<?php echo esc_attr( wp_create_nonce( 'giftflow_donation_form' ) ); ?>">
 					<input type="hidden" name="recurring_interval" value="<?php echo esc_attr( $recurring_interval ); ?>">
 
