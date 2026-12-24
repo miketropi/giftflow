@@ -14,17 +14,19 @@ body {
 }
 
 .giftflow-dashboard-view {
-  // Chart colours (F-18, revised by the user): the 1st currency uses the scheme accent; the others
-  // use distinct WordPress colours so series never look alike. Read by DonationsOverviewChart.jsx.
-  --gfh-chart-series-1: var(--gfh-theme);
-  --gfh-chart-series-2: #1d2327;
-  --gfh-chart-series-3: #00a32a;
-  --gfh-chart-series-4: #d63638;
-  --gfh-chart-series-5: #dba617;
-  --gfh-chart-donors: #dcdcde;
-  --gfh-chart-donor-label: #646970;
-  --gfh-chart-axis: #646970;
-  --gfh-chart-grid: #f0f0f1;
+  // Chart colours (F-22, revised for readability on white): 600 shades with at least 3:1 contrast,
+  // repeating after the fifth. The UI accent stays on the scheme. Read by DonationsOverviewChart.jsx.
+  --gfh-chart-series-1: #4f46e5;
+  --gfh-chart-series-2: #0d9488;
+  --gfh-chart-series-3: #d97706;
+  --gfh-chart-series-4: #e11d48;
+  --gfh-chart-series-5: #7c3aed;
+  --gfh-chart-donors: #cbd5e1;
+  // Tick labels, legend text and donor counts.
+  --gfh-chart-text: #475569;
+  --gfh-chart-donor-label: var(--gfh-chart-text);
+  --gfh-chart-axis: var(--gfh-chart-text);
+  --gfh-chart-grid: #e2e8f0;
   --gfh-chart-tooltip-bg: rgba(29, 35, 39, 0.92);
   --gfh-chart-tooltip-text: #f0f0f1;
 
@@ -37,7 +39,8 @@ body {
   --gfh-line-soft: #dcdcde;
   // F-15 step 8: system fonts only, no font files. Monospace for amounts, dates and percentages.
   --gfh-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --gfh-font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  // F-23: the one monospace family of the dashboard.
+  --gfh-font-mono: "Courier New", Courier, monospace;
   --gfh-bg-subtle: #f6f7f7;
   --gfh-line-faint: #f0f0f1;
   // v3 type scale: 12 meta, 13 controls and table, 14 body, 16 lead, 20 section, 28 KPI and page title.
@@ -73,8 +76,10 @@ body {
     box-sizing: border-box;
   }
 
+  // F-23: the dashboard's monospace text is Courier New, bold (700).
   .__monospace {
-    font-family: var(--gfh-font-mono);
+    font-family: "Courier New", Courier, monospace;
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
   }
 

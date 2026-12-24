@@ -96,6 +96,7 @@ class AssetLoader extends AbstractModule {
 				'nonce'           => wp_create_nonce( 'giftflow_admin_nonce' ),
 				'rest_nonce'      => wp_create_nonce( 'wp_rest' ),
 				'admin_url'       => admin_url(),
+				'user_id'         => get_current_user_id(),
 				'currency_symbol' => giftflow_get_global_currency_symbol(),
 				'default_currency' => strtoupper( (string) giftflow_get_current_currency() ),
 				'docs_url'        => trailingslashit( 'https://giftflow-doc.beplus-agency.cloud' ),

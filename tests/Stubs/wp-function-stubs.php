@@ -427,6 +427,11 @@ function get_post_meta( $post_id, $key = '', $single = false ) {
 function update_post_meta( $post_id, $key, $value ) {
 	$GLOBALS['gf_stub_meta'][ (int) $post_id ][ $key ] = $value;
 
+	// Tests that also keep the rows in SQLite (SqliteWpdbTestCase) mirror the write there.
+	if ( isset( $GLOBALS['gf_stub_meta_write_hook'] ) && is_callable( $GLOBALS['gf_stub_meta_write_hook'] ) ) {
+		call_user_func( $GLOBALS['gf_stub_meta_write_hook'], (int) $post_id, (string) $key, $value );
+	}
+
 	return true;
 }
 
@@ -916,5 +921,69 @@ if ( ! function_exists( 'get_avatar_url' ) ) {
 	 */
 	function get_avatar_url( $id_or_email, $args = array() ) {
 		return 'https://avatar.test/' . md5( strtolower( trim( (string) $id_or_email ) ) ) . '?d=' . ( $args['default'] ?? 'mm' );
+	}
+}
+
+if ( ! function_exists( 'esc_html_e' ) ) {
+	/**
+	 * Echo translated, escaped text.
+	 *
+	 * @param string $text   Text.
+	 * @param string $domain Text domain.
+	 * @return void
+	 */
+	function esc_html_e( $text, $domain = 'default' ) {
+		echo esc_html( $text ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the stub above.
+	}
+}
+
+if ( ! function_exists( 'esc_url' ) ) {
+	/**
+	 * Escape a URL (unit-test stub: HTML-escape only).
+	 *
+	 * @param string $url URL.
+	 * @return string
+	 */
+	function esc_url( $url ) {
+		return htmlspecialchars( (string) $url, ENT_QUOTES, 'UTF-8' );
+	}
+}
+
+if ( ! function_exists( 'esc_js' ) ) {
+	/**
+	 * Escape text for an inline script string (unit-test stub).
+	 *
+	 * @param string $text Text.
+	 * @return string
+	 */
+	function esc_js( $text ) {
+		return addslashes( (string) $text );
+	}
+}
+
+if ( ! function_exists( 'wp_create_nonce' ) ) {
+	/**
+	 * A fixed nonce for unit tests.
+	 *
+	 * @param string|int $action Nonce action.
+	 * @return string
+	 */
+	function wp_create_nonce( $action = -1 ) {
+		return 'nonce-' . $action;
+	}
+}
+
+if ( ! function_exists( 'wp_nonce_field' ) ) {
+	/**
+	 * Echo a hidden nonce field (unit-test stub).
+	 *
+	 * @param string|int $action Nonce action.
+	 * @param string     $name   Field name.
+	 * @return string
+	 */
+	function wp_nonce_field( $action = -1, $name = '_wpnonce' ) {
+		$field = '<input type="hidden" name="' . esc_attr( $name ) . '" value="' . esc_attr( wp_create_nonce( $action ) ) . '" />';
+		echo $field; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts.
+		return $field;
 	}
 }

@@ -202,6 +202,29 @@ The "Campaigns Tracking" widget shows campaigns the admin picks, stored per user
 | `giftflow_campaign_grid_query_args` | Filter | Modify campaign grid query args |
 | `giftflow_post_type.registered` | Action | Fires after post type registration |
 | `giftflow_recurring_status_labels` | Filter | Labels for recurring statuses on the donor's My Donations list. See below. |
+| `giftflow_donation_box_sections` | Action | Sections inside the donation's Transaction Details box. See below. |
+
+### Donation box sections
+
+Gateways and add-ons do not add their own meta box to a donation. They render a section inside the one shared box, **Transaction Details**, through this action:
+
+```php
+do_action( 'giftflow_donation_box_sections', $post ); // $post: the donation WP_Post.
+```
+
+- **Name and argument:** `giftflow_donation_box_sections`, one argument, the donation `WP_Post`. It fires once per render, after the box's fields and before the renewal link (since 1.5.0).
+- **Who may render:** any gateway or add-on, for its own donations only. A section checks the donation first (payment method, its own meta, the capability it needs) and renders nothing when the donation is not its own.
+- **Order:** Free's Stripe recurring section uses priority 10 and PayPal 11 (`Donation_Transaction_Meta::render_stripe_recurring_section()` and `render_paypal_recurring_section()`). Use a later priority, for example 20, to appear after them.
+- **Markup:** output a block such as `<div class="giftflow-recurring-details">…</div>`. Keep AJAX actions and nonces in the section itself.
+
+```php
+add_action( 'giftflow_donation_box_sections', function ( $post ) {
+	if ( 'razorpay' !== get_post_meta( $post->ID, '_payment_method', true ) ) {
+		return; // Not ours: render nothing.
+	}
+	echo '<div class="giftflow-recurring-details">…</div>';
+}, 20 );
+```
 
 ### Recurring status labels
 
@@ -250,6 +273,10 @@ The currency belongs to the **campaign**. A new campaign stores the global **Def
 - **Campaign raised amount.** `giftflow_get_campaign_raised_amount( $campaign_id )` adds only completed donations in the campaign currency: a donation's `_giftflow_payment_currency`, or the campaign currency when the donation has none. A legacy donation recorded in another currency is left out, not converted. The return value is still a float in the campaign currency, and the `giftflow_campaign_raised_amount` filter still runs.
 - **Top donors.** `giftflow_get_top_donors()` groups by donor and currency. A donor who gave in two currencies appears once per currency, and each row has a `currency` key next to `amount`.
 - **Migration.** `CampaignCurrency::migrate()` gives every campaign without the meta a currency, once and in batches: the currency of its most recent donation that recorded one, else the add-on history (`giftflow_campaign_currency_history`), else the Default Currency at the time of the first run (kept in the option `giftflow_campaign_currency_migration`). A campaign that already has a currency is never changed, so running it again changes nothing. Until it runs, `giftflow_get_campaign_currency()` reads the same rule without writing.
+- **Upgrade backfill and data check.** `GiftFlow\Services\CurrencyDataCheck::run( $dry_run = true, $limit = 200 )` counts campaigns without `_giftflow_campaign_currency`, donations without `_giftflow_payment_currency`, and donations whose stored currency differs from their campaign's stored currency, and lists up to 50 IDs of each. The dry run (the default) writes nothing. An apply run (`run( false, $limit )`) does one batch: campaigns through `CampaignCurrency::migrate()`, then, once every campaign has a currency, donations get `CampaignCurrency::for_donation()` stored only where the meta is missing. Existing values are never overwritten, so a second run changes nothing. Mismatches are reported only, never changed: they are a data question for the admin. Counts in the report are what is left after the run.
+  - Automatic: one batch per admin request on `admin_init` (priority 7, after the campaign migration) while the option `giftflow_currency_data_version` is below `CurrencyDataCheck::VERSION` (1). The run that finds nothing left stores the version, and later requests only read the option. There is no admin notice.
+  - WP-CLI: `wp giftflow currency-check` (dry run, with the mismatch table) and `wp giftflow currency-check --apply [--limit=N]` (batches until nothing is left).
+  - Keys and versions: `_giftflow_payment_currency` (donation meta, since 1.1.15), `_giftflow_campaign_currency` (campaign meta, 1.5.0), `giftflow_campaign_currency_migration` (option, 1.5.0), `giftflow_currency_data_version` (option, integer, 1.5.0). Raise `CurrencyDataCheck::VERSION` in a later release to run the check again.
 
 ```php
 use GiftFlow\Services\CampaignCurrency;

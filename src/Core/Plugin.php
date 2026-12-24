@@ -56,6 +56,12 @@ class Plugin {
 		// Campaign currency: stored on create, guarded by the lock.
 		\GiftFlow\Services\CampaignCurrency::init();
 		\GiftFlow\Services\CampaignCurrency::register_migration();
+		// Backfill of missing campaign and donation currency meta (F-19), after the migration on admin_init.
+		\GiftFlow\Services\CurrencyDataCheck::register();
+
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			\WP_CLI::add_command( 'giftflow currency-check', \GiftFlow\CLI\CurrencyCheckCommand::class );
+		}
 
 		add_action( 'init', array( $this, 'on_init' ) );
 		add_action( 'init', array( $this, 'load_textdomain' ) );

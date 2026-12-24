@@ -111,6 +111,13 @@ To add a gateway:
 5. Override `process_payment($data, $donation_id)`: handle payment processing
 6. Instance gets auto-registered into `Gateway_Base::$gateway_registry`
 
+## Admin Screens
+
+- One shared box per admin screen. Gateways, add-ons and features do not register their own meta box for a donation or campaign. They add a section to the shared box that already exists (the Transaction Details box for donations).
+- Gateways and add-ons show their details through the hook `giftflow_donation_box_sections` (`do_action( 'giftflow_donation_box_sections', $post )`). A section renders nothing when the donation is not its own, and checks `manage_options` or the capability it needs. Free's Stripe and PayPal recurring sections use the same hook.
+- Two boxes that show the same record, or that are mutually exclusive, become one box with the variants inside.
+- Before adding any `add_meta_box()` call, check whether the information fits an existing box. Give a reason in the PR when it does not.
+
 ## When Making Changes
 - New classes → add require_once in `giftflow_load_files()` or use `giftflow_load_files` filter
 - New blocks → create `blocks/{name}/block.php` with `register_block_type()` + render callback

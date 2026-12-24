@@ -1,8 +1,15 @@
 import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import { getTrackedCampaigns, saveTrackedCampaigns } from '../ulti/api';
+import { toggleHidden } from '../components/chartScale';
 
 // Browser storage used before the selection moved to the admin's account.
 const LEGACY_STORAGE_KEY = 'giftflow_dashboard_store';
+
+// Chart choices (F-22): kept in this browser, one entry per admin user.
+const CHOICES_STORAGE_KEY = `giftflow_dashboard_choices_${
+	parseInt( window.giftflow_admin?.user_id, 10 ) || 0
+}`;
 const MAX_TRACKED = 6;
 
 /**
@@ -84,30 +91,58 @@ async function migrateLegacySelection( payload ) {
 	}
 }
 
-export const useDashboardStore = create( ( set ) => ( {
-	// The tracked-campaign payload from the server, or null before the first load.
-	tracked: null,
-	status: 'idle',
-	error: null,
+export const useDashboardStore = create(
+	persist(
+		( set ) => ( {
+			// Legend chips switched off on the Revenue chart: currency codes and 'donors'.
+			hiddenSeries: [],
 
-	loadTracked: async () => {
-		set( { status: 'loading', error: null } );
-		try {
-			const payload = await migrateLegacySelection(
-				await getTrackedCampaigns()
-			);
-			set( { tracked: payload, status: 'ready' } );
-		} catch ( error ) {
-			set( {
-				status: 'error',
-				error: error?.message || 'Failed to load campaigns',
-			} );
+			/**
+			 * Show or hide a chart series. The last visible currency cannot be hidden.
+			 *
+			 * @param {string}   key        Currency code or 'donors'.
+			 * @param {string[]} currencies Currencies of the chart.
+			 */
+			toggleSeries: ( key, currencies ) =>
+				set( ( state ) => ( {
+					hiddenSeries: toggleHidden(
+						key,
+						state.hiddenSeries,
+						currencies
+					),
+				} ) ),
+
+			// The tracked-campaign payload from the server, or null before the first load.
+			tracked: null,
+			status: 'idle',
+			error: null,
+
+			loadTracked: async () => {
+				set( { status: 'loading', error: null } );
+				try {
+					const payload = await migrateLegacySelection(
+						await getTrackedCampaigns()
+					);
+					set( { tracked: payload, status: 'ready' } );
+				} catch ( error ) {
+					set( {
+						status: 'error',
+						error: error?.message || 'Failed to load campaigns',
+					} );
+				}
+			},
+
+			saveTracked: async ( campaignIds ) => {
+				const payload = await saveTrackedCampaigns( campaignIds );
+				set( { tracked: payload, status: 'ready', error: null } );
+				return payload;
+			},
+		} ),
+		{
+			name: CHOICES_STORAGE_KEY,
+			storage: createJSONStorage( () => window.localStorage ),
+			// Only the chart choices are kept; the campaign selection lives on the account.
+			partialize: ( state ) => ( { hiddenSeries: state.hiddenSeries } ),
 		}
-	},
-
-	saveTracked: async ( campaignIds ) => {
-		const payload = await saveTrackedCampaigns( campaignIds );
-		set( { tracked: payload, status: 'ready', error: null } );
-		return payload;
-	},
-} ) );
+	)
+);

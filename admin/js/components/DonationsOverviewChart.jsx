@@ -3,6 +3,18 @@ import { getDashboardStatisticsCharts } from '../ulti/api';
 import { Chart, Line } from 'react-chartjs-2';
 import { Ban, ChartColumn, RotateCcw } from 'lucide-react';
 import {
+	DONORS_KEY,
+	SHAPE_AXIS_ID,
+	SHAPE_AXIS_TITLE,
+	canToggle,
+	effectiveHidden,
+	layoutAxes,
+	legendLabelFor,
+	niceAxis,
+	normaliseToPeak,
+} from './chartScale';
+import { useDashboardStore } from '../stores/useDashboardStore';
+import {
 	Chart as ChartJS,
 	CategoryScale,
 	LinearScale,
@@ -29,9 +41,9 @@ ChartJS.register(
 ChartJS.defaults.font.family =
 	'-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu, Cantarell, "Helvetica Neue", Helvetica, Arial, sans-serif';
 
-// Chart colours are CSS tokens on .giftflow-dashboard-view (_dashboard-view.scss): the 1st
-// currency uses the admin scheme accent, the 2nd WordPress ink, the 3rd and later success, error
-// and warning in turn. Canvas cannot read CSS variables, so the resolved values are read here.
+// Chart colours are CSS tokens on .giftflow-dashboard-view (_dashboard-view.scss): a fixed palette of
+// five series colours that repeats, with #475569 text (F-22, revised). Canvas cannot read CSS variables, so the resolved values
+// are read here.
 const SERIES_TOKENS = [
 	'--gfh-chart-series-1',
 	'--gfh-chart-series-2',
@@ -55,8 +67,10 @@ function readChartColors() {
 		tooltipText: token( '--gfh-chart-tooltip-text' ),
 	};
 }
-const MONO_FONT =
-	'ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace';
+// The dashboard's monospace family (F-23), the same as the __monospace class. Chart text in this
+// family is bold, like the class (F-23 item 4).
+const MONO_FONT = '"Courier New", Courier, monospace';
+const MONO_WEIGHT = 'bold';
 
 const PERIODS = [
 	{ value: '7d', label: 'last 7 days', unit: 'day' },
@@ -66,6 +80,9 @@ const PERIODS = [
 
 export default function DonationsChart() {
 	const [ dataChart, setDataChart ] = useState( emptyChartData() );
+	// F-22: legend chips switched off, kept per admin user in the dashboard store.
+	const hiddenSeries = useDashboardStore( ( state ) => state.hiddenSeries );
+	const toggleSeries = useDashboardStore( ( state ) => state.toggleSeries );
 	const [ period, setPeriod ] = useState( '7d' );
 	const [ loading, setLoading ] = useState( true );
 	const [ error, setError ] = useState( null );
@@ -223,13 +240,22 @@ export default function DonationsChart() {
 	const currencies = orderCurrencies( dataChart, defaultCurrency );
 	const palette = readChartColors();
 	const colors = currencyColors( currencies, palette.series );
+	const hidden = effectiveHidden( hiddenSeries, currencies );
+	const layout = layoutAxes( currencies, hidden );
+	// F-20: the legend says which axis each currency uses; with three or more, the code alone.
+	// F-22: each chip shows or hides its series.
 	const legend = [
 		...currencies.map( ( code ) => ( {
-			label: code,
+			key: code,
+			label: legendLabelFor( code, layout ),
 			color: colors[ code ],
 		} ) ),
-		{ label: 'Donors (count)', color: palette.donors },
-	];
+		{ key: DONORS_KEY, label: 'Donors', color: palette.donors },
+	].map( ( item ) => ( {
+		...item,
+		visible: ! hidden.includes( item.key ),
+		locked: ! canToggle( item.key, hiddenSeries, currencies ),
+	} ) );
 
 	return (
 		<div className="giftflow-chart-container">
@@ -237,6 +263,7 @@ export default function DonationsChart() {
 				period={ period }
 				setPeriod={ setPeriod }
 				legend={ legend }
+				onToggle={ ( key ) => toggleSeries( key, currencies ) }
 			/>
 			<RevenueChart
 				key={ `${ period }-${ dataChart.labels.length }` }
@@ -244,6 +271,8 @@ export default function DonationsChart() {
 				currencies={ currencies }
 				colors={ colors }
 				palette={ palette }
+				hidden={ hidden }
+				layout={ layout }
 			/>
 			<div className="giftflow-chart-footer">
 				<span className="giftflow-chart-footer__cache __monospace">
@@ -293,13 +322,11 @@ function orderCurrencies( data, defaultCurrency ) {
 		: list;
 }
 
-// Series colours by position. The first currency (the Default Currency when it has donations)
-// takes the accent and the second the ink; from the third on, the last three colours repeat.
+// Series colours by position, the Default Currency first; after the fifth the palette repeats.
 function currencyColors( currencies, series ) {
 	const colors = {};
 	currencies.forEach( ( code, index ) => {
-		colors[ code ] =
-			index < 2 ? series[ index ] : series[ 2 + ( ( index - 2 ) % 3 ) ];
+		colors[ code ] = series[ index % series.length ];
 	} );
 	return colors;
 }
@@ -318,7 +345,7 @@ const donorCountLabels = {
 		const values = chart.data.datasets[ index ].data;
 		const { ctx } = chart;
 		ctx.save();
-		ctx.font = `12px ${ MONO_FONT }`;
+		ctx.font = `${ MONO_WEIGHT } 12px ${ MONO_FONT }`;
 		ctx.fillStyle = chart.options.plugins.giftflowDonorCounts?.color;
 		ctx.textAlign = 'center';
 		ctx.textBaseline = 'bottom';
@@ -333,7 +360,14 @@ const donorCountLabels = {
 };
 
 // Main plot (selected range) plus the brush band (whole period).
-function RevenueChart( { dataChart, currencies, colors, palette } ) {
+function RevenueChart( {
+	dataChart,
+	currencies,
+	colors,
+	palette,
+	hidden,
+	layout,
+} ) {
 	const total = dataChart.labels.length;
 	const [ range, setRange ] = useState( [ 0, Math.max( 0, total - 1 ) ] );
 	const [ start, end ] = range;
@@ -342,27 +376,41 @@ function RevenueChart( { dataChart, currencies, colors, palette } ) {
 		( value ) => Number( value ) || 0
 	);
 	const maxDonors = Math.max( 1, ...slice( donors ) );
-	const axisId = ( code ) => `y_${ code }`;
+	// F-23: the axes follow the visible currencies: one or two get amount axes, three or more are drawn
+	// as shapes. Each line's peak is its own over the range shown, hidden or not (F-22 item 3).
+	const shapeMode = layout.shape;
+	const isHidden = ( key ) => hidden.includes( key );
+	const visibleCurrencies = layout.visible;
 
 	const datasets = [
-		...currencies.map( ( code ) => ( {
-			type: 'line',
-			label: code,
-			currency: code,
-			data: slice( dataChart.donationsByCurrency[ code ] ),
-			borderColor: colors[ code ],
-			backgroundColor: colors[ code ],
-			borderWidth: 2,
-			pointRadius: 3,
-			pointHoverRadius: 4,
-			tension: 0,
-			yAxisID: axisId( code ),
-			order: 1,
-		} ) ),
+		...currencies.map( ( code ) => {
+			const raw = slice( dataChart.donationsByCurrency[ code ] ).map(
+				( value ) => Number( value ) || 0
+			);
+			return {
+				type: 'line',
+				label: code,
+				currency: code,
+				// Real amounts, for the tooltip in shape mode.
+				raw,
+				// In shape mode, each line as a percentage of its own peak in the range shown.
+				data: shapeMode ? normaliseToPeak( raw ) : raw,
+				borderColor: colors[ code ],
+				backgroundColor: colors[ code ],
+				borderWidth: 2,
+				pointRadius: 3,
+				pointHoverRadius: 4,
+				tension: 0,
+				hidden: isHidden( code ),
+				yAxisID: layout.placements[ code ].axisId,
+				order: 1,
+			};
+		} ),
 		{
 			type: 'bar',
 			label: 'Donors',
 			isDonors: true,
+			hidden: isHidden( DONORS_KEY ),
 			data: slice( donors ),
 			backgroundColor: palette.donors,
 			borderWidth: 0,
@@ -373,8 +421,8 @@ function RevenueChart( { dataChart, currencies, colors, palette } ) {
 		},
 	];
 
-	// Left axis: the first currency (the Default Currency when it has donations). Right axis: the
-	// second. Further currencies keep their own scale but show no axis; the tooltip has their values.
+	// One or two visible currencies: the first on the left axis, the second on the right. Three or more:
+	// one shared 0–100% axis with a title and no scale labels.
 	const scales = {
 		x: {
 			grid: { display: false },
@@ -394,23 +442,70 @@ function RevenueChart( { dataChart, currencies, colors, palette } ) {
 			max: maxDonors / 0.4,
 		},
 	};
-	currencies.forEach( ( code, index ) => {
-		scales[ axisId( code ) ] = {
+	if ( shapeMode ) {
+		scales[ SHAPE_AXIS_ID ] = {
 			type: 'linear',
-			display: index < 2,
-			position: index === 1 ? 'right' : 'left',
-			beginAtZero: true,
+			position: 'left',
+			min: 0,
+			max: 100,
 			border: { display: false },
+			grid: { color: palette.grid, borderDash: [ 4, 4 ] },
+			title: {
+				display: true,
+				text: SHAPE_AXIS_TITLE,
+				color: palette.axis,
+				font: { size: 12 },
+			},
+			// No scale: the percentages are not amounts. The tooltip shows the real values.
+			ticks: { display: false, maxTicksLimit: 5 },
+		};
+	}
+	currencies.forEach( ( code ) => {
+		const placement = layout.placements[ code ];
+		if ( placement.axisId === SHAPE_AXIS_ID ) {
+			return;
+		}
+		if ( ! placement.showAxis ) {
+			// A hidden currency keeps a scale for its dataset, but no axis is drawn for it.
+			scales[ placement.axisId ] = { type: 'linear', display: false };
+			return;
+		}
+		// Ticks at 0, two steps between and a rounded top: four labels at most.
+		const { max, stepSize } = niceAxis(
+			Math.max(
+				0,
+				...slice( dataChart.donationsByCurrency[ code ] ).map(
+					( value ) => Number( value ) || 0
+				)
+			)
+		);
+		scales[ placement.axisId ] = {
+			type: 'linear',
+			display: true,
+			position: placement.position,
+			min: 0,
+			max,
+			border: { display: false },
+			// Gridlines follow the left axis only.
 			grid:
-				index === 0
+				placement.position === 'left'
 					? { color: palette.grid, borderDash: [ 4, 4 ] }
 					: { drawOnChartArea: false },
+			// The axis title takes the colour of the currency's line; tick labels use the chart text
+			// colour so they stay readable on white (F-22 palette revision).
+			title: {
+				display: true,
+				text: code,
+				color: colors[ code ],
+				font: { size: 12, family: MONO_FONT, weight: MONO_WEIGHT },
+				padding: { top: 0, bottom: 4 },
+			},
 			ticks: {
 				color: palette.axis,
-				font: { size: 12, family: MONO_FONT },
+				font: { size: 12, family: MONO_FONT, weight: MONO_WEIGHT },
+				stepSize,
 				maxTicksLimit: 5,
-				// Whole amounts only, so an empty range shows 0 and 1, not 0.5 steps.
-				precision: 0,
+				// The currency symbol on every label.
 				callback: ( value ) =>
 					formatCompactAmount(
 						dataChart.currencyFormats,
@@ -437,15 +532,19 @@ function RevenueChart( { dataChart, currencies, colors, palette } ) {
 				titleFont: { size: 12 },
 				bodyFont: { size: 12 },
 				callbacks: {
+					// The date (or month) of the point.
+					title: ( items ) => ( items[ 0 ] ? items[ 0 ].label : '' ),
+					// F-20: code and symbol, for example "USD $1,450.00".
 					label: ( context ) =>
 						context.dataset.isDonors
 							? `Donors: ${ context.parsed.y }`
 							: `${
 									context.dataset.currency
-							  }: ${ formatCurrencyAmount(
+							  } ${ formatCurrencyAmount(
 									dataChart.currencyFormats,
 									context.dataset.currency,
-									context.parsed.y
+									// The real amount, also in shape mode where the line shows a percentage.
+									context.dataset.raw[ context.dataIndex ]
 							  ) }`,
 				},
 			},
@@ -465,10 +564,16 @@ function RevenueChart( { dataChart, currencies, colors, palette } ) {
 					role="img"
 				/>
 			</div>
+			{ currencies.length > 1 && (
+				<p className="giftflow-chart-note">
+					Each currency has its own scale. Compare the shape of each
+					line, not its height against another currency.
+				</p>
+			) }
 			{ total > 2 && (
 				<Brush
 					labels={ dataChart.labels }
-					series={ currencies.map( ( code ) => ( {
+					series={ visibleCurrencies.map( ( code ) => ( {
 						code,
 						color: colors[ code ],
 						data: dataChart.donationsByCurrency[ code ] || [],
@@ -633,7 +738,7 @@ function formatTime( timestamp ) {
 }
 
 // Title "Revenue by day · last 7 days" (the period is a select), then the legend.
-function Header( { period, setPeriod, legend = [] } ) {
+function Header( { period, setPeriod, legend = [], onToggle } ) {
 	const current = PERIODS.find( ( p ) => p.value === period ) || PERIODS[ 0 ];
 
 	return (
@@ -660,18 +765,39 @@ function Header( { period, setPeriod, legend = [] } ) {
 				</select>
 			</h3>
 			{ legend.length > 0 && (
-				<ul className="giftflow-chart-header__legend">
+				<ul
+					className="giftflow-chart-header__legend"
+					aria-label="Series shown in the chart"
+				>
 					{ legend.map( ( item ) => (
-						<li
-							key={ item.label }
-							className="giftflow-chart-header__legend-item"
-						>
-							<span
-								className="giftflow-chart-header__legend-swatch"
-								style={ { background: item.color } }
-								aria-hidden="true"
-							/>
-							{ item.label }
+						<li key={ item.key }>
+							{ /* F-22: a toggle button. Enter and Space work natively; the last visible
+							currency stays focusable but cannot be switched off. */ }
+							<button
+								type="button"
+								className={ `giftflow-chart-header__legend-item${
+									item.visible ? '' : ' is-off'
+								}` }
+								aria-pressed={ item.visible }
+								aria-disabled={ item.locked || undefined }
+								title={
+									item.locked
+										? 'At least one currency stays visible'
+										: undefined
+								}
+								onClick={ () =>
+									! item.locked && onToggle?.( item.key )
+								}
+							>
+								<span
+									className="giftflow-chart-header__legend-swatch"
+									style={ { background: item.color } }
+									aria-hidden="true"
+								/>
+								<span className="giftflow-chart-header__legend-label">
+									{ item.label }
+								</span>
+							</button>
 						</li>
 					) ) }
 				</ul>

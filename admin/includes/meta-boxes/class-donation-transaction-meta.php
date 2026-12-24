@@ -22,6 +22,10 @@ class Donation_Transaction_Meta extends Base_Meta_Box {
 		$this->title     = __( 'Transaction Details', 'giftflow' );
 		$this->post_type = 'donation';
 		parent::__construct();
+
+		// Free's own gateway sections use the shared hook. Static callbacks, so a second instance adds nothing.
+		add_action( 'giftflow_donation_box_sections', array( self::class, 'render_stripe_recurring_section' ), 10 );
+		add_action( 'giftflow_donation_box_sections', array( self::class, 'render_paypal_recurring_section' ), 11 );
 	}
 
 	/**
@@ -149,7 +153,42 @@ class Donation_Transaction_Meta extends Base_Meta_Box {
 			$field_instance->render();
 		}
 
-		// Stripe recurring: show subscription details and cancel button when this is a subscription parent.
+		/**
+		 * Sections of the Transaction Details box, after the fields.
+		 *
+		 * The only extension point for gateways and add-ons on the donation screen: they render their details here
+		 * instead of adding their own meta box. A section renders nothing when the donation is not its own.
+		 * Free's Stripe (priority 10) and PayPal (priority 11) recurring sections use it too.
+		 *
+		 * @since 1.5.0
+		 *
+		 * @param \WP_Post $post The donation post.
+		 */
+		do_action( 'giftflow_donation_box_sections', $post );
+
+		// When this is a renewal, link to parent.
+		$parent_id = get_post_meta( $post->ID, '_parent_donation_id', true );
+		if ( ! empty( $parent_id ) && get_post_meta( $post->ID, '_is_subscription_renewal', true ) ) {
+			$parent_edit = admin_url( 'post.php?post=' . (int) $parent_id . '&action=edit' );
+			?>
+			<p style="margin-top:1em;">
+				<?php esc_html_e( 'Recurring renewal of:', 'giftflow' ); ?>
+				<a href="<?php echo esc_url( $parent_edit ); ?>">#<?php echo esc_html( (string) $parent_id ); ?></a>
+			</p>
+			<?php
+		}
+	}
+
+	/**
+	 * Stripe recurring section: subscription details and the cancel button, on a subscription parent that has a
+	 * Stripe subscription. Renders nothing otherwise.
+	 *
+	 * Hooked to `giftflow_donation_box_sections` at priority 10.
+	 *
+	 * @param \WP_Post $post The donation post.
+	 * @return void
+	 */
+	public static function render_stripe_recurring_section( $post ) {
 		$is_subscription_parent = get_post_meta( $post->ID, '_is_subscription_parent', true );
 		$subscription_id       = get_post_meta( $post->ID, '_stripe_subscription_id', true );
 		if ( $is_subscription_parent && ! empty( $subscription_id ) ) {
@@ -205,8 +244,19 @@ class Donation_Transaction_Meta extends Base_Meta_Box {
 			</div>
 			<?php
 		}
+	}
 
-		// PayPal recurring: show subscription details when this is a subscription parent.
+	/**
+	 * PayPal recurring section: subscription details and the cancel button, on a PayPal subscription parent.
+	 * Renders nothing otherwise.
+	 *
+	 * Hooked to `giftflow_donation_box_sections` at priority 11.
+	 *
+	 * @param \WP_Post $post The donation post.
+	 * @return void
+	 */
+	public static function render_paypal_recurring_section( $post ) {
+		$is_subscription_parent = get_post_meta( $post->ID, '_is_subscription_parent', true );
 		$paypal_subscription_id = get_post_meta( $post->ID, '_paypal_subscription_id', true );
 		if ( $is_subscription_parent && ! empty( $paypal_subscription_id ) && 'paypal' === get_post_meta( $post->ID, '_payment_method', true ) ) {
 			$recurring_status   = get_post_meta( $post->ID, '_recurring_status', true );
@@ -266,18 +316,6 @@ class Donation_Transaction_Meta extends Base_Meta_Box {
 					</script>
 				<?php endif; ?>
 			</div>
-			<?php
-		}
-
-		// When this is a renewal, link to parent.
-		$parent_id = get_post_meta( $post->ID, '_parent_donation_id', true );
-		if ( ! empty( $parent_id ) && get_post_meta( $post->ID, '_is_subscription_renewal', true ) ) {
-			$parent_edit = admin_url( 'post.php?post=' . (int) $parent_id . '&action=edit' );
-			?>
-			<p style="margin-top:1em;">
-				<?php esc_html_e( 'Recurring renewal of:', 'giftflow' ); ?>
-				<a href="<?php echo esc_url( $parent_edit ); ?>">#<?php echo esc_html( (string) $parent_id ); ?></a>
-			</p>
 			<?php
 		}
 	}
