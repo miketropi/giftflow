@@ -689,16 +689,25 @@ const PAYMENT_ICONS = {
 	direct_bank_transfer: Landmark,
 };
 
-function PaymentIcon( { id } ) {
+// Other gateways send their own sanitised SVG as config.icon (see gateway_icon_markup in PHP).
+function PaymentIcon( { id, icon } ) {
 	const Icon = PAYMENT_ICONS[ id ];
-	return Icon
-		? h( Icon, {
-				size: 20,
-				strokeWidth: 1.75,
-				'aria-hidden': 'true',
-				className: 'gf-v2-method__icon',
-		  } )
-		: null;
+	if ( Icon ) {
+		return h( Icon, {
+			size: 20,
+			strokeWidth: 1.75,
+			'aria-hidden': 'true',
+			className: 'gf-v2-method__icon',
+		} );
+	}
+	if ( icon ) {
+		return h( 'span', {
+			className: 'gf-v2-method__icon',
+			'aria-hidden': 'true',
+			dangerouslySetInnerHTML: { __html: icon },
+		} );
+	}
+	return null;
 }
 
 // Recovery tips for the error panel (H12). Same copy as templates/donation-form-error.php.
@@ -2922,7 +2931,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 									} );
 								},
 							} ),
-							h( PaymentIcon, { id: m.id } ),
+							h( PaymentIcon, { id: m.id, icon: m.icon } ),
 							m.title,
 							m.disabled &&
 								m.reason &&

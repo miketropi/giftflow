@@ -2186,7 +2186,25 @@ class Donation_Form_V2 extends Base {
 	}
 
 	/**
-	 * Gateway list for the config. Each entry carries its own supports flags.
+	 * SVG markup of a gateway icon for the payment method card, sanitised for output.
+	 *
+	 * Gateways without an SVG icon return an empty string, and the card shows no icon.
+	 *
+	 * @param object $gateway Gateway object.
+	 * @return string
+	 */
+	private static function gateway_icon_markup( $gateway ) {
+		$icon = method_exists( $gateway, 'get_icon' ) ? (string) $gateway->get_icon() : '';
+
+		if ( '' === trim( $icon ) || 0 !== stripos( ltrim( $icon ), '<svg' ) ) {
+			return '';
+		}
+
+		return wp_kses( $icon, giftflow_allowed_svg_tags() );
+	}
+
+	/**
+	 * Gateway list for the form config (id, title, description, support flags and the card icon).
 	 *
 	 * @param string $currency Campaign currency.
 	 * @return array
@@ -2201,6 +2219,7 @@ class Donation_Form_V2 extends Base {
 				'title'       => (string) $gateway->get_title(),
 				'description' => (string) $gateway->get_description(),
 				'supports'    => (array) $gateway->get_supports(),
+				'icon'        => self::gateway_icon_markup( $gateway ),
 			);
 
 			// A gateway that cannot take the campaign currency stays listed, disabled, with the reason.

@@ -255,8 +255,9 @@
 .gf-v2-segment:focus-within { outline: 2px solid var(--gf-v2-accent); outline-offset: 2px; }
 /* Custom amount with a currency prefix (spec: "$ 25"). */
 .gf-v2-amount-input { position: relative; }
-.gf-v2-amount-input .gf-v2-input { padding-left: 28px; }
-.gf-v2-amount-input__prefix { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--gf-v2-muted); pointer-events: none; }
+.gf-v2-amount-input .gf-v2-input { padding-left: 36px; font-family: inherit; font-size: 15px; line-height: 1.4; }
+/* The prefix and the typed amount share one font and size, so "S$" and the digits line up. */
+.gf-v2-amount-input__prefix { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--gf-v2-muted); pointer-events: none; font-family: inherit; font-size: 15px; line-height: 1.4; }
 /* Summary above the CTA and the encryption note below it (spec, Payment). */
 .gf-v2-summary { font-size: 17px; font-weight: 600; margin: 0; }
 .gf-v2-note { font-size: .85rem; color: var(--gf-v2-muted); margin: 6px 0 0; }
