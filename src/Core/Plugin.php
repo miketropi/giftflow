@@ -79,6 +79,7 @@ class Plugin {
 	public function on_init(): void {
 		$this->init_post_types();
 		$this->init_meta_boxes();
+		\GiftFlow\Dashboard\Home_Widget::register();
 		$this->init_gateways();
 		$this->init_frontend();
 		$this->init_block_templates();

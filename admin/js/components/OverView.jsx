@@ -16,7 +16,7 @@ const OverView = () => {
 			<div className="giftflow-overview__row">
 				<section
 					className="giftflow-overview__card giftflow-overview__chart"
-					aria-label="Revenue chart"
+					aria-label="Raised chart"
 				>
 					<DonationsOverviewChart />
 				</section>

@@ -94,7 +94,7 @@ async function migrateLegacySelection( payload ) {
 export const useDashboardStore = create(
 	persist(
 		( set ) => ( {
-			// Legend chips switched off on the Revenue chart: currency codes and 'donors'.
+			// Legend chips switched off on the Raised chart: currency codes and 'donors'.
 			hiddenSeries: [],
 
 			/**

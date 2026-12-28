@@ -265,7 +265,7 @@ export default function DonationsChart() {
 				legend={ legend }
 				onToggle={ ( key ) => toggleSeries( key, currencies ) }
 			/>
-			<RevenueChart
+			<RaisedChart
 				key={ `${ period }-${ dataChart.labels.length }` }
 				dataChart={ dataChart }
 				currencies={ currencies }
@@ -360,7 +360,7 @@ const donorCountLabels = {
 };
 
 // Main plot (selected range) plus the brush band (whole period).
-function RevenueChart( {
+function RaisedChart( {
 	dataChart,
 	currencies,
 	colors,
@@ -560,7 +560,7 @@ function RevenueChart( {
 					data={ { labels: slice( dataChart.labels ), datasets } }
 					options={ options }
 					plugins={ [ donorCountLabels ] }
-					aria-label="Revenue per currency and donors who gave, by day"
+					aria-label="Raised per currency and donors who gave, by day"
 					role="img"
 				/>
 			</div>
@@ -737,14 +737,14 @@ function formatTime( timestamp ) {
 	} );
 }
 
-// Title "Revenue by day · last 7 days" (the period is a select), then the legend.
+// Title "Raised by day · last 7 days" (the period is a select), then the legend.
 function Header( { period, setPeriod, legend = [], onToggle } ) {
 	const current = PERIODS.find( ( p ) => p.value === period ) || PERIODS[ 0 ];
 
 	return (
 		<div className="giftflow-chart-header">
 			<h3 className="giftflow-chart-header__title">
-				{ `Revenue by ${ current.unit } · ` }
+				{ `Raised by ${ current.unit } · ` }
 				<label
 					className="screen-reader-text"
 					htmlFor="giftflow-chart-period"

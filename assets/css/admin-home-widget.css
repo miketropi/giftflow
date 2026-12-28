@@ -1,0 +1,397 @@
+/*
+ * GiftFlow dashboard widget (wp-admin/index.php).
+ * Matches the core dashboard widgets: inherited admin font, admin text colours, core buttons,
+ * square corners and no shadows, a 12px spacing unit. The postbox chrome (.inside) provides the outer padding.
+ * Scope: .gf-home-widget only.
+ */
+
+.gf-home-widget {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	color: #1d2327;
+	font-size: 13px;
+	line-height: 1.5;
+}
+
+.gf-home-widget p {
+	margin: 0;
+}
+
+/* Text roles */
+
+.gf-home-widget__label {
+	color: #50575e;
+	font-size: 13px;
+	font-weight: 400;
+}
+
+.gf-home-widget__meta {
+	color: #50575e;
+	font-size: 12px;
+}
+
+/*
+ * KPI row: three cards of one height with a 12px gap, content at the top. Equal widths, but the Raised
+ * card never gets narrower than its amount and code, which stay on one line.
+ * The row is a size container, so the values can step down when the cards are narrow.
+ */
+
+.gf-home-widget__kpis {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(min-content, 1fr));
+	gap: 12px;
+	align-items: stretch;
+	container: gf-home-kpis / inline-size;
+}
+
+/*
+ * Card: the label on the left and the change tag on the right of the top line, the value below.
+ * A card is never narrower than its label + 4px + tag (or its amount), so the row gives the space to the
+ * card that needs it and the cards stay equal when there is room.
+ */
+.gf-home-widget__kpi {
+	display: grid;
+	grid-template-areas:
+		"label tag"
+		"value value";
+	grid-template-columns: minmax(min-content, 1fr) auto;
+	align-content: start;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+	padding: 10px;
+	border: 1px solid #dcdcde;
+}
+
+/* The primary metric: marked by a border in the admin colour only, on the same white card. */
+.gf-home-widget__kpi--primary {
+	border-color: var(--wp-admin-theme-color, #2271b1);
+}
+
+/* The value and the tag join the card's grid. */
+.gf-home-widget__line {
+	display: contents;
+}
+
+.gf-home-widget__kpi .gf-home-widget__value {
+	grid-area: value;
+	min-width: 0;
+}
+
+/* Label and value with its code each stay on one line. The tag never shrinks. */
+.gf-home-widget__kpi .gf-home-widget__label {
+	grid-area: label;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* Value and currency code share a baseline and one line: the code never drops under the number. */
+.gf-home-widget__value {
+	display: flex;
+	flex-wrap: nowrap;
+	align-items: baseline;
+	gap: 4px;
+	white-space: nowrap;
+}
+
+.gf-home-widget__number {
+	font-size: 20px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	line-height: 28px;
+}
+
+.gf-home-widget__code {
+	color: #50575e;
+	font-size: 12px;
+	font-weight: 400;
+	line-height: 16px;
+}
+
+/*
+ * Change tag: a small pill in the style of the core admin status labels, with a 1px border and a light
+ * fill in the text colour. The sign is in the text, so the colour is never the only signal.
+ * It sits at the right end of the label's line.
+ */
+.gf-home-widget__change {
+	display: inline-block;
+	grid-area: tag;
+	justify-self: end;
+	max-width: 100%;
+	box-sizing: border-box;
+	flex-shrink: 0;
+	padding: 1px 6px;
+	border: 1px solid #646970;
+	border-radius: 20px;
+	background: #f0f0f1;
+	color: #646970;
+	font-size: 11px;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+	line-height: 14px;
+	white-space: nowrap;
+	vertical-align: middle;
+}
+
+/*
+ * Empty state (the KPI row is followed by the empty message): every tag reads "No change to show", which
+ * is wider than a narrow card. There the tags always go under the labels and may wrap, so the row
+ * never overflows.
+ */
+.gf-home-widget__kpis:has(+ .gf-home-widget__empty) .gf-home-widget__kpi {
+	grid-template-areas:
+		"label"
+		"tag"
+		"value";
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.gf-home-widget__kpis:has(+ .gf-home-widget__empty) .gf-home-widget__change {
+	justify-self: start;
+	white-space: normal;
+}
+
+.gf-home-widget__change--up {
+	border-color: #00a32a;
+	background: rgba(0, 163, 42, 0.08);
+	color: #00a32a;
+}
+
+.gf-home-widget__change--down {
+	border-color: #d63638;
+	background: rgba(214, 54, 56, 0.08);
+	color: #d63638;
+}
+
+/* What the percentages compare with, and the other currencies: full-width lines under the KPI row. */
+.gf-home-widget__also {
+	font-variant-numeric: tabular-nums;
+}
+
+/* The caption and "Also raised" read as one note under the row: 4px apart, not 12px. */
+.gf-home-widget__caption + .gf-home-widget__also {
+	margin-top: -8px;
+}
+
+/* Chart card */
+
+.gf-home-widget__chart {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 12px;
+	border: 1px solid #dcdcde;
+}
+
+/* Title and description on the left, currency switch on the right; the switch wraps under them when narrow. */
+.gf-home-widget__chart-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 8px 12px;
+}
+
+.gf-home-widget__chart-heading {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+/* Core styles #dashboard-widgets h3 at weight 400 with side margins, so the ID is needed here too. */
+.gf-home-widget .gf-home-widget__chart-title,
+#dashboard-widgets .gf-home-widget .gf-home-widget__chart-title {
+	margin: 0;
+	padding: 0;
+	color: #1d2327;
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 20px;
+}
+
+.gf-home-widget__switch {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+/*
+ * Plot: y-axis labels | bars | Avg label, then the x-axis labels under the bars.
+ * The drawing is 140px tall. --gf-tick-y and --gf-avg-y are 0 at its top and 1 at its bottom.
+ */
+.gf-home-widget__plot-grid {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	gap: 4px 8px;
+}
+
+.gf-home-widget__y-axis,
+.gf-home-widget__avg-col {
+	position: relative;
+	height: 140px;
+	font-variant-numeric: tabular-nums;
+	line-height: 16px;
+	white-space: nowrap;
+}
+
+/* The labels are stacked in one cell so the column is as wide as the widest label. */
+.gf-home-widget__y-axis {
+	display: grid;
+	align-items: start;
+	text-align: right;
+}
+
+.gf-home-widget__y-axis span {
+	grid-area: 1 / 1;
+	margin-top: calc(var(--gf-tick-y, 0) * 140px - 8px);
+}
+
+/* Avg just above the dashed line. */
+.gf-home-widget__avg {
+	display: block;
+	margin-top: max(0px, calc(var(--gf-avg-y, 1) * 140px - 16px));
+}
+
+.gf-home-widget__canvas {
+	height: 140px;
+}
+
+.gf-home-widget__svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+}
+
+/* Bars follow the admin colour scheme. */
+.gf-home-widget__bar {
+	fill: var(--wp-admin-theme-color, #2271b1);
+}
+
+.gf-home-widget__bar:hover {
+	fill: var(--wp-admin-theme-color-darker-10, #135e96);
+}
+
+/* First and last day at the ends, the middle day centred under its bar. */
+.gf-home-widget__x-axis {
+	position: relative;
+	display: flex;
+	grid-column: 2;
+	justify-content: space-between;
+	gap: 12px;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.gf-home-widget__x-mid {
+	position: absolute;
+	top: 0;
+	transform: translateX(-50%);
+}
+
+/* Empty state */
+
+.gf-home-widget__empty {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.gf-home-widget__message {
+	color: #1d2327;
+	font-size: 13px;
+}
+
+.gf-home-widget__empty .gf-home-widget__meta {
+	color: #50575e;
+}
+
+.gf-home-widget__cta {
+	margin-top: 8px;
+}
+
+/* Footer */
+
+.gf-home-widget__footer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px 12px;
+	padding-top: 12px;
+	border-top: 1px solid #dcdcde;
+}
+
+/* Period select (core admin select, unstyled here), the Apply button without the script, then the update time. */
+/*
+ * The left block takes the free space (basis 0), so the "View dashboard" button keeps its place on the right;
+ * when the footer is narrow, the update time wraps under the select instead.
+ */
+.gf-home-widget__period-form {
+	display: flex;
+	flex: 1 1 0;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 8px;
+	min-width: 0;
+}
+
+/* With the script a change applies at once, so Apply is only kept for screen readers. */
+.gf-home-widget--js .gf-home-widget__apply {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+	border: 0;
+}
+
+/*
+ * Three cards side by side, when a card is under about 160px wide (row under 504px = 3 x 160px + 2 x 12px
+ * gaps): the values step down to 18px and every change tag moves under its label.
+ */
+@media screen and (min-width: 783px) {
+
+	@container gf-home-kpis (max-width: 503px) {
+
+		.gf-home-widget__number {
+			font-size: 18px;
+			line-height: 24px;
+		}
+	}
+
+	/*
+	 * Only when the three label + tag lines cannot fit side by side: the tag goes under the label, left
+	 * aligned, in all three cards at once, so the values stay on one baseline. Measured with the real
+	 * content (labels 13px, tags such as "+132%" at 11px): the row needs 410px for "-46% / +132% / -56%"
+	 * and 408px for "+22% / +37% / +7%". A 960px viewport gives a 411px row; an 800px one gives 331px.
+	 */
+	@container gf-home-kpis (max-width: 409px) {
+
+		.gf-home-widget__kpi {
+			grid-template-areas:
+				"label"
+				"tag"
+				"value";
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.gf-home-widget__change {
+			justify-self: start;
+		}
+	}
+}
+
+@media screen and (max-width: 782px) {
+
+	.gf-home-widget__kpis {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}

@@ -1,5 +1,5 @@
 /**
- * Scale rules of the Revenue by day chart (F-20).
+ * Scale rules of the Raised by day chart (F-20).
  *
  * - Two or fewer currencies: each currency keeps its own amount scale, the first on the left axis and the
  *   second on the right axis.
