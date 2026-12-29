@@ -1,0 +1,50 @@
+/* Campaign currency picker (campaign-currency.js). */
+.giftflow-currency-combobox {
+	position: relative;
+	max-width: 520px;
+}
+
+.giftflow-currency-combobox .giftflow-currency-search {
+	width: 100%;
+}
+
+.giftflow-currency-list {
+	background: #fff;
+	border: 1px solid #8c8f94;
+	border-radius: 4px;
+	box-shadow: 0 4px 12px rgba( 0, 0, 0, 0.12 );
+	left: 0;
+	list-style: none;
+	margin: 4px 0 0;
+	max-height: 280px;
+	overflow-y: auto;
+	padding: 4px 0;
+	position: absolute;
+	right: 0;
+	top: 100%;
+	z-index: 100000;
+}
+
+.giftflow-currency-option,
+.giftflow-currency-empty {
+	cursor: pointer;
+	font-size: 13px;
+	line-height: 1.4;
+	padding: 5px 10px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.giftflow-currency-option.is-active {
+	background: #f0f6fc;
+}
+
+.giftflow-currency-option[aria-selected="true"] {
+	font-weight: 600;
+}
+
+.giftflow-currency-empty {
+	color: #646970;
+	cursor: default;
+}
