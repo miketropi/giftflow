@@ -26,6 +26,107 @@ class Campaign_Details_Meta extends Base_Meta_Box {
 		parent::__construct();
 
 		add_action( 'admin_notices', array( $this, 'currency_notice' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
+	}
+
+	/**
+	 * Handle for the campaign currency picker script.
+	 */
+	const SCRIPT_HANDLE = 'giftflow-campaign-currency';
+
+	/**
+	 * Load the searchable currency picker and the live symbol update on the campaign edit screen.
+	 *
+	 * @param string $hook_suffix Current admin page.
+	 * @return void
+	 */
+	public function enqueue( $hook_suffix ) {
+		if ( ! in_array( $hook_suffix, array( 'post.php', 'post-new.php' ), true ) ) {
+			return;
+		}
+
+		$screen = get_current_screen();
+
+		if ( ! $screen || 'campaign' !== $screen->post_type ) {
+			return;
+		}
+
+		wp_enqueue_style(
+			self::SCRIPT_HANDLE,
+			GIFTFLOW_PLUGIN_URL . 'assets/admin/campaign-currency.css',
+			array(),
+			GIFTFLOW_VERSION
+		);
+
+		wp_enqueue_script(
+			self::SCRIPT_HANDLE,
+			GIFTFLOW_PLUGIN_URL . 'assets/admin/campaign-currency.js',
+			array(),
+			GIFTFLOW_VERSION,
+			true
+		);
+
+		wp_localize_script(
+			self::SCRIPT_HANDLE,
+			'giftflowCampaignCurrency',
+			array(
+				'symbols' => self::currency_symbols(),
+			)
+		);
+	}
+
+	/**
+	 * Currency details from the common list, keyed by code.
+	 *
+	 * @return array<string, array{name:string,symbol:string,countries:string[]}>
+	 */
+	private static function currency_details() {
+		$details = array();
+
+		if ( ! function_exists( 'giftflow_get_common_currency' ) ) {
+			return $details;
+		}
+
+		foreach ( (array) giftflow_get_common_currency() as $currency ) {
+			if ( empty( $currency['code'] ) ) {
+				continue;
+			}
+
+			$details[ (string) $currency['code'] ] = array(
+				'name'      => isset( $currency['name'] ) ? (string) $currency['name'] : '',
+				'symbol'    => isset( $currency['symbol'] ) ? html_entity_decode( (string) $currency['symbol'], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) : '',
+				'countries' => isset( $currency['countries'] ) ? array_values( array_map( 'strval', (array) $currency['countries'] ) ) : array(),
+			);
+		}
+
+		return $details;
+	}
+
+	/**
+	 * Symbol for each supported currency, for the live update of the amount fields.
+	 *
+	 * @return array<string, string>
+	 */
+	private static function currency_symbols() {
+		$symbols = array();
+
+		foreach ( self::currency_details() as $code => $detail ) {
+			$symbols[ $code ] = '' !== $detail['symbol'] ? $detail['symbol'] : $code;
+		}
+
+		return $symbols;
+	}
+
+	/**
+	 * Symbol shown next to the amount fields for a campaign currency.
+	 *
+	 * @param string $code Currency code.
+	 * @return string
+	 */
+	private static function symbol_for( $code ) {
+		$symbols = self::currency_symbols();
+
+		return isset( $symbols[ $code ] ) ? $symbols[ $code ] : $code;
 	}
 
 	/**
@@ -46,10 +147,27 @@ class Campaign_Details_Meta extends Base_Meta_Box {
 		$current = CampaignCurrency::get( $post->ID );
 		$reason  = CampaignCurrency::lock_reason( $post->ID );
 		$options = array();
+		$details = self::currency_details();
 
 		foreach ( CheckoutMoney::supported_currencies() as $code ) {
-			$name             = function_exists( 'giftflow_get_currency_name' ) ? giftflow_get_currency_name( $code ) : '';
-			$options[ $code ] = '' !== $name ? sprintf( '%1$s (%2$s)', $name, $code ) : $code;
+			$detail = isset( $details[ $code ] ) ? $details[ $code ] : array(
+				'name'      => '',
+				'symbol'    => '',
+				'countries' => array(),
+			);
+
+			// Name (CODE) · symbol · countries, so the picker can be searched by any of them.
+			$parts = array( '' !== $detail['name'] ? sprintf( '%1$s (%2$s)', $detail['name'], $code ) : $code );
+
+			if ( '' !== $detail['symbol'] ) {
+				$parts[] = $detail['symbol'];
+			}
+
+			if ( ! empty( $detail['countries'] ) ) {
+				$parts[] = implode( ', ', $detail['countries'] );
+			}
+
+			$options[ $code ] = implode( ' · ', $parts );
 		}
 
 		if ( ! isset( $options[ $current ] ) ) {
@@ -240,6 +358,11 @@ class Campaign_Details_Meta extends Base_Meta_Box {
 		wp_nonce_field( 'campaign_details', 'campaign_details_nonce' );
 
 		$fields = $this->get_fields();
+
+		// Amount fields show the symbol of the campaign currency, not the site currency.
+		$campaign_symbol = self::symbol_for( CampaignCurrency::get( $post->ID ) );
+		$fields['regular']['goal_amount']['currency_symbol'] = $campaign_symbol;
+		$fields['regular']['end_date']['repeater_settings']['fields']['amount']['currency_symbol'] = $campaign_symbol;
 
 		ob_start();
 		?>
