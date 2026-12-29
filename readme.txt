@@ -4,7 +4,7 @@ Tags: donations, fundraising, charity, nonprofit, campaigns
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 1.4.4
+Stable tag: 1.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -300,6 +300,13 @@ The Share Campaign block links to the sharing pages of the networks listed below
 Site administrators are responsible for complying with privacy laws that apply to their site, such as the GDPR. We recommend that you disclose these services in your privacy policy, obtain any consent your jurisdiction requires before personal data is sent, and review each provider's data processing terms.
 
 == Changelog ==
+
+= 1.5.0 =
+* Added: a GiftFlow donations widget and a Latest donations widget on the WordPress dashboard. The overview shows per-currency totals, KPIs, campaign tracking and a chart. The latest donations list shows the status, gateway, donor avatar, and an Anonymous tag where it applies. Donors without a record are marked as unknown, with a hover explanation.
+* Added: a gateway API contract, so payment gateway add-ons can declare the API version they need.
+* Added: a CLI command to check the currency data of donations.
+* Changed: the currency switch on the dashboard is a select field.
+* Changed: donation form v2 shows gateway icons as SVG and aligns the custom amount prefix.
 
 = 1.4.4 =
 * Changed: GiftFlow now requires PHP 8.2 or later. Sites on an older PHP version keep 1.4.3 until PHP is upgraded.
