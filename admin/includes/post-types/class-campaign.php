@@ -152,11 +152,11 @@ class Campaign extends Base_Post_Type {
 		// Special handling for different column types.
 		switch ( $column ) {
 			case 'goal_amount':
-				echo wp_kses_post( giftflow_render_currency_formatted_amount( $meta_value ) );
+				echo wp_kses_post( giftflow_render_currency_formatted_amount( $meta_value, 2, giftflow_get_campaign_currency( $post_id ) ) );
 				break;
 
 			case 'raised_amount':
-				echo wp_kses_post( giftflow_render_currency_formatted_amount( $meta_value ) );
+				echo wp_kses_post( giftflow_render_currency_formatted_amount( $meta_value, 2, giftflow_get_campaign_currency( $post_id ) ) );
 				printf( ' (%s%s)', wp_kses_post( giftflow_get_campaign_progress_percentage( $post_id ) ), '%' );
 				break;
 

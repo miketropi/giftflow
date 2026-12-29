@@ -176,9 +176,9 @@ $block_wrapper_attrs = get_block_wrapper_attributes(
 
 				<?php if ( $gf_show_meta ) : ?>
 				<ul class="gf-cl-meta">
-					<li class="gf-cl-meta-item"><small><strong><?php echo wp_kses_post( giftflow_render_currency_formatted_amount( $gf_raised ) ); ?></strong> <?php esc_html_e( 'raised', 'giftflow' ); ?></small></li>
+					<li class="gf-cl-meta-item"><small><strong><?php echo wp_kses_post( giftflow_render_currency_formatted_amount( $gf_raised, 2, giftflow_get_campaign_currency( $gf_post_id ) ) ); ?></strong> <?php esc_html_e( 'raised', 'giftflow' ); ?></small></li>
 					<?php if ( $gf_goal > 0 ) : ?>
-					<li class="gf-cl-meta-item"><small><?php esc_html_e( 'of', 'giftflow' ); ?> <strong><?php echo wp_kses_post( giftflow_render_currency_formatted_amount( $gf_goal ) ); ?></strong> <?php esc_html_e( 'goal', 'giftflow' ); ?></small></li>
+					<li class="gf-cl-meta-item"><small><?php esc_html_e( 'of', 'giftflow' ); ?> <strong><?php echo wp_kses_post( giftflow_render_currency_formatted_amount( $gf_goal, 2, giftflow_get_campaign_currency( $gf_post_id ) ) ); ?></strong> <?php esc_html_e( 'goal', 'giftflow' ); ?></small></li>
 					<?php endif; ?>
 					<?php if ( is_numeric( $gf_days_left ) && (int) $gf_days_left > 0 ) : ?>
 					<li class="gf-cl-meta-item"><small><strong><?php echo (int) $gf_days_left; ?> <?php echo esc_html( _n( 'day', 'days', (int) $gf_days_left, 'giftflow' ) ); ?></strong> <?php esc_html_e( 'left', 'giftflow' ); ?></small></li>

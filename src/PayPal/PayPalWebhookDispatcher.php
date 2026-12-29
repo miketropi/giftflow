@@ -509,6 +509,7 @@ final class PayPalWebhookDispatcher {
 				'_payment_method',
 				'_donation_type',
 				'_recurring_interval',
+				'_giftflow_payment_currency', // A renewal is charged in the parent's currency.
 				PayPalDonationBinding::META_ENVIRONMENT,
 				PayPalDonationBinding::META_APP_ID,
 				PayPalDonationBinding::META_BINDING,
@@ -738,8 +739,9 @@ final class PayPalWebhookDispatcher {
 		}
 
 		if ( 0 === $charged_minor ) {
-			$stored_amount = (float) get_post_meta( $donation_id, '_amount', true );
-			$charged_minor = (int) round( $stored_amount * 100 );
+			// Same currency as the refund, which parse() above already accepted: ISO 4217 exponent, not x100.
+			$stored_minor  = \GiftFlow\Services\CheckoutMoney::to_minor( (string) get_post_meta( $donation_id, '_amount', true ), $refund_currency );
+			$charged_minor = is_wp_error( $stored_minor ) ? 0 : (int) $stored_minor;
 		}
 
 		if ( $charged_minor > 0 && (int) $refund_minor >= $charged_minor ) {

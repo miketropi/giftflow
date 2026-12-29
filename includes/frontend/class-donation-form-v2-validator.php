@@ -28,13 +28,16 @@ class Donation_Form_V2_Validator {
 	 * Validate a sanitized submission against server-resolved context.
 	 *
 	 * Expected $data keys: donation_amount (string), donation_type, donor_name,
-	 * donor_email, donor_message, payment_method, campaign_id.
+	 * donor_email, donor_message, payment_method, campaign_id, currency (optional).
 	 *
 	 * Expected $context keys:
 	 *  - campaign_publish (bool), campaign_status (string), one_time (bool),
 	 *    recurring (bool), allow_custom (bool), presets (float[]),
 	 *    min_amount (float), max_amount (float, 0 = no cap),
-	 *    enabled_gateways (string[]), recurring_gateways (string[]).
+	 *    enabled_gateways (string[]), recurring_gateways (string[]),
+	 *    currency (string, the campaign currency; a submitted `currency` that differs is refused),
+	 *    currency_exponent (int, ISO 4217 decimals of the campaign currency, default 2),
+	 *    currency_unsupported_gateways (string[], gateways that cannot take the campaign currency).
 	 *
 	 * @param array $data    Sanitized submission.
 	 * @param array $context Server-resolved state.
@@ -51,14 +54,26 @@ class Donation_Form_V2_Validator {
 			$errors['campaign_id'] = 'campaign_closed';
 		}
 
-		// Amount: a plain decimal string with at most two places (no floats from the browser).
+		// Currency: the form submits the currency it was shown in. One that differs from the campaign is refused
+		// (a stale form after the campaign currency changed, or a forged request).
+		$submitted_currency = strtoupper( trim( (string) ( $data['currency'] ?? '' ) ) );
+		$campaign_currency  = strtoupper( trim( (string) ( $context['currency'] ?? '' ) ) );
+
+		if ( '' !== $submitted_currency && '' !== $campaign_currency && $submitted_currency !== $campaign_currency ) {
+			$errors['currency'] = 'currency_mismatch';
+		}
+
+		// Amount: a plain decimal string with at most as many places as the site currency has (ISO 4217 exponent:
+		// JPY 0, USD 2, KWD 3). No floats from the browser.
 		$amount_raw = isset( $data['donation_amount'] ) ? (string) $data['donation_amount'] : '';
 		$amount     = null;
+		$exponent   = isset( $context['currency_exponent'] ) ? max( 0, (int) $context['currency_exponent'] ) : 2;
+		$pattern    = 0 === $exponent ? '/^\d{1,9}$/' : '/^\d{1,9}(\.\d{1,' . $exponent . '})?$/';
 
-		if ( ! preg_match( '/^\d{1,9}(\.\d{1,2})?$/', $amount_raw ) ) {
+		if ( ! preg_match( $pattern, $amount_raw ) ) {
 			$errors['donation_amount'] = 'amount_format';
 		} else {
-			$amount = round( (float) $amount_raw, 2 );
+			$amount = round( (float) $amount_raw, $exponent );
 
 			if ( $amount <= 0 ) {
 				$errors['donation_amount'] = 'amount_not_positive';
@@ -89,8 +104,8 @@ class Donation_Form_V2_Validator {
 		// When custom amounts are off, the amount must be one of the presets.
 		if ( null !== $amount && empty( $context['allow_custom'] ) && ! empty( $context['presets'] ) ) {
 			$allowed = array_map(
-				static function ( $preset ) {
-					return round( (float) $preset, 2 );
+				static function ( $preset ) use ( $exponent ) {
+					return round( (float) $preset, $exponent );
 				},
 				(array) $context['presets']
 			);
@@ -128,6 +143,9 @@ class Donation_Form_V2_Validator {
 			$errors['payment_method'] = 'gateway_required';
 		} elseif ( ! in_array( $gateway, (array) ( $context['enabled_gateways'] ?? array() ), true ) ) {
 			$errors['payment_method'] = 'gateway_disabled';
+		} elseif ( in_array( $gateway, (array) ( $context['currency_unsupported_gateways'] ?? array() ), true ) ) {
+			// The gateway cannot take the campaign currency (filter giftflow_gateway_supports_currency).
+			$errors['payment_method'] = 'gateway_currency';
 		} elseif ( $type_is_recurring && ! in_array( $gateway, (array) ( $context['recurring_gateways'] ?? array() ), true ) ) {
 			// Recurring needs a gateway that supports it and has it switched on.
 			$errors['payment_method'] = 'gateway_no_recurring';

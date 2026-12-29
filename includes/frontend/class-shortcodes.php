@@ -79,11 +79,14 @@ class Shortcodes extends Base {
 		// Get campaign title.
 		$campaign_title = get_the_title( $campaign_id );
 
+		// Currency of the campaign: the form shows and submits it.
+		$campaign_currency = giftflow_get_campaign_currency( $campaign_id );
+
 		// Get currency symbol.
-		$currency_symbol = giftflow_get_global_currency_symbol();
+		$currency_symbol = giftflow_get_currency_symbol( $campaign_currency );
 
 		// Get currency format template.
-		$currency_format_template = giftflow_get_currency_js_format_template();
+		$currency_format_template = giftflow_get_currency_js_format_template( $campaign_currency );
 
 		// array of donation types (driven by campaign meta: one_time, recurring).
 		$donation_types = array();
@@ -139,6 +142,7 @@ class Shortcodes extends Base {
 		$atts['goal_amount']              = $goal_amount;
 		$atts['default_amount']           = $default_amount;
 		$atts['campaign_title']           = $campaign_title;
+		$atts['currency']                    = $campaign_currency;
 		$atts['currency_symbol']             = $currency_symbol;
 		$atts['currency_format_template']    = $currency_format_template;
 		$atts['recurring_interval']           = $recurring_interval;

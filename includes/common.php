@@ -174,8 +174,12 @@ function giftflow_svg_icon( $name ) {
 /**
  * Get the raised amount for a campaign
  *
+ * Only completed donations in the campaign currency count. A donation's currency is its
+ * `_giftflow_payment_currency`, else the campaign currency (the CampaignCurrency::for_donation() rule), so legacy
+ * rows without the meta still count. Donations in another currency are left out, never added or converted.
+ *
  * @param int $campaign_id The campaign ID.
- * @return float The raised amount.
+ * @return float The raised amount, in the campaign currency.
  */
 function giftflow_get_campaign_raised_amount( $campaign_id ) {
 	global $wpdb;
@@ -185,6 +189,8 @@ function giftflow_get_campaign_raised_amount( $campaign_id ) {
 	if ( $campaign_id <= 0 ) {
 		return 0.0;
 	}
+
+	$currency = strtoupper( (string) giftflow_get_campaign_currency( $campaign_id ) );
 
 	// One aggregate instead of a full donation scan plus one meta read per row.
 	// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
@@ -204,10 +210,16 @@ function giftflow_get_campaign_raised_amount( $campaign_id ) {
 			INNER JOIN {$wpdb->postmeta} amount_pm
 				ON amount_pm.post_id = campaign_pm.post_id
 				AND amount_pm.meta_key = '_amount'
+			LEFT JOIN {$wpdb->postmeta} currency_pm
+				ON currency_pm.post_id = campaign_pm.post_id
+				AND currency_pm.meta_key = '_giftflow_payment_currency'
 			WHERE campaign_pm.meta_key = '_campaign_id'
 			AND campaign_pm.meta_value = %d
+			AND UPPER(COALESCE(NULLIF(TRIM(currency_pm.meta_value), ''), %s)) = %s
 			",
-			$campaign_id
+			$campaign_id,
+			$currency,
+			$currency
 		)
 	);
 	// phpcs:enable
@@ -217,10 +229,10 @@ function giftflow_get_campaign_raised_amount( $campaign_id ) {
 	/**
 	 * Filter the completed-donation total for a campaign.
 	 *
-	 * Core sums every completed donation in the site's historical currency and
-	 * environment mix. Extensions that must report a single environment and
-	 * currency (peer-to-peer fundraising) narrow the result here instead of
-	 * changing the default.
+	 * Core sums the completed donations in the campaign currency, across
+	 * environments. Extensions that must report a single environment
+	 * (peer-to-peer fundraising) narrow the result here instead of changing
+	 * the default.
 	 *
 	 * @since 1.0.0
 	 *
@@ -312,6 +324,26 @@ function giftflow_get_current_currency() {
 	$options = get_option( 'giftflow_general_options' );
 	$currency = isset( $options['currency'] ) ? $options['currency'] : 'USD';
 	return $currency;
+}
+
+/**
+ * Currency of a campaign: stored on the campaign when it is created (meta `_giftflow_campaign_currency`).
+ *
+ * @param int $campaign_id Campaign ID. Without a campaign, the Default Currency.
+ * @return string Upper-case currency code.
+ */
+function giftflow_get_campaign_currency( $campaign_id ) {
+	return \GiftFlow\Services\CampaignCurrency::get( (int) $campaign_id );
+}
+
+/**
+ * Currency of a donation: its own snapshot (`_giftflow_payment_currency`), else the currency of its campaign.
+ *
+ * @param int $donation_id Donation ID.
+ * @return string Upper-case currency code.
+ */
+function giftflow_get_donation_currency( $donation_id ) {
+	return \GiftFlow\Services\CampaignCurrency::for_donation( (int) $donation_id );
 }
 
 /**
@@ -443,11 +475,12 @@ function giftflow_get_currency_template() {
 /**
  * Get currency JS format template.
  *
+ * @param string|null $currency Currency code (for example a campaign currency). Defaults to the Default Currency.
  * @return string Currency JS format template.
  */
-function giftflow_get_currency_js_format_template() {
+function giftflow_get_currency_js_format_template( $currency = null ) {
 	$temp = giftflow_get_currency_template();
-	$symbol = giftflow_get_global_currency_symbol();
+	$symbol = $currency ? giftflow_get_currency_symbol( strtoupper( (string) $currency ) ) : giftflow_get_global_currency_symbol();
 	$template = str_replace( '{{currency_symbol}}', $symbol, $temp );
 	$template = str_replace( '{{amount}}', '{{value}}', $template );
 	return $template;
@@ -636,7 +669,7 @@ function giftflow_get_campaign_donations( $campaign_id, $args = array(), $paged 
 				return array(
 					'id' => $post->ID,
 					'amount' => get_post_meta( $post->ID, '_amount', true ),
-					'amount_formatted' => giftflow_render_currency_formatted_amount( get_post_meta( $post->ID, '_amount', true ) ),
+					'amount_formatted' => giftflow_render_currency_formatted_amount( get_post_meta( $post->ID, '_amount', true ), 2, giftflow_get_donation_currency( $post->ID ) ),
 					'payment_method' => get_post_meta( $post->ID, '_payment_method', true ),
 					'status' => get_post_meta( $post->ID, '_status', true ),
 					'transaction_id' => get_post_meta( $post->ID, '_transaction_id', true ),
@@ -742,7 +775,8 @@ function giftflow_get_donation_data_by_id( $donation_id ) {
 	$donation_data->anonymous = get_post_meta( $donation_id, '_anonymous_donation', true );
 
 	$donation_data->amount = get_post_meta( $donation_id, '_amount', true );
-	$donation_data->__amount_formatted = giftflow_render_currency_formatted_amount( $donation_data->amount );
+	$donation_data->currency           = giftflow_get_donation_currency( $donation_id );
+	$donation_data->__amount_formatted = giftflow_render_currency_formatted_amount( $donation_data->amount, 2, $donation_data->currency );
 
 	$donation_data->status = get_post_meta( $donation_id, '_status', true );
 	$donation_data->payment_method = get_post_meta( $donation_id, '_payment_method', true );
@@ -1463,6 +1497,7 @@ function giftflow_recaptcha_configuration_notice() {
 	echo '</p></div>';
 }
 add_action( 'admin_notices', 'giftflow_recaptcha_configuration_notice' );
+add_action( 'admin_notices', array( \GiftFlow\Gateways\Gateway_API::class, 'admin_notices' ) );
 
 /**
  * Enqueue custom scripts for donation form
@@ -1601,8 +1636,9 @@ function giftflow_prepare_campaign_status_bar_data( $post_id ) {
 		);
 		// phpcs:enable
 		$template_data['donation_count'] = $donor_count;
-		$template_data['raised_amount_formatted'] = giftflow_render_currency_formatted_amount( $raised_amount, 2, null, '', false );
-		$template_data['goal_amount_formatted'] = giftflow_render_currency_formatted_amount( $goal_amount, 2, null, '', false );
+		$campaign_currency = giftflow_get_campaign_currency( $post_id );
+		$template_data['raised_amount_formatted'] = giftflow_render_currency_formatted_amount( $raised_amount, 2, $campaign_currency, '', false );
+		$template_data['goal_amount_formatted'] = giftflow_render_currency_formatted_amount( $goal_amount, 2, $campaign_currency, '', false );
 	}
 
 	/**
@@ -1760,6 +1796,48 @@ function giftflow_render_current_user_info() {
 }
 
 /**
+ * Labels for the recurring status of a parent donation (`_recurring_status`).
+ *
+ * @return array<string,string> Status value => translated label.
+ */
+function giftflow_get_recurring_status_labels() {
+	$labels = array(
+		'pending'   => __( 'Pending', 'giftflow' ),
+		'active'    => __( 'Active', 'giftflow' ),
+		'past_due'  => __( 'Past due', 'giftflow' ),
+		'unpaid'    => __( 'Unpaid', 'giftflow' ),
+		'suspended' => __( 'Suspended', 'giftflow' ),
+		'cancelled' => __( 'Cancelled', 'giftflow' ),
+		'expired'   => __( 'Expired', 'giftflow' ),
+		'completed' => __( 'Completed', 'giftflow' ),
+	);
+
+	/**
+	 * Filters the recurring status labels. Add-ons can add or replace labels.
+	 *
+	 * @param array<string,string> $labels Status value => label.
+	 */
+	return (array) apply_filters( 'giftflow_recurring_status_labels', $labels );
+}
+
+/**
+ * Label for a recurring status value. Unknown values fall back to the raw value with its first letter capitalised.
+ *
+ * @param string $status Recurring status value.
+ * @return string
+ */
+function giftflow_get_recurring_status_label( $status ) {
+	$status = (string) $status;
+	$labels = giftflow_get_recurring_status_labels();
+
+	if ( isset( $labels[ $status ] ) && is_string( $labels[ $status ] ) && '' !== $labels[ $status ] ) {
+		return $labels[ $status ];
+	}
+
+	return ucfirst( $status );
+}
+
+/**
  * Render the payment method and donation type as HTML template tags.
  *
  * @param object $d Donation data object, expects ->payment_method_label and ->donation_type.
@@ -1795,7 +1873,7 @@ function giftflow_donation_payment_template_tags( $d ) {
 		if ( ! empty( $recurring_status ) ) :
 			?>
 			<div class="gfw-recurring-status gfw-tag-status status-closed gfw-recurring-status-<?php echo esc_attr( strtolower( $recurring_status ) ); ?>" title="<?php echo esc_attr__( 'Recurring Status', 'giftflow' ); ?>">
-				<?php echo esc_html( ucfirst( $recurring_status ) ); ?>
+				<?php echo esc_html( giftflow_get_recurring_status_label( $recurring_status ) ); ?>
 			</div>
 			<?php
 		endif;

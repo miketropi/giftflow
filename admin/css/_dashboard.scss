@@ -1,5 +1,7 @@
 @import './dashboard-view';
 @import './components/overview';
+@import './components/kpis';
+@import './components/help-tab';
 @import './components/campaign-tracking';
 @import './components/modal';
 @import './components/recent-donations';
@@ -7,15 +9,17 @@
 @import './components/select-search';
 
 #GFWP_DASHBOARD_VIEW_ROOT {
-  a:not(.button):not(.giftflow-chart-description__select) {
-    color: var(--gfh-theme, #2271b1);
-    font-weight: 600;
+  // :where() keeps this rule at one id plus one element, so a component's own
+  // "#GFWP_DASHBOARD_VIEW_ROOT .component a" rule can override it.
+  a:where(:not(.button, .giftflow-btn, .giftflow-campaigns-list__title-link, .giftflow-chart-description__select, .giftflow-overview__action-link, .giftflow-help a)) {
+    color: var(--gfh-theme);
+    font-weight: 400;
     text-decoration: none;
     border-bottom: none;
     transition: color 0.2s var(--gfh-ease, cubic-bezier(0.4, 0, 0.2, 1));
 
     &:hover {
-      color: var(--gfh-theme-2, #135e96);
+      color: var(--gfh-theme-2);
       text-decoration: underline;
       opacity: 1;
     }

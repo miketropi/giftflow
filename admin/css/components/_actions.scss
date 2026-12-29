@@ -10,7 +10,7 @@
   }
 
   &__label {
-    font-size: 0.875rem;
+    font-size: 14px;
     font-weight: 600;
     color: #374151;
     margin: 0;
@@ -23,7 +23,7 @@
     border: 1px solid #d1d5db;
     border-radius: 6px;
     background: #fff;
-    font-size: 0.875rem;
+    font-size: 14px;
     color: #374151;
     cursor: pointer;
     transition: all 0.2s ease;
@@ -40,7 +40,7 @@
 
     &:focus {
       outline: none;
-      border-color: #3b82f6;
+      border-color: var(--gfh-theme);
       box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
     }
 
@@ -67,7 +67,7 @@
     border: 1px solid #fecaca;
     border-radius: 6px;
     color: #dc2626;
-    font-size: 0.875rem;
+    font-size: 14px;
     font-weight: 500;
     line-height: 1.4;
   }
@@ -81,7 +81,7 @@
     border: 1px solid #e5e7eb;
     border-radius: 6px;
     color: #6b7280;
-    font-size: 0.875rem;
+    font-size: 14px;
     font-style: italic;
 
     &::before {
@@ -89,7 +89,7 @@
       width: 16px;
       height: 16px;
       border: 2px solid #e5e7eb;
-      border-top: 2px solid #3b82f6;
+      border-top: 2px solid var(--gfh-theme);
       border-radius: 50%;
       animation: giftflow-spin 1s linear infinite;
     }
@@ -105,7 +105,7 @@
   }
 
   &__label {
-    font-size: 0.875rem;
+    font-size: 14px;
     font-weight: 600;
     color: #374151;
     margin: 0;
@@ -118,7 +118,7 @@
     border: 1px solid #d1d5db;
     border-radius: 6px;
     background: #fff;
-    font-size: 0.875rem;
+    font-size: 14px;
     color: #374151;
     cursor: pointer;
     transition: all 0.2s ease;
@@ -135,7 +135,7 @@
 
     &:focus {
       outline: none;
-      border-color: #3b82f6;
+      border-color: var(--gfh-theme);
       box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
     }
 
@@ -162,7 +162,7 @@
     border: 1px solid #fecaca;
     border-radius: 6px;
     color: #dc2626;
-    font-size: 0.875rem;
+    font-size: 14px;
     font-weight: 500;
     line-height: 1.4;
   }
@@ -176,7 +176,7 @@
     border: 1px solid #e5e7eb;
     border-radius: 6px;
     color: #6b7280;
-    font-size: 0.875rem;
+    font-size: 14px;
     font-style: italic;
 
     &::before {
@@ -184,7 +184,7 @@
       width: 16px;
       height: 16px;
       border: 2px solid #e5e7eb;
-      border-top: 2px solid #3b82f6;
+      border-top: 2px solid var(--gfh-theme);
       border-radius: 50%;
       animation: giftflow-spin 1s linear infinite;
     }
@@ -203,16 +203,16 @@
   .giftflow-export-donor {
     &__select {
       padding: 0.625rem 0.875rem;
-      font-size: 0.8rem;
+      font-size: 13px;
     }
 
     &__label {
-      font-size: 0.8rem;
+      font-size: 13px;
     }
 
     &__error,
     &__loading {
-      font-size: 0.8rem;
+      font-size: 13px;
       padding: 0.625rem 0.875rem;
     }
   }

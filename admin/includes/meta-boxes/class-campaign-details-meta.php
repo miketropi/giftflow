@@ -8,6 +8,8 @@
 
 namespace GiftFlow\Admin\MetaBoxes;
 
+use GiftFlow\Services\CampaignCurrency;
+use GiftFlow\Services\CheckoutMoney;
 use GiftFlow_Field;
 
 /**
@@ -22,6 +24,66 @@ class Campaign_Details_Meta extends Base_Meta_Box {
 		$this->title     = esc_html__( 'Campaign Details', 'giftflow' );
 		$this->post_type = 'campaign';
 		parent::__construct();
+
+		add_action( 'admin_notices', array( $this, 'currency_notice' ) );
+	}
+
+	/**
+	 * Field name of the campaign currency select.
+	 *
+	 * @var string
+	 */
+	const CURRENCY_FIELD = 'campaign_currency';
+
+	/**
+	 * Arguments of the campaign currency field: editable while the campaign has no donation, read-only with the
+	 * reason once it is locked.
+	 *
+	 * @param \WP_Post $post Campaign.
+	 * @return array
+	 */
+	private function currency_field_args( $post ) {
+		$current = CampaignCurrency::get( $post->ID );
+		$reason  = CampaignCurrency::lock_reason( $post->ID );
+		$options = array();
+
+		foreach ( CheckoutMoney::supported_currencies() as $code ) {
+			$name             = function_exists( 'giftflow_get_currency_name' ) ? giftflow_get_currency_name( $code ) : '';
+			$options[ $code ] = '' !== $name ? sprintf( '%1$s (%2$s)', $name, $code ) : $code;
+		}
+
+		if ( ! isset( $options[ $current ] ) ) {
+			/* translators: %s: currency code that is no longer in the currency list. */
+			$options = array( $current => sprintf( __( '%s (no longer supported)', 'giftflow' ), $current ) ) + $options;
+		}
+
+		return array(
+			'label'       => esc_html__( 'Currency', 'giftflow' ),
+			'type'        => 'select',
+			'options'     => $options,
+			'value'       => $current,
+			'disabled'    => '' !== $reason,
+			'description' => '' !== $reason
+				? esc_html( $reason )
+				: esc_html__( 'Donations to this campaign are made in this currency. It is locked once the campaign has a donation.', 'giftflow' ),
+		);
+	}
+
+	/**
+	 * Show the reason when a currency change was refused on save.
+	 *
+	 * @return void
+	 */
+	public function currency_notice() {
+		$key     = 'giftflow_campaign_currency_error_' . get_current_user_id();
+		$message = get_transient( $key );
+
+		if ( ! is_string( $message ) || '' === $message ) {
+			return;
+		}
+
+		delete_transient( $key );
+		printf( '<div class="notice notice-error is-dismissible"><p>%s</p></div>', esc_html( $message ) );
 	}
 
 	/**
@@ -200,6 +262,16 @@ class Campaign_Details_Meta extends Base_Meta_Box {
 			
 			<div id="general-tab" class="tab-content active">
 				<?php
+				$currency_args = $this->currency_field_args( $post );
+				$currency_field = new GiftFlow_Field(
+					self::CURRENCY_FIELD,
+					self::CURRENCY_FIELD,
+					'select',
+					array_merge( $currency_args, array( 'wrapper_classes' => array( 'campaign-details-field' ) ) )
+				);
+				// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+				$currency_field->render();
+
 				foreach ( $fields['regular'] as $field_id => $field_args ) {
 					if ( metadata_exists( 'post', $post->ID, '_' . $field_id ) ) {
 						$value = get_post_meta( $post->ID, '_' . $field_id, true );
@@ -291,6 +363,18 @@ class Campaign_Details_Meta extends Base_Meta_Box {
 
 		if ( ! current_user_can( 'edit_post', $post_id ) ) {
 			return;
+		}
+
+		// Campaign currency: changed only through the lock check (the select is not posted while it is locked).
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( isset( $_POST[ self::CURRENCY_FIELD ] ) ) {
+			// phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$currency = sanitize_text_field( wp_unslash( $_POST[ self::CURRENCY_FIELD ] ) );
+			$changed  = CampaignCurrency::change( $post_id, $currency );
+
+			if ( is_wp_error( $changed ) ) {
+				set_transient( 'giftflow_campaign_currency_error_' . get_current_user_id(), $changed->get_error_message(), 60 );
+			}
 		}
 
 		$fields = $this->get_fields();

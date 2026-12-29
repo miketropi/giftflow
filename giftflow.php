@@ -38,6 +38,13 @@ define( 'GIFTFLOW_PLUGIN_BASENAME', plugin_basename( __FILE__ ) );
 define( 'GIFTFLOW_REWARDS_CONTRACT_VERSION', 1 );
 
 /*
+ * Gateway API version. Add-ons such as GiftFlow Pro declare the minimum version they need
+ * (filter `giftflow_gateway_api_requirements`). Bump it only for additive, backward-compatible
+ * changes to the gateway extension points, and keep the old behaviour for at least two minor releases.
+ */
+define( 'GIFTFLOW_GATEWAY_API_VERSION', 1 );
+
+/*
  * Load Composer autoloaders.
  *
  * 1. vendor/autoload.php — PSR-4 for src/ classes (development).
@@ -145,6 +152,7 @@ function giftflow_load_files() {
 	require_once GIFTFLOW_PLUGIN_DIR . 'includes/mail.php';
 
 	// Payment gateways.
+	require_once GIFTFLOW_PLUGIN_DIR . 'includes/gateways/class-gateway-api.php';
 	require_once GIFTFLOW_PLUGIN_DIR . 'includes/gateways/class-gateway-base.php';
 	require_once GIFTFLOW_PLUGIN_DIR . 'includes/gateways/class-stripe.php';
 	require_once GIFTFLOW_PLUGIN_DIR . 'includes/gateways/class-paypal.php';

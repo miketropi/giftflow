@@ -504,9 +504,13 @@ class Stripe_Gateway extends Gateway_Base {
 			$amount_in_cents = (int) $extension['amount_minor'];
 			$charge_currency = strtolower( (string) $extension['currency'] );
 		} else {
-			// Convert amount to cents (Stripe expects smallest currency unit).
-			$amount_in_cents = (int) round( (float) $data['donation_amount'] * 100 );
-			$charge_currency = strtolower( $this->get_currency() );
+			// Stripe expects the currency's smallest unit: the ISO 4217 exponent (JPY 1000 stays 1000).
+			$charge_currency = strtolower( $this->get_currency( (int) ( $data['campaign_id'] ?? 0 ) ) );
+			$amount_in_cents = self::stripe_amount( (string) $data['donation_amount'], $charge_currency );
+
+			if ( is_wp_error( $amount_in_cents ) ) {
+				return $amount_in_cents;
+			}
 		}
 
 		$metadata = array_merge(
@@ -639,8 +643,12 @@ class Stripe_Gateway extends Gateway_Base {
 			$amount_cents      = (int) $extension['amount_minor'];
 			$price_currency    = strtolower( (string) $extension['currency'] );
 		} else {
-			$amount_cents      = (int) round( (float) $data['donation_amount'] * 100 );
-			$price_currency    = strtolower( $this->get_currency() );
+			$price_currency    = strtolower( $this->get_currency( (int) ( $data['campaign_id'] ?? 0 ) ) );
+			$amount_cents      = self::stripe_amount( (string) $data['donation_amount'], $price_currency );
+
+			if ( is_wp_error( $amount_cents ) ) {
+				return $amount_cents;
+			}
 		}
 
 		$price_params = array(
@@ -1447,12 +1455,47 @@ class Stripe_Gateway extends Gateway_Base {
 	}
 
 	/**
-	 * Get currency code
+	 * Currencies Stripe takes in two-decimal form although ISO 4217 gives them none.
 	 *
+	 * Source: https://docs.stripe.com/currencies, "Special cases": ISK and UGX "transitioned to a zero-decimal
+	 * currency, but backward compatibility requires you to represent it as a two-decimal value, where the decimal
+	 * amount is always 00" (5 ISK is sent as 500).
+	 *
+	 * @var string[]
+	 */
+	const TWO_DECIMAL_FORM_CURRENCIES = array( 'ISK', 'UGX' );
+
+	/**
+	 * Stripe `amount` for a major-unit amount.
+	 *
+	 * @param string $amount   Amount in major units, for example "25" or "19.99".
+	 * @param string $currency Currency code.
+	 * @return int|\WP_Error Integer amount in the unit Stripe expects.
+	 */
+	public static function stripe_amount( $amount, $currency ) {
+		$minor = \GiftFlow\Services\CheckoutMoney::to_minor( $amount, $currency );
+
+		if ( is_wp_error( $minor ) ) {
+			return $minor;
+		}
+
+		if ( in_array( strtoupper( (string) $currency ), self::TWO_DECIMAL_FORM_CURRENCIES, true ) ) {
+			return $minor * 100;
+		}
+
+		return $minor;
+	}
+
+	/**
+	 * Currency code: the campaign currency (the old giftflow_stripe_currency filter is deprecated).
+	 *
+	 * @param int $campaign_id Campaign ID (0 = the campaign of the current page, else the Default Currency).
 	 * @return string
 	 */
-	private function get_currency() {
-			return apply_filters( 'giftflow_stripe_currency', giftflow_get_current_currency() );
+	private function get_currency( $campaign_id = 0 ) {
+		$campaign_id = (int) $campaign_id > 0 ? (int) $campaign_id : Gateway_API::page_campaign_id();
+
+		return Gateway_API::gateway_currency( 'stripe', $campaign_id );
 	}
 
 	/**

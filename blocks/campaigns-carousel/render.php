@@ -173,14 +173,14 @@ if ( ! $gf_query->have_posts() ) {
 
 						<?php if ( $gf_show_meta ) : ?>
 						<div class="giftflow-carousel__meta">
-							<span class="giftflow-carousel__raised"><?php echo wp_kses_post( giftflow_render_currency_formatted_amount( $gf_raised ) ); ?> <?php esc_html_e( 'raised', 'giftflow' ); ?></span>
+							<span class="giftflow-carousel__raised"><?php echo wp_kses_post( giftflow_render_currency_formatted_amount( $gf_raised, 2, giftflow_get_campaign_currency( $gf_id ) ) ); ?> <?php esc_html_e( 'raised', 'giftflow' ); ?></span>
 							<?php if ( $gf_goal > 0 ) : ?>
 								<span class="giftflow-carousel__goal">
 									<?php
 									printf(
 										/* translators: %s: formatted goal amount */
 										esc_html__( 'Goal %s', 'giftflow' ),
-										wp_kses_post( giftflow_render_currency_formatted_amount( $gf_goal ) )
+										wp_kses_post( giftflow_render_currency_formatted_amount( $gf_goal, 2, giftflow_get_campaign_currency( $gf_id ) ) )
 									);
 									?>
 								</span>

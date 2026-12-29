@@ -316,7 +316,7 @@ if ( '' === $gf_days ) {
 									onclick="<?php echo esc_attr( $gf_use_v2 ? 'window.dispatchEvent(new CustomEvent(\'giftflow:open-donate-v2\',{detail:{campaignId:' . (int) $gf_campaign_id . ',amount:' . (float) $gf_preset['amount'] . '}}));return false;' : 'giftflow.donationButton_Handle(this)' ); ?>"
 								<?php endif; ?>
 							>
-								<?php echo wp_kses_post( giftflow_render_currency_formatted_amount( $gf_preset['amount'] ) ); ?>
+								<?php echo wp_kses_post( giftflow_render_currency_formatted_amount( $gf_preset['amount'], 2, giftflow_get_campaign_currency( $gf_campaign_id ) ) ); ?>
 							</button>
 						<?php endforeach; ?>
 					</div>

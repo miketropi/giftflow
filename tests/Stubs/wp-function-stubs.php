@@ -317,6 +317,21 @@ function wp_json_encode( $value, $flags = 0, $depth = 512 ) {
 }
 
 /**
+ * Current time in the requested format.
+ *
+ * @param string $type Format: 'mysql', 'timestamp' or a date format.
+ * @param bool   $gmt  Unused.
+ * @return string|int
+ */
+function current_time( $type, $gmt = false ) {
+	if ( 'timestamp' === $type || 'U' === $type ) {
+		return time();
+	}
+
+	return gmdate( 'mysql' === $type ? 'Y-m-d H:i:s' : $type );
+}
+
+/**
  * Generate a UUID v4.
  *
  * @return string
@@ -412,6 +427,11 @@ function get_post_meta( $post_id, $key = '', $single = false ) {
 function update_post_meta( $post_id, $key, $value ) {
 	$GLOBALS['gf_stub_meta'][ (int) $post_id ][ $key ] = $value;
 
+	// Tests that also keep the rows in SQLite (SqliteWpdbTestCase) mirror the write there.
+	if ( isset( $GLOBALS['gf_stub_meta_write_hook'] ) && is_callable( $GLOBALS['gf_stub_meta_write_hook'] ) ) {
+		call_user_func( $GLOBALS['gf_stub_meta_write_hook'], (int) $post_id, (string) $key, $value );
+	}
+
 	return true;
 }
 
@@ -457,6 +477,19 @@ function __( $text, $domain = 'default' ) {
 }
 
 /**
+ * Translate a singular or plural string.
+ *
+ * @param string $single Singular text.
+ * @param string $plural Plural text.
+ * @param int    $number Count.
+ * @param string $domain Text domain.
+ * @return string
+ */
+function _n( $single, $plural, $number, $domain = 'default' ) {
+	return 1 === (int) $number ? $single : $plural;
+}
+
+/**
  * Translate and escape a string.
  *
  * @param string $text   Text.
@@ -474,7 +507,141 @@ function esc_html__( $text, $domain = 'default' ) {
  * @return string
  */
 function esc_html( $text ) {
-	return $text;
+	return htmlspecialchars( (string) $text, ENT_QUOTES, 'UTF-8', false );
+}
+
+if ( ! function_exists( 'absint' ) ) {
+	/**
+	 * Non-negative integer.
+	 *
+	 * @param mixed $value Value.
+	 * @return int
+	 */
+	function absint( $value ) {
+		return abs( (int) $value );
+	}
+}
+
+if ( ! function_exists( 'get_post_type' ) ) {
+	/**
+	 * Post type from the post store.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string|false
+	 */
+	function get_post_type( $post_id ) {
+		return $GLOBALS['gf_stub_posts'][ (int) $post_id ]['post_type'] ?? false;
+	}
+}
+
+if ( ! function_exists( 'get_post_status' ) ) {
+	/**
+	 * Post status from the post store.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string|false
+	 */
+	function get_post_status( $post_id ) {
+		return $GLOBALS['gf_stub_posts'][ (int) $post_id ]['post_status'] ?? false;
+	}
+}
+
+if ( ! function_exists( 'get_the_title' ) ) {
+	/**
+	 * Title from the post store.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string
+	 */
+	function get_the_title( $post_id = 0 ) {
+		return (string) ( $GLOBALS['gf_stub_posts'][ (int) $post_id ]['post_title'] ?? '' );
+	}
+}
+
+if ( ! function_exists( 'get_user_meta' ) ) {
+	/**
+	 * User meta from $GLOBALS['gf_stub_user_meta'].
+	 *
+	 * @param int    $user_id User ID.
+	 * @param string $key     Meta key.
+	 * @param bool   $single  Single value.
+	 * @return mixed
+	 */
+	function get_user_meta( $user_id, $key = '', $single = false ) {
+		$value = $GLOBALS['gf_stub_user_meta'][ (int) $user_id ][ $key ] ?? null;
+
+		if ( null === $value ) {
+			return $single ? '' : array();
+		}
+
+		return $single ? $value : array( $value );
+	}
+}
+
+if ( ! function_exists( 'update_user_meta' ) ) {
+	/**
+	 * Store user meta.
+	 *
+	 * @param int    $user_id User ID.
+	 * @param string $key     Meta key.
+	 * @param mixed  $value   Value.
+	 * @return bool
+	 */
+	function update_user_meta( $user_id, $key, $value ) {
+		$GLOBALS['gf_stub_user_meta'][ (int) $user_id ][ $key ] = $value;
+		return true;
+	}
+}
+
+if ( ! function_exists( 'delete_user_meta' ) ) {
+	/**
+	 * Delete user meta.
+	 *
+	 * @param int    $user_id User ID.
+	 * @param string $key     Meta key.
+	 * @return bool
+	 */
+	function delete_user_meta( $user_id, $key ) {
+		unset( $GLOBALS['gf_stub_user_meta'][ (int) $user_id ][ $key ] );
+		return true;
+	}
+}
+
+if ( ! function_exists( 'current_user_can' ) ) {
+	/**
+	 * Capabilities from $GLOBALS['gf_stub_caps'].
+	 *
+	 * @param string $capability Capability.
+	 * @return bool
+	 */
+	function current_user_can( $capability ) {
+		return in_array( $capability, (array) ( $GLOBALS['gf_stub_caps'] ?? array() ), true );
+	}
+}
+
+if ( ! function_exists( 'wp_verify_nonce' ) ) {
+	/**
+	 * Valid when the nonce equals "valid-{action}".
+	 *
+	 * @param string $nonce  Nonce.
+	 * @param string $action Action.
+	 * @return int|false
+	 */
+	function wp_verify_nonce( $nonce, $action = -1 ) {
+		return 'valid-' . $action === $nonce ? 1 : false;
+	}
+}
+
+if ( ! function_exists( 'get_edit_post_link' ) ) {
+	/**
+	 * Edit link of a post.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string
+	 */
+	function get_edit_post_link( $post_id ) {
+		return 'post.php?post=' . (int) $post_id . '&action=edit';
+	}
 }
 
 /**
@@ -484,7 +651,20 @@ function esc_html( $text ) {
  * @return string
  */
 function esc_attr( $text ) {
-	return $text;
+	return htmlspecialchars( (string) $text, ENT_QUOTES, 'UTF-8', false );
+}
+
+if ( ! function_exists( 'esc_attr__' ) ) {
+	/**
+	 * Translate and escape an attribute.
+	 *
+	 * @param string $text   Text.
+	 * @param string $domain Text domain.
+	 * @return string
+	 */
+	function esc_attr__( $text, $domain = 'default' ) {
+		return esc_attr( $text );
+	}
 }
 
 /**
@@ -594,6 +774,257 @@ class WP_Error {
 		$this->code    = $code;
 		$this->message = $message;
 	}
+
+	/**
+	 * Error code.
+	 *
+	 * @return string
+	 */
+	public function get_error_code() {
+		return $this->code;
+	}
+
+	/**
+	 * Error message.
+	 *
+	 * @return string
+	 */
+	public function get_error_message() {
+		return $this->message;
+	}
 }
 
 // phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound.
+
+/**
+ * Query posts from the unit-test store `$GLOBALS['gf_stub_posts']` (id => post_type, post_status, post_date).
+ *
+ * Supports post_type, post_status, meta_query clauses with `=` (default), EXISTS and NOT EXISTS against
+ * `$GLOBALS['gf_stub_meta']`, orderby date (newest first, then ID) or ID, posts_per_page and fields ids.
+ *
+ * @param array $args Query arguments.
+ * @return array
+ */
+function get_posts( $args = array() ) {
+	$type     = $args['post_type'] ?? 'post';
+	$statuses = (array) ( $args['post_status'] ?? array( 'publish' ) );
+	$matches  = array();
+
+	foreach ( (array) ( $GLOBALS['gf_stub_posts'] ?? array() ) as $id => $post ) {
+		if ( ( $post['post_type'] ?? '' ) !== $type ) {
+			continue;
+		}
+
+		if ( ! in_array( $post['post_status'] ?? 'publish', $statuses, true ) ) {
+			continue;
+		}
+
+		$ok = true;
+
+		foreach ( (array) ( $args['meta_query'] ?? array() ) as $key => $clause ) {
+			if ( 'relation' === $key || ! is_array( $clause ) ) {
+				continue;
+			}
+
+			$value   = $GLOBALS['gf_stub_meta'][ (int) $id ][ $clause['key'] ] ?? '';
+			$exists  = '' !== $value && null !== $value;
+			$compare = $clause['compare'] ?? '=';
+
+			if ( 'EXISTS' === $compare ) {
+				$ok = $ok && $exists;
+			} elseif ( 'NOT EXISTS' === $compare ) {
+				$ok = $ok && ! $exists;
+			} else {
+				$ok = $ok && $exists && (string) $value === (string) $clause['value'];
+			}
+		}
+
+		if ( $ok ) {
+			$matches[ (int) $id ] = $post;
+		}
+	}
+
+	$by_date = isset( $args['orderby'] ) && is_array( $args['orderby'] ) && isset( $args['orderby']['date'] );
+
+	uksort(
+		$matches,
+		static function ( $a, $b ) use ( $matches, $by_date ) {
+			if ( $by_date ) {
+				$cmp = strcmp( (string) ( $matches[ $b ]['post_date'] ?? '' ), (string) ( $matches[ $a ]['post_date'] ?? '' ) );
+
+				return 0 !== $cmp ? $cmp : $b <=> $a;
+			}
+
+			return $a <=> $b;
+		}
+	);
+
+	$limit = (int) ( $args['posts_per_page'] ?? 5 );
+	$ids   = array_keys( $matches );
+
+	if ( $limit > 0 ) {
+		$ids = array_slice( $ids, 0, $limit );
+	}
+
+	return $ids;
+}
+
+/**
+ * Current user ID.
+ *
+ * @return int
+ */
+function get_current_user_id() {
+	return (int) ( $GLOBALS['gf_stub_user_id'] ?? 1 );
+}
+
+/**
+ * Allow post HTML (identity in unit tests).
+ *
+ * @param string $content Content.
+ * @return string
+ */
+function wp_kses_post( $content ) {
+	return (string) $content;
+}
+
+if ( ! function_exists( 'get_bloginfo' ) ) {
+	/**
+	 * Site info stub: only the version is used by the unit tests.
+	 *
+	 * @param string $show Field name.
+	 * @return string
+	 */
+	function get_bloginfo( $show = '' ) {
+		return 'version' === $show ? '6.9' : '';
+	}
+}
+
+if ( ! function_exists( 'wp_strip_all_tags' ) ) {
+	/**
+	 * Strip tags stub.
+	 *
+	 * @param string $text Text.
+	 * @return string
+	 */
+	function wp_strip_all_tags( $text ) {
+		return trim( strip_tags( (string) $text ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- This is the stub of wp_strip_all_tags().
+	}
+}
+
+if ( ! function_exists( 'is_email' ) ) {
+	/**
+	 * Email check stub.
+	 *
+	 * @param string $email Email.
+	 * @return string|false
+	 */
+	function is_email( $email ) {
+		return filter_var( $email, FILTER_VALIDATE_EMAIL ) ? $email : false;
+	}
+}
+
+if ( ! function_exists( 'get_avatar_url' ) ) {
+	/**
+	 * Avatar URL stub: a fake Gravatar URL that carries the requested default.
+	 *
+	 * @param string $id_or_email Email.
+	 * @param array  $args        Arguments.
+	 * @return string
+	 */
+	function get_avatar_url( $id_or_email, $args = array() ) {
+		return 'https://avatar.test/' . md5( strtolower( trim( (string) $id_or_email ) ) ) . '?d=' . ( $args['default'] ?? 'mm' );
+	}
+}
+
+if ( ! function_exists( 'esc_html_e' ) ) {
+	/**
+	 * Echo translated, escaped text.
+	 *
+	 * @param string $text   Text.
+	 * @param string $domain Text domain.
+	 * @return void
+	 */
+	function esc_html_e( $text, $domain = 'default' ) {
+		echo esc_html( $text ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the stub above.
+	}
+}
+
+if ( ! function_exists( 'esc_url' ) ) {
+	/**
+	 * Escape a URL (unit-test stub: HTML-escape only).
+	 *
+	 * @param string $url URL.
+	 * @return string
+	 */
+	function esc_url( $url ) {
+		return htmlspecialchars( (string) $url, ENT_QUOTES, 'UTF-8' );
+	}
+}
+
+if ( ! function_exists( 'esc_js' ) ) {
+	/**
+	 * Escape text for an inline script string (unit-test stub).
+	 *
+	 * @param string $text Text.
+	 * @return string
+	 */
+	function esc_js( $text ) {
+		return addslashes( (string) $text );
+	}
+}
+
+if ( ! function_exists( 'wp_create_nonce' ) ) {
+	/**
+	 * A fixed nonce for unit tests.
+	 *
+	 * @param string|int $action Nonce action.
+	 * @return string
+	 */
+	function wp_create_nonce( $action = -1 ) {
+		return 'nonce-' . $action;
+	}
+}
+
+if ( ! function_exists( 'wp_nonce_field' ) ) {
+	/**
+	 * Echo a hidden nonce field (unit-test stub).
+	 *
+	 * @param string|int $action Nonce action.
+	 * @param string     $name   Field name.
+	 * @return string
+	 */
+	function wp_nonce_field( $action = -1, $name = '_wpnonce' ) {
+		$field = '<input type="hidden" name="' . esc_attr( $name ) . '" value="' . esc_attr( wp_create_nonce( $action ) ) . '" />';
+		echo $field; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts.
+		return $field;
+	}
+}
+
+if ( ! function_exists( 'human_time_diff' ) ) {
+	/**
+	 * Time difference in words: minutes only, enough for the unit tests.
+	 *
+	 * @param int $from From timestamp.
+	 * @param int $to   To timestamp, default now.
+	 * @return string
+	 */
+	function human_time_diff( $from, $to = 0 ) {
+		$to   = $to ? (int) $to : time();
+		$mins = max( 1, (int) round( abs( $to - (int) $from ) / 60 ) );
+		return 1 === $mins ? '1 min' : $mins . ' mins';
+	}
+}
+
+if ( ! function_exists( 'wp_date' ) ) {
+	/**
+	 * Format a timestamp, in UTC in the stub environment.
+	 *
+	 * @param string   $format    Date format.
+	 * @param int|null $timestamp Timestamp, default now.
+	 * @return string
+	 */
+	function wp_date( $format, $timestamp = null ) {
+		return gmdate( $format, null === $timestamp ? time() : (int) $timestamp );
+	}
+}

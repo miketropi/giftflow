@@ -56,7 +56,7 @@ function render_currency_formatted_amount( float $amount, string $currency_code 
  * @param array $array Array to sanitize.
  * @return array
  */
-function sanitize_array( array $array ): array {
+function sanitize_array( array $array ): array { // phpcs:ignore Universal.NamingConventions.NoReservedKeywordParameterNames.arrayFound -- public name kept for named-argument callers.
 	return function_exists( 'giftflow_sanitize_array' )
 		? giftflow_sanitize_array( $array )
 		: array_map( 'sanitize_text_field', $array );
@@ -74,7 +74,7 @@ function get_file_content( string $file_path ): string {
 	}
 
 	if ( ! function_exists( 'giftflow_get_file_content' ) ) {
-		return (string) file_get_contents( $file_path );
+		return (string) file_get_contents( $file_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local file, checked with file_exists() above.
 	}
 
 	return giftflow_get_file_content( $file_path );
@@ -95,7 +95,11 @@ function get_options( string $option_name ): array {
 }
 
 /**
- * Get total donations amount across all campaigns.
+ * Get total donations amount in the Default Currency, across all campaigns.
+ *
+ * Completed donations in the site Default Currency only; other currencies are left out.
+ *
+ * @deprecated 1.5.0 Use giftflow_get_total_donations_by_currency(), which returns every currency.
  *
  * @return float
  */

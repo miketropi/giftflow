@@ -147,7 +147,7 @@ final class CheckoutExtension {
 		 *
 		 * @param array $extension Empty extension data.
 		 * @param array $fields    Sanitized donation form fields.
-		 * @param array $context   Server-resolved context: gateway, environment, currency, raw_amount, donation_type, campaign_id, provider_account, is_recurring.
+		 * @param array $context   Server-resolved context: gateway, environment, currency (the campaign currency), raw_amount, donation_type, campaign_id, provider_account, is_recurring.
 		 */
 		$extension = apply_filters( self::FILTER_PREPARE, array(), $fields, $context );
 
@@ -166,7 +166,21 @@ final class CheckoutExtension {
 			return new \WP_Error( 'giftflow_checkout_extension_invalid', __( 'Checkout extension returned invalid data.', 'giftflow' ) );
 		}
 
-		return self::sanitize( $extension );
+		$sanitized = self::sanitize( $extension );
+
+		if ( $sanitized instanceof \WP_Error ) {
+			return $sanitized;
+		}
+
+		// Campaign currency rule: P2P, rewards and every other extension charge in the currency of the campaign,
+		// never in a currency chosen by the request. Components already agree on one currency.
+		$campaign_check = CheckoutMoney::require_campaign_currency( $sanitized['currency'], (int) ( $context['campaign_id'] ?? 0 ) );
+
+		if ( is_wp_error( $campaign_check ) ) {
+			return new \WP_Error( 'giftflow_checkout_extension_invalid', $campaign_check->get_error_message() );
+		}
+
+		return $sanitized;
 	}
 
 	/**

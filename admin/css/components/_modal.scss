@@ -79,7 +79,7 @@
 
   &__title {
     margin: 0;
-    font-size: 1.25rem;
+    font-size: 20px;
     font-weight: 600;
     color: var(--gfh-text, #1d2327);
     line-height: 1.3;
@@ -106,7 +106,7 @@
 
     &:focus {
       outline: none;
-      box-shadow: 0 0 0 1px var(--gfh-theme, #2271b1);
+      box-shadow: 0 0 0 1px var(--gfh-theme);
     }
 
     svg {
@@ -171,7 +171,7 @@
   &__button {
     padding: 0.5rem 1rem;
     border-radius: var(--gfh-radius-sm, 6px);
-    font-size: 0.875rem;
+    font-size: 14px;
     font-weight: 600;
     cursor: pointer;
     transition:
@@ -186,16 +186,16 @@
     min-height: 36px;
 
     &--primary {
-      background: var(--gfh-theme, #2271b1);
+      background: var(--gfh-theme);
       color: #fff;
 
       &:hover {
-        background: var(--gfh-theme-2, #135e96);
+        background: var(--gfh-theme-2);
       }
 
       &:focus {
         outline: none;
-        box-shadow: 0 0 0 1px var(--gfh-theme, #2271b1);
+        box-shadow: 0 0 0 1px var(--gfh-theme);
       }
     }
 
@@ -280,7 +280,7 @@
       width: 40px;
       height: 40px;
       border: 3px solid var(--gfh-bg-muted, #f0f0f1);
-      border-top: 3px solid var(--gfh-theme, #2271b1);
+      border-top: 3px solid var(--gfh-theme);
       border-radius: 50%;
       animation: spin 1s linear infinite;
     }
@@ -378,7 +378,7 @@
 
   @media (max-width: 480px) {
     &__title {
-      font-size: 1.125rem;
+      font-size: 16px;
     }
 
     &__header {

@@ -1,111 +1,205 @@
-import React, { useState, useEffect } from 'react';
-import useCampaign from "../hooks/useCampaign";
+import { useEffect, useRef, useState } from 'react';
 import { Wrench } from 'lucide-react';
 import CampaignTrackingModalSettings from './CampaignTrackingModalSettings';
 import { useDashboardStore } from '../stores/useDashboardStore';
 
 const CampaignTracking = () => {
-  const { campaignsTracking, setCampaignsTracking } = useDashboardStore();
-  const { campaigns, loading, error, updateParams } = useCampaign({ per_page: 3, includeIds: campaignsTracking });
-  const [isModalOpen, setIsModalOpen] = useState(false);
+	const { tracked, status, error, loadTracked } = useDashboardStore();
+	const [ isModalOpen, setIsModalOpen ] = useState( false );
+	const settingsButtonRef = useRef( null );
 
-  if (loading) return (
-    <div className="giftflow-overview__widget">
-      <h4 className="giftflow-overview__widget-title">Campaigns Tracking</h4>
-      <div className="giftflow-campaigns-list__loading">Loading...</div>
-    </div>
-  );
-  
-  if (error) return (
-    <div className="giftflow-overview__widget">
-      <h4 className="giftflow-overview__widget-title">Campaigns Tracking</h4>
-      <div className="giftflow-campaigns-list__error">Error: {error}</div>
-    </div>
-  );
+	useEffect( () => {
+		loadTracked();
+	}, [ loadTracked ] );
 
-  const onSave = (campaigns) => {
-    // updateParams
-    // console.log(updateParams);
-    setCampaignsTracking(campaigns);
-    updateParams({ include: campaigns });
-    // console.log("Save", campaigns);
-    setIsModalOpen(false);
-  };
+	const closeModal = () => {
+		setIsModalOpen( false );
+		// Give focus back to the button that opened the modal.
+		window.setTimeout( () => settingsButtonRef.current?.focus(), 0 );
+	};
 
-  return (
-    <>
-      <div className="giftflow-overview__widget">
-        <div className="giftflow-overview__widget-header">
-          <h4 className="giftflow-overview__widget-title">Campaigns Tracking</h4>
-          <button className="giftflow-overview__widget-header-btn" onClick={() => setIsModalOpen(true)}>
-            <Wrench size={16} />
-          </button>
-        </div>
-        <div className="giftflow-campaigns-list">
-          <ul className="giftflow-campaigns-list__ul">
-            {campaigns.map(campaign => (
-              <li key={campaign.id} className="giftflow-campaigns-list__item">
-                <div className="giftflow-campaigns-list__content">
-                  <a href={campaign.link} target="_blank" rel="noopener noreferrer" className="giftflow-campaigns-list__title-link">
-                    <h5 className="giftflow-campaigns-list__title" dangerouslySetInnerHTML={{ __html: campaign.title }}></h5>
-                  </a>
-                  
-                  {/* <div className="giftflow-campaigns-list__excerpt">
-                    <span dangerouslySetInnerHTML={{ __html: campaign.excerpt }} />
-                  </div> */}
-                  
-                  <div className="giftflow-campaigns-list__stats">
-                    <span className="giftflow-campaigns-list__stat">
-                      <strong>Goal:</strong>{" "}
-                      <span className="__monospace" dangerouslySetInnerHTML={{ __html: campaign.__goal_amount }} />
-                    </span>
-                    <span className="giftflow-campaigns-list__stat">
-                      <strong>Raised:</strong>{" "}
-                      <span className="__monospace" dangerouslySetInnerHTML={{ __html: campaign.__raised_amount }} />
-                    </span>
-                    <span className="giftflow-campaigns-list__stat">
-                      <strong>Status:</strong>{" "}
-                      <span className={`giftflow-campaigns-list__status giftflow-campaigns-list__status--${campaign.status}`}>
-                        {campaign.status.charAt(0).toUpperCase() + campaign.status.slice(1)}
-                      </span>
-                    </span>
-                  </div>
-                  
-                  <div className="giftflow-campaigns-list__progress-bar">
-                    <div 
-                      className="giftflow-campaigns-list__progress-fill"
-                      style={{ width: `${campaign.percentage}%` }}
-                    />
-                  </div>
-                  
-                  <div className="giftflow-campaigns-list__meta">
-                    <span className="giftflow-campaigns-list__percentage">
-                      {campaign.percentage}% funded
-                    </span>
-                    {campaign.start_date && (
-                      <span className="giftflow-campaigns-list__date">
-                        <strong>Start:</strong> <span className="__monospace">{campaign.start_date.split("T")[0]}</span>
-                      </span>
-                    )}
-                    {campaign.end_date && (
-                      <span className="giftflow-campaigns-list__date">
-                        <strong>End:</strong> <span className="__monospace">{campaign.end_date.split("T")[0]}</span>
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
-      <CampaignTrackingModalSettings 
-        isOpen={isModalOpen} 
-        onClose={() => setIsModalOpen(false)}
-        onSave={onSave}
-      />
-    </>
-  );
+	const ready = status === 'ready' && tracked;
+	const campaigns = ready ? tracked.campaigns || [] : [];
+	const unavailableCount = ready ? ( tracked.unavailable || [] ).length : 0;
+
+	let summary = null;
+	if ( ready && campaigns.length > 0 ) {
+		summary = tracked.is_default ? (
+			<a
+				className="giftflow-campaigns-list__summary"
+				href={ tracked.campaigns_url }
+			>
+				{ `Top ${ campaigns.length } of ${ tracked.total_active }` }
+			</a>
+		) : (
+			<span className="giftflow-campaigns-list__summary">
+				{ `Tracking ${ campaigns.length }` }
+			</span>
+		);
+	}
+
+	return (
+		<>
+			<section
+				className="giftflow-overview__widget giftflow-overview__widget--tracking"
+				aria-labelledby="giftflow-tracking-title"
+			>
+				<div className="giftflow-overview__widget-header">
+					<h3
+						id="giftflow-tracking-title"
+						className="giftflow-overview__widget-title"
+					>
+						Campaign tracking
+					</h3>
+					{ summary }
+					<button
+						ref={ settingsButtonRef }
+						type="button"
+						className="giftflow-overview__widget-header-btn"
+						onClick={ () => setIsModalOpen( true ) }
+						disabled={ ! ready }
+						aria-label="Choose campaigns to track"
+						title="Choose campaigns to track"
+					>
+						<Wrench size={ 16 } aria-hidden="true" />
+					</button>
+				</div>
+
+				{ ( status === 'idle' || status === 'loading' ) && (
+					<div className="giftflow-campaigns-list__loading">
+						Loading...
+					</div>
+				) }
+
+				{ status === 'error' && (
+					<div
+						className="giftflow-campaigns-list__error"
+						role="alert"
+					>
+						<p>Error: { error }</p>
+						<button
+							type="button"
+							className="giftflow-campaigns-list__retry"
+							onClick={ () => loadTracked() }
+						>
+							Retry
+						</button>
+					</div>
+				) }
+
+				{ unavailableCount > 0 && (
+					<p className="giftflow-campaigns-list__notice">
+						{ unavailableCount === 1
+							? '1 tracked campaign is no longer published. Open the settings to remove it.'
+							: `${ unavailableCount } tracked campaigns are no longer published. Open the settings to remove them.` }
+					</p>
+				) }
+
+				{ ready && campaigns.length === 0 && (
+					<div className="giftflow-campaigns-list__empty">
+						<p>No active campaigns to track yet.</p>
+						<a href={ tracked.campaigns_url }>View campaigns</a>
+					</div>
+				) }
+
+				{ ready && campaigns.length > 0 && (
+					<div className="giftflow-campaigns-list">
+						<ul className="giftflow-campaigns-list__ul">
+							{ campaigns.map( ( campaign ) => (
+								<CampaignRow
+									key={ campaign.id }
+									campaign={ campaign }
+								/>
+							) ) }
+						</ul>
+					</div>
+				) }
+
+				{ ready && tracked.campaigns_url && (
+					<a
+						className="giftflow-campaigns-list__view-all"
+						href={ tracked.campaigns_url }
+					>
+						View all campaigns
+					</a>
+				) }
+			</section>
+			{ ready && (
+				<CampaignTrackingModalSettings
+					isOpen={ isModalOpen }
+					onClose={ closeModal }
+					tracked={ tracked }
+				/>
+			) }
+		</>
+	);
 };
+
+// Plain text of a title the server sends as HTML (for the tooltip of a truncated title).
+function plainText( html ) {
+	return (
+		new window.DOMParser().parseFromString(
+			String( html || '' ),
+			'text/html'
+		).body.textContent || ''
+	);
+}
+
+// One row per the mockup: title (one line, ellipsis) and percent, then an 8px bar.
+// Goal and raised are formatted on the server in the campaign's own currency; screen readers get them.
+function CampaignRow( { campaign } ) {
+	const percent = Math.max( 0, Number( campaign.percentage ) || 0 );
+	const title = plainText( campaign.title );
+
+	return (
+		<li className="giftflow-campaigns-list__item">
+			<div className="giftflow-campaigns-list__row">
+				<a
+					href={ campaign.link }
+					target="_blank"
+					rel="noopener noreferrer"
+					className="giftflow-campaigns-list__title-link"
+					title={ title }
+				>
+					<span
+						className="giftflow-campaigns-list__title"
+						dangerouslySetInnerHTML={ { __html: campaign.title } }
+					/>
+				</a>
+				<span className="giftflow-campaigns-list__percentage __monospace">
+					{ `${ percent }%` }
+				</span>
+			</div>
+			<div
+				className="giftflow-campaigns-list__progress-bar"
+				role="progressbar"
+				aria-label={ title }
+				aria-valuemin={ 0 }
+				aria-valuemax={ 100 }
+				aria-valuenow={ Math.min( percent, 100 ) }
+				aria-valuetext={ `${ percent }% funded` }
+			>
+				<div
+					className="giftflow-campaigns-list__progress-fill"
+					style={ { width: `${ Math.min( percent, 100 ) }%` } }
+				/>
+			</div>
+			<span className="screen-reader-text">
+				Raised{ ' ' }
+				<span
+					dangerouslySetInnerHTML={ {
+						__html: campaign.__raised_amount,
+					} }
+				/>{ ' ' }
+				of{ ' ' }
+				<span
+					dangerouslySetInnerHTML={ {
+						__html: campaign.__goal_amount,
+					} }
+				/>
+			</span>
+		</li>
+	);
+}
 
 export default CampaignTracking;

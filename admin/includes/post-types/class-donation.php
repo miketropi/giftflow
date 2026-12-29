@@ -109,7 +109,8 @@ class Donation extends Base_Post_Type {
 		switch ( $column ) {
 			case 'amount':
 				$amount = get_post_meta( $post_id, '_amount', true );
-				echo wp_kses_post( giftflow_render_currency_formatted_amount( $amount ) );
+				// Each donation keeps the currency it was made in.
+				echo wp_kses_post( giftflow_render_currency_formatted_amount( $amount, 2, giftflow_get_donation_currency( $post_id ) ) );
 				break;
 
 			case 'payment_method':

@@ -140,6 +140,32 @@ class Forms extends Base {
 			);
 		}
 
+		// Campaign currency rule: the donation is made in the campaign's currency, never in one sent by the browser.
+		$campaign_currency = \GiftFlow\Services\CheckoutMoney::campaign_currency( (int) ( $fields['campaign_id'] ?? 0 ) );
+		$posted_currency   = isset( $fields['currency'] ) && is_scalar( $fields['currency'] ) ? (string) $fields['currency'] : '';
+
+		if ( '' !== trim( $posted_currency ) ) {
+			$currency_check = \GiftFlow\Services\CheckoutMoney::require_campaign_currency( $posted_currency, (int) ( $fields['campaign_id'] ?? 0 ) );
+
+			if ( is_wp_error( $currency_check ) ) {
+				wp_send_json_error(
+					array(
+						'message' => $currency_check->get_error_message(),
+						'code'    => 'currency_mismatch',
+					)
+				);
+			}
+		}
+
+		// A payment method that cannot take the campaign currency is refused.
+		if ( ! \GiftFlow\Gateways\Gateway_API::supports_currency( sanitize_text_field( (string) $fields['payment_method'] ), $campaign_currency ) ) {
+			wp_send_json_error(
+				array(
+					'message' => \GiftFlow\Gateways\Gateway_API::unsupported_currency_message( $campaign_currency ),
+				)
+			);
+		}
+
 		// Let checkout extensions (e.g. Rewards) validate and own the payment intent.
 		$checkout_context   = $this->build_checkout_context( $fields, $raw_amount );
 		$checkout_extension = CheckoutExtension::prepare( $fields, $checkout_context );
@@ -377,17 +403,8 @@ class Forms extends Base {
 			$environment = (string) $gateway->get_active_environment();
 		}
 
-		switch ( $gateway_id ) {
-			case 'stripe':
-				$currency = (string) apply_filters( 'giftflow_stripe_currency', giftflow_get_current_currency() );
-				break;
-			case 'paypal':
-				$currency = (string) apply_filters( 'giftflow_paypal_currency', giftflow_get_current_currency() );
-				break;
-			default:
-				$currency = function_exists( 'giftflow_get_current_currency' ) ? (string) giftflow_get_current_currency() : 'USD';
-				break;
-		}
+		// Campaign currency rule: every gateway charges in the currency of the campaign.
+		$currency = \GiftFlow\Gateways\Gateway_API::gateway_currency( (string) $gateway_id, isset( $fields['campaign_id'] ) ? (int) $fields['campaign_id'] : 0 );
 
 		if ( $gateway && method_exists( $gateway, 'get_repository' ) && '' !== $environment ) {
 			try {

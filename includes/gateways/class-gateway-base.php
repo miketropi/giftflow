@@ -157,7 +157,8 @@ abstract class Gateway_Base extends Base {
 	protected function init_hooks() {
 		// Core gateway hooks.
 		add_filter( 'giftflow_payment_gateways', array( $this, 'add_gateway_to_list' ) );
-		add_action( 'giftflow_payment_methods_settings', array( $this, 'register_settings_fields' ) );
+		// A filter, not an action: the settings screen reads the returned fields array.
+		add_filter( 'giftflow_payment_methods_settings', array( $this, 'register_settings_fields' ) );
 
 		// Asset hooks.
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_frontend_assets' ) );

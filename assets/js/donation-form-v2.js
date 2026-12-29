@@ -63,6 +63,10 @@ const registry = {
 
 const eventHubListeners = {};
 
+// Client-side gateway handlers, registered with registerGateway(). Stripe and PayPal do not
+// register one, so their flows are unchanged.
+const gatewayHandlers = new Map();
+
 const api = {
 	contractVersion: CONTRACT_VERSION,
 
@@ -100,6 +104,34 @@ const api = {
 		( registry.actions[ name ] = registry.actions[ name ] || [] ).push(
 			fn
 		);
+	},
+
+	/**
+	 * Register client-side behaviour for a gateway whose checkout runs in the browser
+	 * (for example, a payment modal). The gateway's server side still runs through
+	 * `giftflow_register_gateways`.
+	 *
+	 * handler.prepareBody( body, context ) may return an extended request body (or a promise of one).
+	 * handler.handleResult( json, context ) gets the server response of a successful submit. Return true
+	 * when the handler took over the flow. Call context.complete( data ) or context.fail( message, code )
+	 * to finish it, so the form shows the same success and error states as the built-in gateways.
+	 *
+	 * @param {string} id      Gateway ID, as registered on the server.
+	 * @param {Object} handler Handler with prepareBody and/or handleResult.
+	 */
+	registerGateway( id, handler ) {
+		if (
+			typeof id !== 'string' ||
+			! id ||
+			! handler ||
+			( typeof handler.prepareBody !== 'function' &&
+				typeof handler.handleResult !== 'function' )
+		) {
+			throw new Error(
+				'GiftFlowDonationFormV2.registerGateway needs an id and { prepareBody?, handleResult? }.'
+			);
+		}
+		gatewayHandlers.set( id, handler );
 	},
 
 	// Adapter for the v1 event names, so v1 gateway scripts keep working on v2 forms.
@@ -415,6 +447,19 @@ const ERROR_TEXT = {
 function errorText( code, config ) {
 	const min = config.amounts.min;
 	const max = config.amounts.max;
+	if ( code === 'gateway_currency' && config.currency.unsupportedMessage ) {
+		return config.currency.unsupportedMessage;
+	}
+	if ( code === 'currency_mismatch' && config.currency.mismatchMessage ) {
+		return config.currency.mismatchMessage;
+	}
+	if ( code === 'amount_format' && currencyExponent( config ) !== 2 ) {
+		return currencyExponent( config ) === 0
+			? 'Enter a whole amount, without decimals.'
+			: `Enter an amount with up to ${ currencyExponent(
+					config
+			  ) } decimals.`;
+	}
 	return ( ERROR_TEXT[ code ] || 'Please check this field.' )
 		.replace( '{min}', formatMoney( min, config ) )
 		.replace( '{max}', formatMoney( max, config ) );
@@ -424,24 +469,61 @@ function formatMoney( value, config ) {
 	const symbol = config.currency.symbol || '';
 	// Thousands separators as in the spec ($1,200.00). Fixed to en-US until locale formatting is in scope.
 	const number = new Intl.NumberFormat( 'en-US', {
-		minimumFractionDigits: 2,
-		maximumFractionDigits: 2,
+		minimumFractionDigits: currencyExponent( config ),
+		maximumFractionDigits: currencyExponent( config ),
 	} ).format( Number( value ) || 0 );
 	return `${ symbol }${ number }`;
 }
 
-function clientAmount( raw ) {
+// Recurring donations through a gateway in config.presetAmountGateways use a campaign preset only.
+// No presets on the campaign: the rule cannot apply, so nothing is forced (the server does the same).
+function presetAmountOnly( state, config ) {
+	const ids = Array.isArray( config.presetAmountGateways )
+		? config.presetAmountGateways
+		: [];
+	return (
+		state.type === 'recurring' &&
+		ids.includes( state.method ) &&
+		config.amounts.presets.length > 0
+	);
+}
+
+// ISO 4217 decimals of the site currency, from the server (JPY 0, USD 2, KWD 3).
+function currencyExponent( config ) {
+	const exponent = config && config.currency && config.currency.exponent;
+	return Number.isInteger( exponent ) && exponent >= 0 ? exponent : 2;
+}
+
+// Currencies Stripe takes in two-decimal form although ISO 4217 gives them none (docs.stripe.com/currencies).
+const STRIPE_TWO_DECIMAL_FORM = [ 'ISK', 'UGX' ];
+
+// Stripe amount (smallest unit) for a major-unit amount, as the server computes it.
+function stripeAmount( amount, config ) {
+	const minor = Math.round(
+		amount * Math.pow( 10, currencyExponent( config ) )
+	);
+	const code = String( config.currency.code || '' ).toUpperCase();
+	return STRIPE_TWO_DECIMAL_FORM.includes( code ) ? minor * 100 : minor;
+}
+
+function clientAmount( raw, config ) {
 	const s = String( raw ).trim();
-	if ( ! /^\d{1,9}(\.\d{1,2})?$/.test( s ) ) {
+	const exponent = currencyExponent( config );
+	const pattern =
+		exponent === 0
+			? /^\d{1,9}$/
+			: new RegExp( `^\\d{1,9}(\\.\\d{1,${ exponent }})?$` );
+	if ( ! pattern.test( s ) ) {
 		return null;
 	}
-	return Math.round( parseFloat( s ) * 100 ) / 100;
+	const factor = Math.pow( 10, exponent );
+	return Math.round( parseFloat( s ) * factor ) / factor;
 }
 
 // Client validation mirrors the server rules. The server always runs again.
 function clientValidate( state, config, options = {} ) {
 	const errors = {};
-	const amount = clientAmount( state.amount );
+	const amount = clientAmount( state.amount, config );
 
 	if ( amount === null ) {
 		errors.donation_amount = 'amount_format';
@@ -454,6 +536,11 @@ function clientValidate( state, config, options = {} ) {
 	} else if (
 		! config.amounts.allowCustom &&
 		config.amounts.presets.length &&
+		! config.amounts.presets.includes( amount )
+	) {
+		errors.donation_amount = 'amount_not_preset';
+	} else if (
+		presetAmountOnly( state, config ) &&
 		! config.amounts.presets.includes( amount )
 	) {
 		errors.donation_amount = 'amount_not_preset';
@@ -602,16 +689,25 @@ const PAYMENT_ICONS = {
 	direct_bank_transfer: Landmark,
 };
 
-function PaymentIcon( { id } ) {
+// Other gateways send their own sanitised SVG as config.icon (see gateway_icon_markup in PHP).
+function PaymentIcon( { id, icon } ) {
 	const Icon = PAYMENT_ICONS[ id ];
-	return Icon
-		? h( Icon, {
-				size: 20,
-				strokeWidth: 1.75,
-				'aria-hidden': 'true',
-				className: 'gf-v2-method__icon',
-		  } )
-		: null;
+	if ( Icon ) {
+		return h( Icon, {
+			size: 20,
+			strokeWidth: 1.75,
+			'aria-hidden': 'true',
+			className: 'gf-v2-method__icon',
+		} );
+	}
+	if ( icon ) {
+		return h( 'span', {
+			className: 'gf-v2-method__icon',
+			'aria-hidden': 'true',
+			dangerouslySetInnerHTML: { __html: icon },
+		} );
+	}
+	return null;
 }
 
 // Recovery tips for the error panel (H12). Same copy as templates/donation-form-error.php.
@@ -1278,7 +1374,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 
 	// Apple Pay and Google Pay. Offered only when the Stripe setting is on, the account
 	// country is known, and the donor has entered a name, an email and an amount.
-	const walletAmount = clientAmount( state.amount );
+	const walletAmount = clientAmount( state.amount, config );
 	const walletOffered = Boolean(
 		state.method === 'stripe' &&
 			stripeKey &&
@@ -1309,7 +1405,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 					currency: config.currency.code.toLowerCase(),
 					total: {
 						label: config.campaign.title,
-						amount: Math.round( walletAmount * 100 ),
+						amount: stripeAmount( walletAmount, config ),
 					},
 					requestPayerName: true,
 					requestPayerEmail: true,
@@ -1355,7 +1451,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 			paymentRequestRef.current.update( {
 				total: {
 					label: config.campaign.title,
-					amount: Math.round( walletAmount * 100 ),
+					amount: stripeAmount( walletAmount, config ),
 				},
 			} );
 		}
@@ -1475,6 +1571,8 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 			donor_message: state.message,
 			anonymous_donation: state.anonymous,
 			payment_method: state.method,
+			// The campaign currency the form shows. The server refuses another one.
+			currency: config.currency.code,
 		} ),
 		[ config, state ]
 	);
@@ -1689,6 +1787,16 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 			? config.recurringGateways
 			: null;
 		const list = config.gateways.map( ( g ) => {
+			// A gateway that cannot take the site currency (filter giftflow_gateway_supports_currency).
+			if ( g.currencyUnsupported ) {
+				return {
+					...g,
+					disabled: true,
+					reason:
+						g.currencyReason ||
+						'This payment method is not available.',
+				};
+			}
 			const blocked =
 				state.type === 'recurring' &&
 				recurringIds !== null &&
@@ -1720,6 +1828,19 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 			update( { method: fallback.id } );
 		}
 	}, [ selectedMethod, methods ] );
+
+	// Recurring through a preset-amount gateway: a custom amount becomes the first preset.
+	const presetOnly = presetAmountOnly( state, config );
+	useEffect( () => {
+		if (
+			presetOnly &&
+			! config.amounts.presets.includes(
+				clientAmount( state.amount, config )
+			)
+		) {
+			update( { amount: String( config.amounts.presets[ 0 ] ) } );
+		}
+	}, [ presetOnly, state.amount, config ] );
 
 	const submit = async ( event ) => {
 		event.preventDefault();
@@ -1761,8 +1882,39 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 		runActions( 'beforeSubmit', payload );
 
 		setSubmitting( true );
+		// Set when handleResult takes over: Submit then stays disabled until complete() or fail().
+		let handedOff = false;
+		let settled = false;
 		try {
-			const body = { ...payload };
+			let body = { ...payload };
+			const gatewayHandler = gatewayHandlers.get( state.method );
+			const gatewayContext = {
+				config,
+				state,
+				complete( data = {} ) {
+					settled = true;
+					handedOff = false;
+					setSubmitting( false );
+					setResult( {
+						...data,
+						amount: clientAmount( state.amount, config ),
+					} );
+					emitEvent( 'success', { donationId: data.donation_id } );
+					runActions( 'success', data );
+				},
+				fail( message, code ) {
+					settled = true;
+					handedOff = false;
+					setSubmitting( false );
+					setServerError(
+						message || 'The payment could not be completed.'
+					);
+					emitEvent( 'error', {
+						code: code || 'error',
+						message: message || '',
+					} );
+				},
+			};
 			const bankGateway = config.gateways.find(
 				( g ) => g.id === 'direct_bank_transfer'
 			);
@@ -1804,10 +1956,6 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 				body.return_url = window.location.href;
 			}
 
-			// PayPal monthly donations start a subscription and redirect the donor to PayPal.
-			const isPaypalSubscription =
-				state.method === 'paypal' && state.type === 'recurring';
-
 			// One key per attempt. A network failure keeps it, so a retry cannot create a second donation.
 			// A new key whenever the donor's choices change, so an edited retry is never matched to the first attempt.
 			const signature = JSON.stringify(
@@ -1824,6 +1972,25 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 			) {
 				attemptKeyRef.current = { key: newSubmissionKey(), signature };
 			}
+
+			// Add-on fields join the body after the signature, so they never change the key on a retry.
+			if (
+				gatewayHandler &&
+				typeof gatewayHandler.prepareBody === 'function'
+			) {
+				const prepared = await gatewayHandler.prepareBody(
+					body,
+					gatewayContext
+				);
+				if ( prepared && typeof prepared === 'object' ) {
+					body = prepared;
+				}
+			}
+
+			// PayPal monthly donations start a subscription and redirect the donor to PayPal.
+			const isPaypalSubscription =
+				state.method === 'paypal' && state.type === 'recurring';
+
 			body.submission_key = attemptKeyRef.current.key;
 			const response = await fetch(
 				isPaypalSubscription
@@ -1862,6 +2029,16 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 					code: data.code || 'error',
 					message: data.message || '',
 				} );
+				return;
+			}
+
+			if (
+				gatewayHandler &&
+				typeof gatewayHandler.handleResult === 'function' &&
+				( await gatewayHandler.handleResult( json, gatewayContext ) )
+			) {
+				// The handler may already have called complete() or fail() before returning.
+				handedOff = ! settled;
 				return;
 			}
 
@@ -1944,7 +2121,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 				setResult( {
 					...json.data,
 					processing,
-					amount: clientAmount( state.amount ),
+					amount: clientAmount( state.amount, config ),
 				} );
 				emitEvent( 'success', {
 					donationId: json.data.donation_id,
@@ -1954,7 +2131,10 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 				return;
 			}
 
-			setResult( { ...json.data, amount: clientAmount( state.amount ) } );
+			setResult( {
+				...json.data,
+				amount: clientAmount( state.amount, config ),
+			} );
 			emitEvent( 'success', { donationId: json.data.donation_id } );
 			runActions( 'success', json.data );
 		} catch ( e ) {
@@ -1978,7 +2158,9 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 			setServerError( message );
 			emitEvent( 'error', { code, message: String( e ) } );
 		} finally {
-			setSubmitting( false );
+			if ( ! handedOff ) {
+				setSubmitting( false );
+			}
 		}
 	};
 
@@ -2171,7 +2353,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 			? `, maximum ${ formatMoney( config.amounts.max, config ) }`
 			: ''
 	}.`;
-	const summaryAmount = clientAmount( state.amount );
+	const summaryAmount = clientAmount( state.amount, config );
 	const summaryLine =
 		summaryAmount !== null && summaryAmount > 0
 			? h(
@@ -2306,7 +2488,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 				key: amount,
 				type: 'button',
 				className: `gf-v2-chip${
-					clientAmount( state.amount ) === amount
+					clientAmount( state.amount, config ) === amount
 						? ' is-selected'
 						: ''
 				}`,
@@ -2647,12 +2829,53 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 										  '-donation_amount'
 										: undefined,
 									value: state.amount,
+											disabled: presetOnly,
+											'aria-disabled': presetOnly
+												? 'true'
+												: undefined,
 									onChange: ( e ) =>
 										update( { amount: e.target.value } ),
-								} )
-							)
+										} ),
+										presetOnly &&
+											h(
+												'button',
+												{
+													type: 'button',
+													className:
+														'gf-v2-tip gf-v2-amount-tip',
+													'aria-label':
+														'Why is the custom amount unavailable?',
+													'aria-describedby': `gf-v2-amount-tip-${ config.campaign.id }`,
+												},
+												h( CircleAlert, {
+													size: 14,
+													strokeWidth: 2.25,
+													'aria-hidden': 'true',
+												} )
+											)
+									),
+								presetOnly &&
+									h(
+										'span',
+										{
+											className:
+												'gf-v2-tip__bubble gf-v2-amount-tip__bubble',
+											role: 'tooltip',
+											id: `gf-v2-amount-tip-${ config.campaign.id }`,
+										},
+										config.amounts.presetOnlyTip ||
+											'Monthly donations with this payment method use one of the suggested amounts. Pick one above.'
+									)
 					),
-					config.amounts.allowCustom &&
+							presetOnly &&
+								h(
+									'p',
+									{ className: 'gf-v2-muted' },
+									config.amounts.presetOnlyHint ||
+										'For a monthly donation, pick one of the suggested amounts.'
+								),
+							! presetOnly &&
+								config.amounts.allowCustom &&
 						h( 'p', { className: 'gf-v2-muted' }, amountHint ),
 					errors.donation_amount &&
 						h(
@@ -2708,7 +2931,7 @@ function DonationForm( { config, onClose, rootEl, autoFocus = false } ) {
 									} );
 								},
 							} ),
-							h( PaymentIcon, { id: m.id } ),
+							h( PaymentIcon, { id: m.id, icon: m.icon } ),
 							m.title,
 							m.disabled &&
 								m.reason &&

@@ -119,6 +119,9 @@ class Donations extends Base {
 		// Save donation meta fields.
 		$this->save_donation_meta( $donation_id, $data );
 
+		// Snapshot of the campaign currency: the donation keeps it even if the campaign is later recreated.
+		\GiftFlow\Services\CampaignCurrency::snapshot_on_donation( $donation_id, (int) ( $data['campaign_id'] ?? 0 ) );
+
 		// Apply the requested status transition through the single hook-firing path.
 		if ( isset( $data['status'] ) && in_array( $data['status'], $this->valid_statuses, true ) ) {
 			$this->update_status( $donation_id, $data['status'] );
