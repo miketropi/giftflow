@@ -4,7 +4,7 @@ Tags: donations, fundraising, charity, nonprofit, campaigns
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 1.5.0
+Stable tag: 1.5.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -300,6 +300,10 @@ The Share Campaign block links to the sharing pages of the networks listed below
 Site administrators are responsible for complying with privacy laws that apply to their site, such as the GDPR. We recommend that you disclose these services in your privacy policy, obtain any consent your jurisdiction requires before personal data is sent, and review each provider's data processing terms.
 
 == Changelog ==
+
+= 1.5.1 =
+* Fixed: the goal amount and the preset donation amounts on a campaign show the symbol of the campaign currency, not the site currency. The symbol updates when the currency changes.
+* Changed: the campaign Currency field is a searchable select. Each option shows the currency name, code, symbol and countries.
 
 = 1.5.0 =
 * Added: a GiftFlow donations widget and a Latest donations widget on the WordPress dashboard. The overview shows per-currency totals, KPIs, campaign tracking and a chart. The latest donations list shows the status, gateway, donor avatar, and an Anonymous tag where it applies. Donors without a record are marked as unknown, with a hover explanation.
