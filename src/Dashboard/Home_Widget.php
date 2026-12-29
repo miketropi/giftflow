@@ -331,10 +331,11 @@ final class Home_Widget {
 	}
 
 	/**
-	 * Currency switch on the chart card's title row, shown only when more than one currency has donations.
+	 * Currency select on the chart card's title row, shown only when more than one currency has donations.
 	 *
-	 * The chosen currency drives the Raised column and the chart. Each button reloads the dashboard with
-	 * the currency and the period shown in the query string (no nonce, so it never saves the period).
+	 * The chosen currency drives the Raised column and the chart. The select sits in a GET form to index.php
+	 * with the period shown in a hidden field and no nonce, so it never saves the period. Without the script,
+	 * the Apply button reloads the dashboard; with the script, a change re-renders the card in place.
 	 *
 	 * @param array  $stats  Result of Home_Stats::build().
 	 * @param string $chosen Currency shown.
@@ -346,19 +347,19 @@ final class Home_Widget {
 		}
 
 		$period = Home_Stats::normalize_period( (string) ( $stats['period'] ?? '' ) );
+		$field  = 'gf-home-widget-currency';
 
-		echo '<div class="gf-home-widget__switch gf-home-widget__switch--currency" role="group" aria-label="' . esc_attr__( 'Currency', 'giftflow' ) . '">';
+		echo '<div class="gf-home-widget__switch gf-home-widget__switch--currency">';
+		echo '<form class="gf-home-widget__currency-form" method="get" action="' . esc_url( admin_url( 'index.php' ) ) . '">';
+		echo '<label class="screen-reader-text" for="' . esc_attr( $field ) . '">' . esc_html__( 'Currency', 'giftflow' ) . '</label>';
+		echo '<select class="gf-home-widget__currency" id="' . esc_attr( $field ) . '" name="' . esc_attr( self::QUERY_CURRENCY ) . '">';
 		foreach ( array_keys( $stats['currencies'] ) as $code ) {
-			$active = $code === $chosen;
-			$url    = add_query_arg(
-				array(
-					self::QUERY_CURRENCY => $code,
-					self::QUERY_PERIOD   => $period,
-				),
-				admin_url( 'index.php' )
-			);
-			echo '<a class="' . esc_attr( 'button button-small' . ( $active ? ' button-primary' : '' ) ) . '" href="' . esc_url( $url ) . '"' . ( $active ? ' aria-current="true"' : '' ) . '>' . esc_html( (string) $code ) . '</a>';
+			echo '<option value="' . esc_attr( (string) $code ) . '"' . selected( $chosen, (string) $code, false ) . '>' . esc_html( (string) $code ) . '</option>';
 		}
+		echo '</select>';
+		echo '<input type="hidden" name="' . esc_attr( self::QUERY_PERIOD ) . '" value="' . esc_attr( $period ) . '" />';
+		echo '<button type="submit" class="button button-small gf-home-widget__apply gf-home-widget__apply--currency">' . esc_html__( 'Apply', 'giftflow' ) . '</button>';
+		echo '</form>';
 		echo '</div>';
 	}
 

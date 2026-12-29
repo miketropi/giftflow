@@ -80,6 +80,7 @@ class Plugin {
 		$this->init_post_types();
 		$this->init_meta_boxes();
 		\GiftFlow\Dashboard\Home_Widget::register();
+		\GiftFlow\Dashboard\Latest_Donations::register();
 		$this->init_gateways();
 		$this->init_frontend();
 		$this->init_block_templates();

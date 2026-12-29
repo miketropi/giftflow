@@ -1,8 +1,8 @@
 /**
  * GiftFlow dashboard widget: switch the period and the currency without reloading wp-admin.
  *
- * Plain ES2017, no dependencies, no build step. Without this script the currency buttons are links and the
- * footer period form (GET, with an Apply button) reloads the dashboard.
+ * Plain ES2017, no dependencies, no build step. Without this script the currency select and the footer period
+ * select submit a GET form (with an Apply button) and reload the dashboard.
  *
  * Settings come from wp_localize_script() as window.giftflowHomeWidget.
  */
@@ -144,41 +144,47 @@
 			} );
 	}
 
-	// Currency buttons: each link carries the currency and the period it shows. They never save the period.
-	document.addEventListener( 'click', function ( event ) {
-		const link =
-			event.target.closest &&
-			event.target.closest( '.gf-home-widget__switch a' );
-		const card = link && link.closest( '.gf-home-widget' );
-
-		// Let the browser handle new-tab clicks; ignore clicks while a request runs.
-		if (
-			! card ||
-			event.button !== 0 ||
-			event.metaKey ||
-			event.ctrlKey ||
-			event.shiftKey ||
-			event.altKey
-		) {
+	/**
+	 * Apply the currency select: render the card for the new currency. The period is read from the hidden field
+	 * and is never saved.
+	 *
+	 * @param {HTMLFormElement} form The currency form.
+	 */
+	function applyCurrency( form ) {
+		const card = form.closest( '.gf-home-widget' );
+		const select = form.querySelector( '.gf-home-widget__currency' );
+		if ( ! card || ! select ) {
 			return;
 		}
-		event.preventDefault();
+
+		// The value the server rendered, to restore after an error or a change made while busy.
+		const selected = select.querySelector( 'option[selected]' );
+		const before = selected ? selected.value : select.value;
+
 		if ( card.getAttribute( 'aria-busy' ) === 'true' ) {
+			select.value = before;
+			return;
+		}
+		if ( select.value === before ) {
 			return;
 		}
 
-		const params = new window.URL( link.href, window.location.href )
-			.searchParams;
+		const period = form.querySelector(
+			'input[name="' + settings.periodArg + '"]'
+		);
 		update(
 			card,
 			{
-				currency: params.get( settings.currencyArg ) || '',
-				period: params.get( settings.periodArg ) || '',
+				currency: select.value,
+				period: period ? period.value : '',
 				remember: '',
 			},
-			'.gf-home-widget__switch [aria-current="true"]'
+			'.gf-home-widget__currency',
+			function () {
+				select.value = before;
+			}
 		);
-	} );
+	}
 
 	/**
 	 * Apply the footer period select: render the card for the new period and save it for the user.
@@ -222,11 +228,13 @@
 	}
 
 	document.addEventListener( 'change', function ( event ) {
-		if (
-			event.target.matches &&
-			event.target.matches( '.gf-home-widget__period' )
-		) {
+		if ( ! event.target.matches ) {
+			return;
+		}
+		if ( event.target.matches( '.gf-home-widget__period' ) ) {
 			applyPeriod( event.target.form );
+		} else if ( event.target.matches( '.gf-home-widget__currency' ) ) {
+			applyCurrency( event.target.form );
 		}
 	} );
 
@@ -236,6 +244,12 @@
 		if ( form.matches && form.matches( '.gf-home-widget__period-form' ) ) {
 			event.preventDefault();
 			applyPeriod( form );
+		} else if (
+			form.matches &&
+			form.matches( '.gf-home-widget__currency-form' )
+		) {
+			event.preventDefault();
+			applyCurrency( form );
 		}
 	} );
 } )();

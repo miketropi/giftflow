@@ -1,0 +1,330 @@
+/*
+ * GiftFlow "Latest donations" dashboard widget (wp-admin/index.php).
+ * Same card language as the GiftFlow donations widget (admin-home-widget.css): admin text colours, core buttons,
+ * the same status tag (a pill with a 1px border and a light tint of the text colour), no shadows.
+ * Scope: .gf-latest only.
+ */
+
+.gf-latest {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	color: #1d2327;
+	font-size: 13px;
+	line-height: 1.5;
+}
+
+.gf-latest p {
+	margin: 0;
+}
+
+.gf-latest__meta {
+	color: #646970;
+	font-size: 12px;
+}
+
+/* Rows */
+
+.gf-latest__list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.gf-latest__row {
+	display: grid;
+	grid-template-columns: 32px minmax(0, 1fr) auto;
+	gap: 12px;
+	align-items: start;
+	margin: 0;
+	padding: 12px 0;
+	border-bottom: 1px solid #dcdcde;
+}
+
+.gf-latest__row:first-child {
+	padding-top: 0;
+}
+
+.gf-latest__avatar {
+	position: relative;
+	overflow: hidden;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	margin-top: 4px;
+	border-radius: 50%;
+	background: #dcdcde;
+	color: #1d2327;
+	font-size: 12px;
+	font-weight: 500;
+}
+
+/* The donor's avatar image covers the initials circle; the initials underneath show when the image fails. */
+.gf-latest__avatar-img {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 100%;
+	border-radius: 50%;
+	object-fit: cover;
+}
+
+/*
+ * A failed image (404 from Gravatar) draws no picture, but renders its ::after. It covers the broken-image icon with
+ * the same circle and initials, so the fallback needs no script. A loaded image never renders ::after.
+ */
+.gf-latest__avatar-img::after {
+	content: attr(data-initials);
+	position: absolute;
+	top: 0;
+	left: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	height: 100%;
+	border-radius: 50%;
+	background: #dcdcde;
+	color: #1d2327;
+	font-size: 12px;
+	font-weight: 500;
+}
+
+.gf-latest__main {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+/* Line 1: donor */
+
+.gf-latest__donor {
+	position: relative;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 8px;
+	min-width: 0;
+}
+
+.gf-latest__name {
+	overflow: hidden;
+	max-width: 100%;
+	color: #1d2327;
+	font-weight: 500;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.gf-latest__name--unknown {
+	color: #646970;
+	font-weight: 400;
+}
+
+/*
+ * The "!" icon: focusable, its tooltip appears on hover and on keyboard focus. The wrapper stays static, so the
+ * tooltip is placed against the donor line; hovering the tooltip keeps it open (WCAG 1.4.13, hoverable).
+ */
+
+.gf-latest__hint-wrap {
+	display: inline-flex;
+}
+
+.gf-latest__hint {
+	display: inline-flex;
+	border-radius: 50%;
+	cursor: help;
+}
+
+.gf-latest__hint:focus {
+	outline: none;
+}
+
+.gf-latest__hint:focus-visible {
+	outline: 2px solid var(--wp-admin-theme-color, #2271b1);
+	outline-offset: 1px;
+}
+
+.gf-latest__icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	width: 16px;
+	height: 16px;
+	border: 1px solid #996800;
+	border-radius: 50%;
+	background: #fcf9e8;
+	color: #996800;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 1;
+}
+
+.gf-latest__tooltip {
+	position: absolute;
+	z-index: 10;
+	bottom: calc(100% + 6px);
+	left: 0;
+	display: none;
+	box-sizing: border-box;
+	width: max-content;
+	max-width: min(280px, 100%);
+	padding: 6px 10px;
+	background: #1d2327;
+	color: #fff;
+	font-size: 12px;
+	font-weight: 400;
+	line-height: 1.4;
+	white-space: normal;
+}
+
+/* A transparent bridge over the 6px gap, so moving the pointer from the icon to the tooltip does not close it. */
+.gf-latest__tooltip::after {
+	content: "";
+	position: absolute;
+	top: 100%;
+	right: 0;
+	left: 0;
+	height: 6px;
+}
+
+.gf-latest__hint-wrap:hover .gf-latest__tooltip,
+.gf-latest__hint:focus-visible + .gf-latest__tooltip {
+	display: block;
+}
+
+/* Line 2: campaign and time. The campaign is cut first, so the time stays in view. */
+
+.gf-latest__where {
+	display: flex;
+	gap: 4px;
+	min-width: 0;
+	white-space: nowrap;
+}
+
+.gf-latest__campaign {
+	overflow: hidden;
+	min-width: 0;
+	color: inherit;
+	text-overflow: ellipsis;
+}
+
+.gf-latest__campaign--removed {
+	font-style: italic;
+}
+
+.gf-latest__time {
+	flex-shrink: 0;
+}
+
+.gf-latest__time::before {
+	content: "\00b7\00a0";
+}
+
+/*
+ * Links (donor name, campaign, time): the admin accent colour, underlined. Hover and keyboard focus darken the
+ * colour and thicken the underline; the focus outline from core stays. The #dashboard-widgets selector outweighs
+ * core's "#dashboard-widgets li:not(...) a { text-decoration: none }" (dashboard.css), which removes underlines in list items.
+ */
+.gf-latest a.gf-latest__link,
+#dashboard-widgets .gf-latest .gf-latest__row a.gf-latest__link {
+	color: var(--wp-admin-theme-color, #2271b1);
+	text-decoration: underline;
+	text-decoration-thickness: 1px;
+	text-underline-offset: 2px;
+}
+
+.gf-latest a.gf-latest__link:hover,
+.gf-latest a.gf-latest__link:focus-visible,
+#dashboard-widgets .gf-latest .gf-latest__row a.gf-latest__link:hover,
+#dashboard-widgets .gf-latest .gf-latest__row a.gf-latest__link:focus-visible {
+	color: var(--wp-admin-theme-color-darker-20, #135e96);
+	text-decoration-thickness: 2px;
+}
+
+.gf-latest__gateway {
+	color: #50575e;
+}
+
+/* Right column: amount with code, status tag under it. */
+
+.gf-latest__side {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: 4px;
+	text-align: right;
+}
+
+.gf-latest__amount {
+	font-size: 14px;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.gf-latest__code {
+	color: #50575e;
+	font-size: 12px;
+	font-weight: 400;
+}
+
+/* Status and Anonymous tags: the change-tag style of the donations widget. */
+
+.gf-latest__tag {
+	display: inline-block;
+	box-sizing: border-box;
+	padding: 1px 6px;
+	border: 1px solid #646970;
+	border-radius: 20px;
+	background: #f0f0f1;
+	color: #50575e;
+	font-size: 11px;
+	font-weight: 500;
+	line-height: 14px;
+	white-space: nowrap;
+}
+
+.gf-latest__tag--green {
+	border-color: #00a32a;
+	background: rgba(0, 163, 42, 0.08);
+	color: #008a20;
+}
+
+.gf-latest__tag--amber {
+	border-color: #996800;
+	background: #fcf9e8;
+	color: #996800;
+}
+
+.gf-latest__tag--red {
+	border-color: #d63638;
+	background: rgba(214, 54, 56, 0.08);
+	color: #d63638;
+}
+
+/* Empty state and footer */
+
+.gf-latest__message {
+	font-size: 14px;
+}
+
+.gf-latest__empty {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.gf-latest__cta {
+	margin-top: 8px !important;
+}
+
+.gf-latest__footer {
+	display: flex;
+	justify-content: flex-end;
+}

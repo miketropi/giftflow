@@ -507,7 +507,7 @@ function esc_html__( $text, $domain = 'default' ) {
  * @return string
  */
 function esc_html( $text ) {
-	return $text;
+	return htmlspecialchars( (string) $text, ENT_QUOTES, 'UTF-8', false );
 }
 
 if ( ! function_exists( 'absint' ) ) {
@@ -651,7 +651,20 @@ if ( ! function_exists( 'get_edit_post_link' ) ) {
  * @return string
  */
 function esc_attr( $text ) {
-	return $text;
+	return htmlspecialchars( (string) $text, ENT_QUOTES, 'UTF-8', false );
+}
+
+if ( ! function_exists( 'esc_attr__' ) ) {
+	/**
+	 * Translate and escape an attribute.
+	 *
+	 * @param string $text   Text.
+	 * @param string $domain Text domain.
+	 * @return string
+	 */
+	function esc_attr__( $text, $domain = 'default' ) {
+		return esc_attr( $text );
+	}
 }
 
 /**
@@ -985,5 +998,33 @@ if ( ! function_exists( 'wp_nonce_field' ) ) {
 		$field = '<input type="hidden" name="' . esc_attr( $name ) . '" value="' . esc_attr( wp_create_nonce( $action ) ) . '" />';
 		echo $field; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts.
 		return $field;
+	}
+}
+
+if ( ! function_exists( 'human_time_diff' ) ) {
+	/**
+	 * Time difference in words: minutes only, enough for the unit tests.
+	 *
+	 * @param int $from From timestamp.
+	 * @param int $to   To timestamp, default now.
+	 * @return string
+	 */
+	function human_time_diff( $from, $to = 0 ) {
+		$to   = $to ? (int) $to : time();
+		$mins = max( 1, (int) round( abs( $to - (int) $from ) / 60 ) );
+		return 1 === $mins ? '1 min' : $mins . ' mins';
+	}
+}
+
+if ( ! function_exists( 'wp_date' ) ) {
+	/**
+	 * Format a timestamp, in UTC in the stub environment.
+	 *
+	 * @param string   $format    Date format.
+	 * @param int|null $timestamp Timestamp, default now.
+	 * @return string
+	 */
+	function wp_date( $format, $timestamp = null ) {
+		return gmdate( $format, null === $timestamp ? time() : (int) $timestamp );
 	}
 }

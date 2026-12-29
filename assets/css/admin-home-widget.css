@@ -219,6 +219,14 @@
 	gap: 4px;
 }
 
+/* Currency select (core admin select, unstyled here) with the Apply button, which hides with the script. */
+.gf-home-widget__currency-form {
+	display: flex;
+	align-items: center;
+	gap: 4px 8px;
+	margin: 0;
+}
+
 /*
  * Plot: y-axis labels | bars | Avg label, then the x-axis labels under the bars.
  * The drawing is 140px tall. --gf-tick-y and --gf-avg-y are 0 at its top and 1 at its bottom.
